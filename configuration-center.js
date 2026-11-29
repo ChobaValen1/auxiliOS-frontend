@@ -267,7 +267,6 @@
       if (typeof window === 'undefined' || window.AUXILIOS_EDITION !== 'monogruero') addAction(management, '👤', 'Personal / Choferes', 'Alta y gestión del personal', () => openLegacySettingsTab('tab-usuarios'));
       addAction(management, '🚛', 'Camiones', 'Alta y administración de vehículos', () => openLegacySettingsTab('tab-flota'));
       addAction(management, '🔧', 'Mantenimiento', 'Seguimiento y asignación de mantenimiento', () => openLegacySettingsTab('tab-mantenimiento'));
-      addAction(management, '🆘', 'SOS del chofer', 'Teléfonos, talleres y pasos ante un siniestro', () => openLegacySettingsTab('tab-emergencias'));
       moveTo(administration, document.getElementById('nav-documentos'));
       moveTo(administration, document.getElementById('nav-grilla'));
 
@@ -382,7 +381,6 @@
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-usuarios')"><span>👤</span><b>Personal / Choferes</b><small>Alta y gestión del personal.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-flota')"><span>🚛</span><b>Camiones</b><small>Alta y administración de vehículos.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-mantenimiento')"><span>🔧</span><b>Mantenimiento</b><small>Seguimiento y asignaciones.</small></button>
-        <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-emergencias')"><span>🆘</span><b>SOS del chofer</b><small>Teléfonos, talleres y pasos ante un siniestro.</small></button>
       </div>
     </section>
     <section class="aux-center-tools">
@@ -410,7 +408,6 @@
         'Camiones':'M2 6h12v11H2Z M14 10h5l3 4v3h-8 M7 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0 M21 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
         'Planes de mantenimiento':'M6 4h12v17H6Z M9 2h6v4H9Z M9 10h6 M9 14h6',
         'Mantenimiento':'M14 3a6 6 0 0 0-6 8L2 17l5 5 6-6a6 6 0 0 0 8-7l-4 4-4-4 4-4Z',
-        'SOS del chofer':'M8 3H4v4c0 7 6 13 13 13h4v-4l-5-2-2 2-6-6 2-2Z',
         'Grilla':'M3 5h18v16H3Z M7 2v6 M17 2v6 M3 10h18 M9 10v11 M15 10v11',
         'Tipos de servicio':'M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z',
         'Tipos de tarifa':'M3 4h12l6 8-6 8H3Z M7 9h3 M7 14h6',
@@ -435,7 +432,7 @@
           + (manage ? route('Documentación','Legajos y vencimientos.','documentos') : ''))
       + area('Operación','Formularios, flujo y recursos de trabajo.','⚙',
           route('Servicios','Columnas, formulario y flujo operativo.','config-services')
-          + (manage ? legacy('Camiones','Alta, edición y baja de vehículos. Los planes de service están en Camión › Planes.','tab-flota')+legacy('Mantenimiento','Seguimiento y asignaciones.','tab-mantenimiento')+legacy('SOS del chofer','Teléfonos, talleres y pasos ante un siniestro que el chofer ve en el botón SOS.','tab-emergencias')+route('Grilla','Asignaciones y francos.','grilla') : ''))
+          + (manage ? legacy('Camiones','Alta, edición y baja de vehículos. Los planes de service están en Camión › Planes.','tab-flota')+legacy('Mantenimiento','Seguimiento y asignaciones.','tab-mantenimiento')+route('Grilla','Asignaciones y francos.','grilla') : ''))
       + area('Catálogos','Conceptos compartidos por toda la operación.','▦',
           route('Tipos de servicio','Alta y definición de servicios.','config-service-types')+route('Tipos de tarifa','Modalidades de cálculo.','config-tariff-types')+route('Peajes','Catálogo e importes vigentes.','peajes')+route('Bases geográficas','Ubicaciones operativas.','bases-geograficas'))
       + area('Prestadoras y tarifas','Servicios habilitados, precios y vigencias.','▥',

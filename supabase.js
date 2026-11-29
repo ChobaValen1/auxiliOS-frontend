@@ -3406,17 +3406,6 @@ async function cargarTodosLosChoferes() {
   return data || [];
 }
 
-async function cargarEmergencias() {
-  const { data, error } = await _db
-    .from('emergencias_config')
-    .select('*')
-    .eq('is_active', true)
-    .order('category')
-    .order('sort_order');
-  if (error) { console.error('cargarEmergencias:', error); throw error; }
-  return data || [];
-}
-
 async function subirArchivoDoc(storagePath, file) {
   const { data, error } = await _db.storage
     .from('docs')
@@ -3459,27 +3448,6 @@ async function eliminarTruckDoc(docId) {
 
 async function eliminarDriverDoc(docId) {
   const { error } = await _db.from('driver_docs').delete().eq('driver_doc_id', docId);
-  if (error) throw error;
-}
-
-async function guardarEmergenciaConfig(datos) {
-  const { config_id, ...rest } = datos;
-  if (config_id) {
-    const { error } = await _db.from('emergencias_config')
-      .update({ ...rest, updated_at: new Date().toISOString() })
-      .eq('config_id', config_id);
-    if (error) throw error;
-  } else {
-    const { error } = await _db.from('emergencias_config')
-      .insert({ ...rest, created_by: USUARIO_ACTUAL?.id });
-    if (error) throw error;
-  }
-}
-
-async function eliminarEmergenciaConfig(configId) {
-  const { error } = await _db.from('emergencias_config')
-    .update({ is_active: false })
-    .eq('config_id', configId);
   if (error) throw error;
 }
 
