@@ -653,3 +653,168 @@
 #modal-ct4-link .ct4-link-opt input { margin-top: 3px; accent-color: var(--ax-accent); }
 #modal-ct4-link .ct4-link-opt b { display: block; color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-md) var(--ax-font); }
 #modal-ct4-link .ct4-link-opt small { display: block; margin-top: 2px; color: var(--ax-text-2); font: var(--ax-fw-regular) var(--ax-fs-sm) var(--ax-font); }
+
+/* ══ Lista v2 (2026-11-29): resumen del mes, actividad por prestadora y tarjetas en el celular ══
+   «html» delante: empresas-v2.css se inyecta después y con la misma especificidad ganaría. */
+html #screen-empresas.emp-v2 .empv2-new-short { display: none; }
+html #screen-empresas.emp-v2 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html #screen-empresas.emp-v2 .ax-icon { width: 16px; height: 16px; flex: 0 0 auto; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+html #screen-empresas.emp-v2 .empv2-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--ax-sp-4); }
+html #screen-empresas.emp-v2 .empv2-page-head .btn { flex: 0 0 auto; }
+html #screen-empresas.emp-v2 .empv2-skel { display: inline-block; width: 64px; max-width: 100%; height: .9em; border-radius: var(--ax-radius-sm); background: linear-gradient(90deg, var(--ax-surface-3), var(--ax-border), var(--ax-surface-3)); background-size: 200% 100%; animation: empv2-skel 1.2s linear infinite; vertical-align: middle; }
+@keyframes empv2-skel { to { background-position: -200% 0; } }
+html #screen-empresas.emp-v2 .empv2-muted { color: var(--ax-text-3); }
+
+/* Resumen del mes */
+html #screen-empresas.emp-v2 .empv2-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ax-sp-3); margin: var(--ax-sp-4) 0 0; }
+html #screen-empresas.emp-v2 .empv2-kpi { min-width: 0; padding: 14px 16px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); }
+html #screen-empresas.emp-v2 .empv2-kpi small { display: block; color: var(--ax-text-3); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); }
+html #screen-empresas.emp-v2 .empv2-kpi > b { display: block; margin-top: 6px; color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-2xl)/1.1 var(--ax-font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+html #screen-empresas.emp-v2 .empv2-kpi > b em { font-style: normal; color: var(--ax-text-3); font-size: var(--ax-fs-lg); font-weight: var(--ax-fw-medium); }
+html #screen-empresas.emp-v2 .empv2-kpi > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+html #screen-empresas.emp-v2 .empv2-kpi i.warn { font-style: normal; color: var(--ax-warn); }
+html #screen-empresas.emp-v2 .empv2-overview-note { margin-top: var(--ax-sp-4); padding: 10px 14px; border: 1px dashed var(--ax-border-strong); border-radius: var(--ax-radius-lg); color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+
+/* Variación contra el mes anterior */
+html #screen-empresas.emp-v2 .empv2-delta { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: var(--ax-radius-pill); background: var(--ax-surface-3); color: var(--ax-text-2); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html #screen-empresas.emp-v2 .empv2-delta.up { background: var(--ax-ok-soft); color: var(--ax-ok); }
+html #screen-empresas.emp-v2 .empv2-delta.down { background: var(--ax-danger-soft); color: var(--ax-danger); }
+
+/* Buscador y segmentado */
+html #screen-empresas.emp-v2 .empv2-list-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ax-sp-2); margin: var(--ax-sp-4) 0 var(--ax-sp-3); }
+html #screen-empresas.emp-v2 .empv2-list-controls .empv2-search { flex: 1 1 280px; max-width: 520px; height: var(--ax-h); padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-bg); color: var(--ax-text-3); }
+html #screen-empresas.emp-v2 .empv2-list-controls .empv2-search:focus-within { border-color: var(--ax-accent); box-shadow: var(--ax-focus); }
+html #screen-empresas.emp-v2 .empv2-list-controls .empv2-search input { height: 100%; border: 0; background: transparent; box-shadow: none; font-size: var(--ax-fs-md); }
+html #screen-empresas.emp-v2 .empv2-seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: var(--ax-surface); }
+html #screen-empresas.emp-v2 .empv2-seg button { display: inline-flex; align-items: center; gap: 6px; height: calc(var(--ax-h) - 8px); padding: 0 12px; border: 0; border-radius: var(--ax-radius-sm); background: transparent; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); cursor: pointer; transition: background var(--ax-dur-fast) var(--ax-ease); }
+html #screen-empresas.emp-v2 .empv2-seg button em { font-style: normal; color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
+html #screen-empresas.emp-v2 .empv2-seg button:hover { color: var(--ax-text); }
+html #screen-empresas.emp-v2 .empv2-seg button[aria-pressed="true"] { background: var(--ax-surface-3); color: var(--ax-text); box-shadow: 0 0 0 1px var(--ax-border-strong); }
+html #screen-empresas.emp-v2 .empv2-seg button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+
+/* Tabla */
+html #screen-empresas.emp-v2 .empv2-list-table-wrap { overflow: visible; }
+html #screen-empresas.emp-v2 .empv2-list-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-name { width: 23%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-svc { width: 12%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-spark { width: 12%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-amount { width: 11%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-unbilled { width: 11%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-last { width: 11%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-cfg { width: 16%; }
+html #screen-empresas.emp-v2 .empv2-list-table col.c-menu { width: 52px; }
+html #screen-empresas.emp-v2 .empv2-list-table th { text-transform: none; letter-spacing: 0; font-size: var(--ax-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html #screen-empresas.emp-v2 .empv2-list-table :is(th, td).num { text-align: right; }
+html #screen-empresas.emp-v2 .empv2-list-table td { height: 64px; padding: 10px 14px; }
+html #screen-empresas.emp-v2 .empv2-list-table td b { color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-md) var(--ax-font); font-variant-numeric: tabular-nums; }
+html #screen-empresas.emp-v2 .empv2-list-table td.num small { display: block; margin-top: 3px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+html #screen-empresas.emp-v2 .empv2-list-table tbody tr:focus-visible { outline: none; box-shadow: inset 3px 0 0 var(--ax-accent); background: var(--ax-surface-3); }
+html #screen-empresas.emp-v2 .empv2-list-table tbody tr.is-inactive td > * { opacity: .62; }
+html #screen-empresas.emp-v2 .empv2-list-table tbody tr.is-inactive td:last-child > * { opacity: 1; }
+html #screen-empresas.emp-v2 .empv2-svc { display: inline-flex; align-items: center; gap: 8px; }
+html #screen-empresas.emp-v2 .empv2-share { height: 3px; margin: 7px 0 0 auto; width: 100%; max-width: 110px; border-radius: 2px; background: var(--ax-surface-3); overflow: hidden; }
+html #screen-empresas.emp-v2 .empv2-share i { display: block; height: 100%; margin-left: auto; border-radius: 2px; background: var(--ax-accent); }
+html #screen-empresas.emp-v2 .empv2-spark { display: block; width: 100%; max-width: 170px; height: 28px; overflow: visible; }
+html #screen-empresas.emp-v2 .empv2-spark polyline { fill: none; stroke: var(--ax-accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+html #screen-empresas.emp-v2 .empv2-spark .area { fill: var(--ax-accent-soft); stroke: none; }
+html #screen-empresas.emp-v2 .empv2-spark-empty { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+html #screen-empresas.emp-v2 .empv2-last { display: inline-flex; align-items: center; gap: 6px; color: var(--ax-text-2); font-size: var(--ax-fs-sm); white-space: nowrap; }
+html #screen-empresas.emp-v2 .empv2-last.live { color: var(--ax-ok); font-weight: var(--ax-fw-medium); }
+html #screen-empresas.emp-v2 .empv2-last.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ax-ok); box-shadow: 0 0 0 3px var(--ax-ok-soft); }
+html #screen-empresas.emp-v2 .empv2-cfg { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: var(--ax-text-2); font-size: var(--ax-fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html #screen-empresas.emp-v2 .empv2-cfg .ax-icon { width: 14px; height: 14px; }
+html #screen-empresas.emp-v2 .empv2-cfg.ok .ax-icon { color: var(--ax-ok); }
+html #screen-empresas.emp-v2 .empv2-cfg.warn { color: var(--ax-warn); font-weight: var(--ax-fw-medium); }
+html #screen-empresas.emp-v2 .empv2-pill-off { display: inline-flex; align-items: center; height: 18px; margin-left: 6px; padding: 0 7px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-pill); color: var(--ax-text-3); font: var(--ax-fw-medium) var(--ax-fs-xs) var(--ax-font); vertical-align: 2px; }
+html #screen-empresas.emp-v2 .empv2-table-foot { margin-top: 10px; }
+
+/* Avatares con tono propio por prestadora (estable por id), sólo con tokens */
+html #screen-empresas.emp-v2 :is(.empv2-avatar, .empv2-hero-avatar)[data-tone] { --tone: var(--ax-info); border-color: color-mix(in srgb, var(--tone) 35%, transparent); background: color-mix(in srgb, var(--tone) 16%, var(--ax-surface-2)); color: var(--tone); }
+html #screen-empresas.emp-v2 [data-tone="1"] { --tone: var(--ax-ok); }
+html #screen-empresas.emp-v2 [data-tone="2"] { --tone: var(--ax-accent); }
+html #screen-empresas.emp-v2 [data-tone="3"] { --tone: var(--ax-text-2); }
+
+/* Tarjetas (celular) */
+html #screen-empresas.emp-v2 .empv2-cards { display: none; }
+
+/* Ficha: estadísticas del encabezado, actividad y progreso de la configuración */
+html #screen-empresas.emp-v2 .empv2-hero-stat > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+html #screen-empresas.emp-v2 .empv2-hero-stat b.sm { font-size: var(--ax-fs-lg); white-space: nowrap; }
+html #screen-empresas.emp-v2 .empv2-hero-stat span { color: var(--ax-text-3); font-size: var(--ax-fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+html #screen-empresas.emp-v2 .empv2-hero-stat .empv2-delta { margin-top: 2px; }
+html #screen-empresas.emp-v2 .empv2-activity { margin-bottom: var(--ax-sp-3); padding: 16px 18px 12px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); }
+html #screen-empresas.emp-v2 .empv2-activity h3, html #screen-empresas.emp-v2 .empv2-config-head h3 { margin: 0; font: var(--ax-fw-semibold) var(--ax-fs-lg) var(--ax-font); }
+html #screen-empresas.emp-v2 .empv2-activity p, html #screen-empresas.emp-v2 .empv2-config-head p { margin: 2px 0 0; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+html #screen-empresas.emp-v2 .empv2-bars { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); align-items: end; gap: 3px; height: 96px; margin-top: 14px; }
+html #screen-empresas.emp-v2 .empv2-bars span { height: var(--h); min-height: 2px; border-radius: 3px 3px 0 0; background: var(--ax-accent); opacity: .75; transition: opacity var(--ax-dur-fast) var(--ax-ease); }
+html #screen-empresas.emp-v2 .empv2-bars span[style*="--h:0%"] { background: var(--ax-surface-3); opacity: 1; }
+html #screen-empresas.emp-v2 .empv2-bars span:hover { opacity: 1; }
+html #screen-empresas.emp-v2 .empv2-bars span.today { opacity: .4; }
+html #screen-empresas.emp-v2 .empv2-bars-axis { display: flex; justify-content: space-between; margin-top: 6px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+html #screen-empresas.emp-v2 .empv2-config-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 260px) auto; align-items: center; gap: var(--ax-sp-3); margin: var(--ax-sp-4) 0 var(--ax-sp-3); }
+html #screen-empresas.emp-v2 .empv2-config-head > b { font: var(--ax-fw-semibold) var(--ax-fs-lg) var(--ax-font); font-variant-numeric: tabular-nums; }
+html #screen-empresas.emp-v2 .empv2-progress { height: 6px; border-radius: 3px; background: var(--ax-surface-3); overflow: hidden; }
+html #screen-empresas.emp-v2 .empv2-progress i { display: block; height: 100%; border-radius: 3px; background: var(--ax-warn); }
+html #screen-empresas.emp-v2 .empv2-progress i.ok { background: var(--ax-ok); }
+html #screen-empresas.emp-v2 .empv2-feature-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--ax-radius); }
+html #screen-empresas.emp-v2 .empv2-feature-icon .ax-icon { width: 17px; height: 17px; }
+html #screen-empresas.emp-v2 .empv2-alert-strip { margin-top: var(--ax-sp-3); }
+
+@media (max-width: 1280px) {
+  html #screen-empresas.emp-v2 .empv2-list-table col.c-cfg { width: 0; }
+  html #screen-empresas.emp-v2 .empv2-list-table :is(th, td):nth-child(7) { display: none; }
+}
+@media (max-width: 1100px) {
+  html #screen-empresas.emp-v2 .empv2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html #screen-empresas.emp-v2 .empv2-list-table col.c-spark { width: 0; }
+  html #screen-empresas.emp-v2 .empv2-list-table :is(th, td):nth-child(3) { display: none; }
+}
+@media (max-width: 760px) {
+  html #screen-empresas.emp-v2 .empv2-page-head { flex-direction: row; align-items: flex-start; }
+  html #screen-empresas.emp-v2 .empv2-page-head p { font-size: var(--ax-fs-xs); }
+  html #screen-empresas.emp-v2 .empv2-page-head .btn { width: auto; padding: 0 12px; }
+  html #screen-empresas.emp-v2 .empv2-kpis { gap: var(--ax-sp-2); margin-top: var(--ax-sp-3); }
+  html #screen-empresas.emp-v2 .empv2-kpi { padding: 12px; }
+  html #screen-empresas.emp-v2 .empv2-kpi > b { font-size: var(--ax-fs-xl); }
+  html #screen-empresas.emp-v2 .empv2-kpi-aside, html #screen-empresas.emp-v2 .empv2-page-head p, html #screen-empresas.emp-v2 .empv2-new-long { display: none; }
+  html #screen-empresas.emp-v2 .empv2-new-short { display: inline; }
+  html #screen-empresas.emp-v2 .empv2-page-head { align-items: center; }
+  html #screen-empresas.emp-v2 .empv2-kpi small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html #screen-empresas.emp-v2 .empv2-kpi > span { font-size: 11px; }
+  html #screen-empresas.emp-v2 .empv2-card-v { display: inline-flex; align-items: center; gap: 6px; }
+  html #screen-empresas.emp-v2 .empv2-card-v .empv2-delta { height: 18px; padding: 0 6px; }
+  html #screen-empresas.emp-v2 .empv2-list-controls .empv2-search { flex-basis: 100%; max-width: none; }
+  html #screen-empresas.emp-v2 .empv2-seg { width: 100%; }
+  html #screen-empresas.emp-v2 .empv2-seg button { flex: 1; justify-content: center; }
+  html #screen-empresas.emp-v2 .empv2-list-table-wrap { display: none; }
+  html #screen-empresas.emp-v2 .empv2-cards { display: grid; gap: var(--ax-sp-2); }
+  html #screen-empresas.emp-v2 .empv2-card { padding: 12px 14px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); cursor: pointer; }
+  html #screen-empresas.emp-v2 .empv2-card.is-inactive { opacity: .7; }
+  html #screen-empresas.emp-v2 .empv2-card:active { background: var(--ax-surface-3); }
+  html #screen-empresas.emp-v2 .empv2-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  html #screen-empresas.emp-v2 .empv2-card .empv2-company-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  html #screen-empresas.emp-v2 .empv2-card .empv2-company-cell > div:last-child { min-width: 0; }
+  html #screen-empresas.emp-v2 .empv2-card .empv2-company-cell b { display: block; font-size: var(--ax-fs-md); }
+  html #screen-empresas.emp-v2 .empv2-card .empv2-company-cell small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+  html #screen-empresas.emp-v2 .empv2-card .empv2-avatar { width: 36px; height: 36px; min-width: 36px; border-radius: 50%; display: grid; place-items: center; }
+  html #screen-empresas.emp-v2 .empv2-card-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  html #screen-empresas.emp-v2 .empv2-card-stats > div { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  html #screen-empresas.emp-v2 .empv2-card-stats small { color: var(--ax-text-3); font-size: var(--ax-fs-xs); white-space: nowrap; }
+  html #screen-empresas.emp-v2 .empv2-card-stats b { color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-lg) var(--ax-font); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  html #screen-empresas.emp-v2 .empv2-card footer { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ax-border); }
+  html #screen-empresas.emp-v2 .empv2-card footer .empv2-spark { width: 96px; flex: 0 0 auto; }
+  html #screen-empresas.emp-v2 .empv2-card footer .empv2-cfg { margin-left: auto; font-size: var(--ax-fs-xs); }
+  html #screen-empresas.emp-v2 .empv2-card footer .empv2-last { font-size: var(--ax-fs-xs); }
+  html #screen-empresas.emp-v2 .empv2-bars { height: 72px; gap: 2px; }
+  html #screen-empresas.emp-v2 .empv2-config-head { grid-template-columns: minmax(0, 1fr) auto; }
+  html #screen-empresas.emp-v2 .empv2-config-head .empv2-progress { grid-column: 1 / -1; grid-row: 2; }
+}
+/* La lista ya no es una tabla con scroll propio: se desplaza la pantalla (el menú ⋯ no queda recortado). */
+html #screen-empresas.emp-v2:has(.empv2-page) { overflow-y: auto; }
+html #screen-empresas.emp-v2 .empv2-root:has(> .empv2-page), html #screen-empresas.emp-v2 .empv2-page { height: auto; }
+html #screen-empresas.emp-v2 .empv2-page { gap: 0; padding-bottom: var(--ax-sp-6); }
+html #screen-empresas.emp-v2 .empv2-list-table-wrap { flex: 0 0 auto; min-height: 0; max-height: none; overflow: visible !important; scrollbar-gutter: auto; }
+html #screen-empresas.emp-v2 .empv2-list-table td { height: 60px; padding: 8px 14px; }
+html #screen-empresas.emp-v2 .empv2-list-table thead th { position: sticky; top: 0; z-index: 2; }
+html #screen-empresas.emp-v2 .empv2-list-table thead th:first-child { border-top-left-radius: var(--ax-radius-lg); }
+html #screen-empresas.emp-v2 .empv2-list-table thead th:last-child { border-top-right-radius: var(--ax-radius-lg); }
