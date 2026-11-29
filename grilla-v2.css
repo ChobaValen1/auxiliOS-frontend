@@ -1,0 +1,108 @@
+/* AuxiliOS · Grilla mensual v2
+   Más compacta (filas de 44 px, encabezados de 48 px), celdas con horario, dos choferes,
+   nota y cambio del día, selección de filas para vaciar en bloque y campos nuevos del modal. */
+
+/* ── Compacto: barra, semanas, filtros y resumen ── */
+#screen-grilla .grilla-topbar { margin-bottom: 10px; }
+#screen-grilla .grilla-semana-tabs { margin-bottom: 10px; }
+#screen-grilla .grilla-semana-tab { padding: 6px 12px; }
+#screen-grilla .grilla-subbar { margin-bottom: 10px; gap: 8px 14px; }
+#screen-grilla .grilla-f-field { gap: 4px; }
+#screen-grilla .grilla-filtros select { min-width: 170px; }
+#screen-grilla .grilla-res-item { height: 26px; padding: 0 10px; }
+
+/* ── Tabla compacta ── */
+#screen-grilla .grilla-table th { height: 44px; padding: 3px 4px; }
+#screen-grilla .grilla-th-fecha { font-size: var(--ax-fs-lg); }
+#screen-grilla .grilla-th-dn { font-size: 10px; }
+#screen-grilla .grilla-table td { height: 38px; padding: 2px 3px; }
+#screen-grilla .grilla-table th:first-child { width: 112px; padding-left: 12px; }
+#screen-grilla .grilla-table td.grilla-movil { padding-left: 12px; }
+#screen-grilla .g2-th-movil, #screen-grilla .grilla-table td.grilla-movil { white-space: nowrap; }
+#screen-grilla .g2-th-movil > *, #screen-grilla td.grilla-movil > * { vertical-align: middle; }
+#screen-grilla .g2-movil-txt { display: inline-flex; flex-direction: column; line-height: 1.15; }
+#screen-grilla .grilla-table td.grilla-movil b { font-size: var(--ax-fs-md); }
+#screen-grilla .grilla-table td.grilla-movil small { font-size: 10px; }
+#screen-grilla .g2-chk { width: 15px; height: 15px; margin: 0 8px 0 0; accent-color: var(--ax-accent); cursor: pointer; }
+#screen-grilla tr.g2-fila-sel td { background: var(--ax-accent-soft) !important; }
+#screen-grilla tr.g2-fila-sel td.grilla-movil { box-shadow: inset 3px 0 0 var(--ax-accent); }
+
+/* ── Chips ── */
+#screen-grilla .grilla-table .grilla-chip { position: relative; max-width: 100%; height: 30px; gap: 5px; font-size: var(--ax-fs-xs); }
+#screen-grilla .grilla-table .grilla-chip.g2-dos { height: 34px; }
+#screen-grilla .grilla-table .grilla-chip-vacia { width: 28px; height: 28px; }
+#screen-grilla .grilla-table .gc-av { width: 20px; height: 20px; font-size: 8.5px; }
+#screen-grilla .grilla-table .gc-txt { flex-direction: row; align-items: baseline; gap: 6px; }
+#screen-grilla .grilla-table .g2-dos .gc-txt { flex-direction: column; align-items: flex-start; gap: 0; }
+#screen-grilla .gc-avs { display: inline-flex; flex: none; }
+#screen-grilla .gc-avs .gc-av2 { margin-left: 2px; }
+#screen-grilla .gc-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; text-align: left; }
+#screen-grilla .gc-txt .gc-nm { font-weight: var(--ax-fw-medium); }
+#screen-grilla .gc-hr { overflow: hidden; color: var(--ax-text-3); font: var(--ax-fw-regular) 10px var(--ax-font-mono); text-overflow: ellipsis; white-space: nowrap; }
+#screen-grilla .grilla-chip-chofer.g2-dos { box-shadow: inset 0 0 0 1px hsl(265 60% 65% / .55); }
+#screen-grilla .g2-inds { display: inline-flex; gap: 3px; margin-left: auto; padding-left: 2px; }
+#screen-grilla .g2-ind { display: inline-grid; place-items: center; font-style: normal; }
+#screen-grilla .g2-ind-nota .ax-icon { width: 12px; height: 12px; color: var(--ax-info, #60a5fa); }
+#screen-grilla .g2-ind-cambio { width: 8px; height: 8px; border-radius: 50%; background: var(--ax-warn); box-shadow: 0 0 0 2px var(--ax-warn-soft, transparent); }
+#screen-grilla .grilla-chip.g2-cambio { border-style: solid; border-color: var(--ax-warn); }
+#screen-grilla .grilla-chip-franco .g2-inds, #screen-grilla .grilla-chip-taller .g2-inds { margin-left: 4px; }
+
+/* ── Barra de selección (vaciar filas) ── */
+#screen-grilla .g2-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 8px 6px 14px; border: 1px solid var(--ax-accent); border-radius: var(--ax-radius-lg); background: var(--ax-accent-soft); color: var(--ax-text); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); }
+#screen-grilla .g2-selbar[hidden] { display: none; }
+#screen-grilla .g2-selbar > span { margin-right: auto; }
+#screen-grilla .g2-selbar .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-surface-2); color: var(--ax-text); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); cursor: pointer; }
+#screen-grilla .g2-selbar .btn:hover { background: var(--ax-surface-3); }
+#screen-grilla .g2-selbar .btn.g2-peligro { border-color: var(--ax-danger); color: var(--ax-danger); }
+#screen-grilla .g2-selbar .btn.btn-ghost { border-color: transparent; background: transparent; }
+
+/* ── Leyenda compacta ── */
+#screen-grilla .grilla-leyenda { gap: 6px 16px; margin-top: 10px; padding: 8px 12px; }
+#screen-grilla .grilla-chip-demo { height: 24px; }
+#screen-grilla .g2-leg-dos { display: inline-flex; }
+#screen-grilla .g2-leg-dos .gc-av { width: 20px; height: 20px; font-size: 8px; }
+#screen-grilla .g2-leg-dos .gc-av2 { margin-left: -4px; box-shadow: 0 0 0 2px var(--ax-surface-2); }
+#screen-grilla .g2-leg-nota { width: 14px; height: 14px; color: var(--ax-info, #60a5fa); }
+#screen-grilla .g2-leg-cambio { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border: 1px solid var(--ax-warn); border-radius: var(--ax-radius); color: var(--ax-warn); font-size: 11px; }
+#screen-grilla .g2-leg-cambio::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ax-warn); }
+#screen-grilla .g2-leg-alerta { display: inline-block; width: 18px; height: 18px; border-radius: 4px; box-shadow: inset 0 0 0 2px var(--ax-danger); }
+
+/* ── Celular: vista por día y "Mi semana" ── */
+#screen-grilla .g2-dia-marca { margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; text-align: right; overflow-wrap: anywhere; }
+#screen-grilla .g2-dia-marca.g2-m-nota::before { content: '💬 '; }
+#screen-grilla .g2-dia-marca.g2-m-cambio { color: var(--ax-warn); }
+#screen-grilla .g2-dia-marca.g2-m-alerta { color: var(--ax-danger); }
+#screen-grilla .g2-sem-hr { color: var(--ax-text-3); font: var(--ax-fw-regular) 11px var(--ax-font-mono); }
+#screen-grilla .g2-sem-nota::before { content: '💬 '; }
+@media (max-width: 767px) {
+  #screen-grilla .grilla-dia-card { padding: 8px 12px; }
+  #screen-grilla .grilla-dia-lista { gap: 6px; }
+  #screen-grilla .grilla-dia-view .grilla-chip { height: 40px; }
+  #screen-grilla .grilla-dia-view .gc-av { width: 24px; height: 24px; }
+  #screen-grilla .grilla-dia-view .gc-avs .gc-av2 { box-shadow: 0 0 0 2px var(--ax-surface-3); }
+  #screen-grilla .grilla-dia-der { display: flex; flex-direction: column; align-items: flex-end; }
+  #screen-grilla .g2-selbar { display: none; }
+  #screen-grilla .grilla-resumen { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  #screen-grilla .grilla-resumen::-webkit-scrollbar { display: none; }
+  #screen-grilla .grilla-res-item { flex: none; }
+}
+
+/* ── Modal de celda: horario, segundo chofer y nota ── */
+#modal-grilla-celda .g2-extra { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ax-border); }
+#modal-grilla-celda .g2-extra-chofer { display: grid; gap: 8px; }
+#modal-grilla-celda .g2-extra-chofer[hidden], #modal-grilla-celda .g2-fila[hidden], #modal-grilla-celda .g2-cambio[hidden] { display: none; }
+#modal-grilla-celda .g2-fila { display: flex; align-items: center; gap: 8px; }
+#modal-grilla-celda .g2-lbl { flex: none; width: 78px; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); }
+#modal-grilla-celda .g2-a { color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+#modal-grilla-celda .g2-fila input[type=time] { flex: 1; min-width: 0; height: 36px; padding: 0 8px; }
+#modal-grilla-celda .g2-fila select { flex: 1; min-width: 0; height: 36px; padding: 0 8px; }
+#modal-grilla-celda .g2-nota-lbl { color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); }
+#modal-grilla-celda .g2-nota-lbl small { margin-left: 4px; color: var(--ax-text-3); font-weight: var(--ax-fw-regular); font-size: var(--ax-fs-xs); }
+#modal-grilla-celda textarea { width: 100%; min-height: 54px; padding: 8px 10px; resize: vertical; box-sizing: border-box; }
+#modal-grilla-celda .g2-cambio { padding: 8px 10px; border: 1px solid var(--ax-warn); border-radius: var(--ax-radius); background: var(--ax-warn-soft, transparent); color: var(--ax-warn); font-size: var(--ax-fs-xs); }
+#modal-grilla-celda #grilla-celda-opts { max-height: 38vh; }
+#modal-grilla-celda .modal-footer { align-items: center; }
+#modal-grilla-celda .g2-sp { flex: 1; }
+#modal-grilla-celda .g2-vaciar[hidden] { display: none; }
+#modal-grilla-celda .modal-footer .btn.g2-vaciar { border-color: transparent; color: var(--ax-danger); }
+#modal-grilla-celda .modal-footer .btn.g2-vaciar .ax-icon { width: 15px; height: 15px; }

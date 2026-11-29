@@ -158,7 +158,8 @@ test('el operador entra a su Inicio sin importes', () => {
 
   assert.doesNotMatch(fn, /dashboard\.style\.display = 'none'/);
   assert.match(fn, /label\.textContent = 'Inicio'/);
-  assert.match(fn, /orderTop\(\[dashboard, operations, history\]\)/);
+  assert.match(fn, /orderTop\(\[dashboard, operations, grilla, history\]\)/);
+  assert.match(fn, /ensureNavNode\('nav-grilla', 'grilla', GRILLA_ICON, 'Grilla', false\)/);
   assert.doesNotMatch(fn, /goTo\('operaciones'\)/);
   assert.doesNotMatch(center, /name === 'dashboard' && role\(\) === 'operador'/);
 });
