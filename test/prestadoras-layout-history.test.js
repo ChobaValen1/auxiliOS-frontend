@@ -8,7 +8,7 @@ const historyMigration = fs.readFileSync('migrations/20260818150000_company_conf
 
 test('Listado de Prestadoras: resumen del mes, actividad por prestadora y acciones de siempre',()=>{
   const css = fs.readFileSync('empresas-ax-v1.css','utf8');
-  const sql = fs.readFileSync('migrations/20261129120000_prestadoras_resumen_v1.sql','utf8');
+  const sql = fs.readFileSync('migrations/20261129130000_prestadoras_resumen_v1.sql','utf8');
   assert.doesNotMatch(companies,/empv2-refresh/);
   assert.doesNotMatch(companies,/value="suspended"/);
   assert.doesNotMatch(companies,/>Suspendidas</);
