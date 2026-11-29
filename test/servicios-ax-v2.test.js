@@ -224,7 +224,8 @@ test('Teléfono del cliente: obligatorio sólo para el chofer', () => {
   const flow = read('remito-mobile-flow-v3.js'), wiz = read('operator-service-wizard.js'), cfg = read('service-module-configuration.js'), part = read('private-service-v1.js');
   assert.match(flow, /if\(key==='customer_phone'\)return mode==='optional'\?'optional':'required'/);   // chofer: obligatorio salvo que se configure opcional
   assert.doesNotMatch(wiz, /req\('customer_phone'\)/);                                    // Operaciones: nunca
-  assert.match(cfg, /fieldModes\.customer_phone==='required'\)fieldModes\.customer_phone='optional'/);
+  assert.match(cfg, /OPERATOR_MODES=\{customer_phone:\['optional','hidden'\]/);
+  assert.match(cfg, /if\(!modes\.includes\(fieldModes\[key\]\)\)fieldModes\[key\]='optional'/);
   assert.match(part, /campo\('customer_phone', 'Teléfono',/);
   const sql = read('migrations/20260930200000_telefono_obligatorio_solo_chofer_v1.sql');
   assert.match(sql, /validate_private_customer_v1/);
