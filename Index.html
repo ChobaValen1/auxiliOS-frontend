@@ -2785,12 +2785,9 @@
 
   <!-- Leyenda -->
   <div class="grilla-leyenda g2-leyenda">
-    <span><i class="g2-leg-dot" style="--gc-h:205"></i>el color identifica a cada chofer</span>
     <span><i class="g2-ind g2-ind-alerta"></i>alerta</span>
     <span><i class="g2-ind g2-ind-cambio"></i>cambio del día</span>
     <span><span class="g2-leg-nota">texto en gris</span>nota</span>
-    <span><span class="grilla-leg-swatch hoy"></span>hoy</span>
-    <span><span class="grilla-leg-swatch feriado"></span>feriado</span>
   </div>
 
 </div><!-- /screen-grilla -->
@@ -2841,56 +2838,42 @@
   </div>
 </div>
 
-<!-- Modal: carga rápida por rango (solo admin) -->
-<div class="modal-backdrop" id="modal-carga-rapida">
-  <div class="modal-box" style="max-width:400px">
-    <div class="modal-head">
-      <div>
-        <span class="modal-head-title">⚡ Carga rápida</span>
-        <div style="font-size:11px;color:var(--muted2);margin-top:4px">Asigná un chofer a un móvil por varios días de una vez</div>
+<!-- Modal: carga rápida a pantalla completa (solo admin): elegir chofer y tocar celdas -->
+<div class="modal-backdrop g2-cr" id="modal-carga-rapida">
+  <div class="modal-box g2-cr-box" role="dialog" aria-modal="true" aria-labelledby="cr-titulo">
+    <div class="g2-cr-head">
+      <div class="g2-cr-tit">
+        <b id="cr-titulo">Carga rápida</b>
+        <span id="cr-sub">Elegí un chofer y tocá los días que trabaja.</span>
       </div>
-      <button class="modal-close" onclick="closeModal('modal-carga-rapida')">×</button>
+      <div class="g2-cr-vista" role="group" aria-label="Qué mostrar">
+        <button type="button" id="cr-v-semana" onclick="_crVista('semana')">Semana</button>
+        <button type="button" id="cr-v-mes" onclick="_crVista('mes')">Mes</button>
+      </div>
+      <div class="g2-cr-nav" id="cr-nav">
+        <button type="button" class="btn btn-ghost" id="cr-ant" onclick="_crMover(-1)" aria-label="Semana anterior"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-left"/></svg></button>
+        <span id="cr-rango"></span>
+        <button type="button" class="btn btn-ghost" id="cr-sig" onclick="_crMover(1)" aria-label="Semana siguiente"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-right"/></svg></button>
+      </div>
+      <button class="modal-close" onclick="cerrarCargaRapida()" aria-label="Cerrar">×</button>
     </div>
-    <div class="modal-body">
-      <div style="display:flex;gap:10px">
-        <div class="form-group" style="flex:1">
-          <label class="form-label">Chofer</label>
-          <select class="form-input" id="cr-chofer" onchange="_cargaRapidaPreview()"></select>
+    <div class="g2-cr-main">
+      <aside class="g2-cr-lado">
+        <input type="search" id="cr-busca" class="g2-cr-busca" placeholder="Buscar chofer" oninput="_crBuscar(this.value)" aria-label="Buscar chofer">
+        <div class="g2-cr-pinceles" id="cr-pinceles"></div>
+        <div class="g2-cr-horas">
+          <span>Horario (opcional)</span>
+          <label>Entra <input type="time" id="cr-hora-desde"></label>
+          <label>Sale <input type="time" id="cr-hora-hasta"></label>
         </div>
-        <div class="form-group" style="flex:1">
-          <label class="form-label">Móvil</label>
-          <select class="form-input" id="cr-movil" onchange="_cargaRapidaPreview()"></select>
-        </div>
-      </div>
-      <div style="display:flex;gap:10px">
-        <div class="form-group" style="flex:1">
-          <label class="form-label">Desde</label>
-          <input class="form-input" type="date" id="cr-desde" onchange="_cargaRapidaPreview()">
-        </div>
-        <div class="form-group" style="flex:1">
-          <label class="form-label">Hasta</label>
-          <input class="form-input" type="date" id="cr-hasta" onchange="_cargaRapidaPreview()">
-        </div>
-      </div>
-      <div style="display:flex;gap:10px">
-        <div class="form-group" style="flex:1">
-          <label class="form-label">Entra (opcional)</label>
-          <input class="form-input" type="time" id="cr-hora-desde">
-        </div>
-        <div class="form-group" style="flex:1">
-          <label class="form-label">Sale (opcional)</label>
-          <input class="form-input" type="time" id="cr-hora-hasta">
-        </div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Días de franco (tocá para marcar)</label>
-        <div id="cr-francos" style="display:flex;gap:6px;flex-wrap:wrap"></div>
-      </div>
-      <div id="cr-preview" style="background:var(--bg-darker);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--muted);line-height:1.7">—</div>
+      </aside>
+      <div class="g2-cr-wrap"><table class="g2-cr-grid" id="cr-grid"></table></div>
     </div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('modal-carga-rapida')">Cancelar</button>
-      <button class="btn btn-primary" id="cr-btn-confirmar" onclick="guardarCargaRapida()" disabled>Cargar</button>
+    <div class="g2-cr-pie">
+      <span id="cr-preview" class="g2-cr-estado">Sin cambios</span>
+      <button type="button" class="btn btn-ghost" id="cr-btn-deshacer" onclick="_crDeshacer()" disabled>Deshacer</button>
+      <button type="button" class="btn btn-ghost" onclick="cerrarCargaRapida()">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="cr-btn-confirmar" onclick="guardarCargaRapida()" disabled>Guardar</button>
     </div>
   </div>
 </div>

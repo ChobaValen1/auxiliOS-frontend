@@ -52,7 +52,7 @@ test('copiar y la carga rápida no dejan un segundo chofer viejo ni rompen el ch
   assert.match(fn('_grillaCopiaExtra'), /nota: null/);
   const filas = fn('_cargaRapidaFilas');
   assert.match(filas, /driver2_id: null/);
-  assert.match(filas, /hora_desde: esFranco \? null : horaDesde/);
+  assert.match(filas, /hora_desde: esFranco \? null : \(v\.hora_desde \|\| null\)/);
   const guardar = fn('guardarGrillaCelda');
   assert.match(guardar, /driver2_id: null, hora_desde: null, hora_hasta: null/);
 });
@@ -85,4 +85,27 @@ test('el operador tiene la grilla en su menú y la pantalla trae los controles n
   assert.match(html, /id="cr-hora-desde"/);
   assert.match(html, /grilla-v2\.css\?v=/);
   assert.match(read('sw.js'), /'\/grilla-v2\.css'/);
+});
+
+test('carga rápida a pantalla completa: pinta semana o mes y guarda upserts y borrados', () => {
+  const dias = fn('_crDias');
+  assert.match(dias, /_cr\.vista === 'mes'/);
+  assert.match(dias, /iso\.slice\(0, 7\) === _grillaMesKey/);
+  const guardar = fn('guardarCargaRapida');
+  assert.match(guardar, /\.upsert\(filas, \{ onConflict: 'fecha,truck_id' \}\)/);
+  assert.match(guardar, /\.delete\(\)\.eq\('truck_id', parseInt\(truckId\)\)\.in\('fecha', fechas\)/);
+  assert.match(fn('_crFila'), /dias\.forEach\(iso => _crAplicar\(iso, truckId\)\)/);
+  assert.match(fn('cerrarCargaRapida'), /confirm\(/);
+  const html = read('Index.html');
+  assert.match(html, /id="cr-v-semana"/);
+  assert.match(html, /id="cr-v-mes"/);
+  assert.match(html, /id="cr-pinceles"/);
+  assert.match(html, /id="cr-grid"/);
+  assert.match(read('grilla-v2.css'), /\.modal-box\.g2-cr-box,[^{]*\{ height: 100dvh !important/);
+});
+
+test('celda: el horario habitual del móvil va en la fila y en la celda solo el distinto', () => {
+  assert.match(fn('_grillaChipHtml'), /horas\[0\] !== _grillaHabitual\[t\.truck_id\]/);
+  assert.match(fn('_grillaCalcHabitual'), /top\[1\] >= 2/);
+  assert.doesNotMatch(fn('_grillaChipHtml'), /--gc-h/, 'sin un color por chofer');
 });
