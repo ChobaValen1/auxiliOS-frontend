@@ -248,6 +248,8 @@ async function loadSecondaryAuxiliosModules() {
 
   loadAuxiliosStyle('auxilios-fleet-control-v1-css', '/fleet-control-v1.css');
   loadAuxiliosStyle('auxilios-fleet-truck-detail-v1-css', '/fleet-truck-detail-v1.css');
+  // Mantenimiento: arreglos de la flota con la ficha estándar (pantalla, chofer y listas).
+  loadAuxiliosStyle('auxilios-maintenance-v2-css', '/maintenance-v2.css');
   await Promise.all([
     loadAuxiliosModule('auxilios-empresas-v2', '/empresas-v2.js'),
     loadAuxiliosModule('auxilios-service-types-catalog-v2', '/service-types-catalog-v2.js'),
@@ -261,7 +263,8 @@ async function loadSecondaryAuxiliosModules() {
     loadAuxiliosModule('auxilios-fleet-type-plans-v1', '/fleet-type-plans-v1.js'),
     loadAuxiliosModule('auxilios-truck-doc-reader-v1', '/truck-doc-reader-v1.js'),
     loadAuxiliosModule('auxilios-rendition-journey-source-v1', '/rendition-journey-source-v1.js'),
-    loadAuxiliosModule('auxilios-jornadas-admin-tools-v1', '/jornadas-admin-tools-v1.js')
+    loadAuxiliosModule('auxilios-jornadas-admin-tools-v1', '/jornadas-admin-tools-v1.js'),
+    loadAuxiliosModule('auxilios-maintenance-v2', '/maintenance-v2.js')
   ]);
 }
 

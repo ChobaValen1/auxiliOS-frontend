@@ -288,6 +288,11 @@
             '<td class="ftd-r ftd-n">' + (s.cost != null ? money(s.cost) : '—') + '</td>' + (admin() ? '<td><div class="ftd-service-actions">' + boton('editar-service', 'Editar', ' data-id="' + esc(s.maintenance_id) + '"') + boton('eliminar-service', 'Eliminar', ' data-id="' + esc(s.maintenance_id) + '"') + '</div></td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>'
       : '<p class="ftd-vacio">Todavía no hay services registrados.</p>';
+    // Mantenimiento v2: los arreglos (services anteriores incluidos) salen de maintenance-v2.js.
+    if (global.AuxMantenimiento && global.AuxMantenimiento.renderTruckList) {
+      tabla = '<h4>Arreglos del camión</h4><div id="ftd-arreglos-list"><p class="ftd-vacio">Cargando arreglos…</p></div>';
+      return '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Arreglos', [boton('service', ico('plus') + 'Cargar arreglo')], tabla) + '</div>';
+    }
     return '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Services realizados', [boton('service', ico('plus') + 'Registrar service')], tabla) + '</div>';
   }
 
@@ -472,6 +477,8 @@
         }).join('') + '</div>' +
         panel() +
       '</div>';
+    var arreglos = document.getElementById('ftd-arreglos-list');
+    if (arreglos && global.AuxMantenimiento) global.AuxMantenimiento.renderTruckList(arreglos, st.id, { limit: 50 });
   }
 
   async function datos(id) {
@@ -589,6 +596,7 @@
     if (a === 'fuel-prev' || a === 'fuel-next') { st.fuelPage += a === 'fuel-prev' ? -1 : 1; return pintar(); }
     if (!admin()) return;
     if (a === 'anular-carga' || a === 'restaurar-carga') return global.cambiarEstadoCargaCombustibleAdmin(Number(b.getAttribute('data-id')), a === 'restaurar-carga', st.id);
+    if (a === 'service' && global.AuxMantenimiento) return global.AuxMantenimiento.nuevo({ truck_id: st.id, kind: 'service', lockTruck: true });
     if (a === 'service' && typeof openServiceModal === 'function') return openServiceModal();
     if (a === 'editar-service' || a === 'eliminar-service') {
       var registro = st.services.find(function (s) { return String(s.maintenance_id) === b.getAttribute('data-id'); });
