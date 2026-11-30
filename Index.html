@@ -786,18 +786,6 @@
       <!-- ── Vista Chofer: Mi Rendimiento ── -->
       <div id="dash-view-rendimiento">
 
-        <!-- Acceso rápido a Emergencias (solo chofer) -->
-        <div id="dash-emergencias-quick" style="display:none;margin-bottom:16px" onclick="abrirEmergenciasDirecto()">
-          <div style="background:linear-gradient(135deg,rgba(239,68,68,0.18),rgba(239,68,68,0.08));border:1px solid rgba(239,68,68,0.45);border-radius:12px;padding:14px 16px;cursor:pointer;display:flex;align-items:center;gap:14px;transition:transform .1s ease,background .15s ease" onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='translateY(0)'">
-            <div style="font-size:28px;line-height:1">🆘</div>
-            <div style="flex:1">
-              <div style="font-size:14px;font-weight:700;color:#fca5a5;letter-spacing:.3px">EMERGENCIAS</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px">Teléfonos, talleres y protocolo de siniestro</div>
-            </div>
-            <div style="color:#fca5a5;font-size:20px">›</div>
-          </div>
-        </div>
-
         <!-- Filtros solo para admin/supervisor -->
         <div id="dash-rend-filtros-admin" style="display:none;margin-bottom:16px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px">
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Rendimiento Individual</div>
@@ -1251,7 +1239,6 @@
       <div class="doc-tab-bar">
         <div class="doc-tab active" id="doc-tab-camion"      onclick="docSwitchTab('camion')">Camión</div>
         <div class="doc-tab"        id="doc-tab-chofer"      onclick="docSwitchTab('chofer')">Chofer</div>
-        <div class="doc-tab"        id="doc-tab-emergencias" onclick="docSwitchTab('emergencias')">Emergencias</div>
       </div>
 
       <!-- Tab Camión -->
@@ -1307,13 +1294,6 @@
           <div id="doc-grid-chofer" class="doc-grid-2col mb16"></div>
         </div>
 
-      </div>
-
-      <!-- Tab Emergencias -->
-      <div id="doc-panel-emergencias" style="display:none">
-        <div id="doc-section-telefonos"></div>
-        <div id="doc-section-protocolo"></div>
-        <div id="doc-section-talleres"></div>
       </div>
 
       <!-- FAB -->
@@ -2864,7 +2844,6 @@
         <button class="cfg-nav-item" data-tab="tab-usuarios" onclick="switchConfigTab('tab-usuarios')"><span class="cfg-nav-dot"></span>Personal</button>
         <button class="cfg-nav-item" data-tab="tab-planes" onclick="switchConfigTab('tab-planes')"><span class="cfg-nav-dot"></span>Catálogo de Planes</button>
         <button class="cfg-nav-item" data-tab="tab-mantenimiento" onclick="switchConfigTab('tab-mantenimiento')"><span class="cfg-nav-dot"></span>Mantenimiento</button>
-        <button class="cfg-nav-item" data-tab="tab-emergencias" onclick="switchConfigTab('tab-emergencias')"><span class="cfg-nav-dot"></span>Contactos de Emergencia</button>
         <button class="cfg-nav-item" data-tab="tab-mi-cuenta" onclick="switchConfigTab('tab-mi-cuenta')"><span class="cfg-nav-dot"></span>Mi cuenta</button>
       </nav>
     </div>
@@ -2908,30 +2887,6 @@
         </div>
 
         <div id="tab-mi-cuenta" class="config-section" style="display:none"></div>
-
-        <div id="tab-emergencias" class="config-section" style="display:none">
-          <div class="cfg-emerg-section">
-            <div class="cfg-emerg-section-header">
-              <span class="cfg-emerg-section-label">Teléfonos de emergencia</span>
-              <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="agregarEmergenciaItem('telefono')">+ Agregar</button>
-            </div>
-            <div id="cfg-emerg-telefonos" style="color:var(--muted);font-size:13px">Cargando...</div>
-          </div>
-          <div class="cfg-emerg-section">
-            <div class="cfg-emerg-section-header">
-              <span class="cfg-emerg-section-label">Talleres de confianza</span>
-              <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="agregarEmergenciaItem('taller')">+ Agregar</button>
-            </div>
-            <div id="cfg-emerg-talleres" style="color:var(--muted);font-size:13px">Cargando...</div>
-          </div>
-          <div class="cfg-emerg-section">
-            <div class="cfg-emerg-section-header">
-              <span class="cfg-emerg-section-label">Protocolo de siniestro</span>
-              <button class="btn btn-primary" style="font-size:11px;padding:6px 12px" onclick="agregarEmergenciaItem('protocolo')">+ Agregar</button>
-          </div>
-          <div id="cfg-emerg-protocolo" style="color:var(--muted);font-size:13px">Cargando...</div>
-          </div>
-        </div>
 
       </div><!-- /cfg-content-body -->
 
@@ -3091,51 +3046,6 @@
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('modal-import-csv')">Cerrar</button>
       <button class="btn btn-primary" id="csv-btn-confirm" onclick="_csvImportarConfirm()" style="display:none">✓ Importar válidos</button>
-    </div>
-  </div>
-</div>
-
-<div id="modal-emergencia-item" class="modal-overlay">
-  <div class="modal-content">
-    <h3 id="mei-titulo">Agregar Item</h3>
-    <input type="hidden" id="mei-config-id">
-    <label>Categoría</label>
-    <select id="mei-category" class="input-field" onchange="meiOnCategoryChange()">
-      <option value="telefono">Teléfono</option>
-      <option value="protocolo">Paso de Protocolo</option>
-      <option value="taller">Taller / Gomería</option>
-    </select>
-    <label>Título / Nombre</label>
-    <input type="text" id="mei-title" class="input-field">
-    <label>Valor / Descripción</label>
-    <textarea id="mei-value" class="input-field" rows="3"></textarea>
-    <label>Orden (Prioridad)</label>
-    <input type="tel" id="mei-sort-order" class="input-field" value="99">
-    <div id="mei-phone-group">
-      <label>Número de Teléfono (Ej: +5411...)</label>
-      <input type="text" id="mei-phone" class="input-field">
-    </div>
-    <div id="mei-badge-group" style="display:none;">
-      <label>Etiqueta (Ej: 24hs, Alineación)</label>
-      <input type="text" id="mei-badge" class="input-field">
-    </div>
-    <div id="mei-address-group" style="display:none">
-      <label>Dirección</label>
-      <input class="input-field" type="text" id="mei-address" placeholder="Ej: Av. Constituyentes 4521, CABA">
-    </div>
-    <div id="mei-maps-url-group" style="display:none">
-      <label>Link de Google Maps (opcional)</label>
-      <input class="input-field" type="text" id="mei-maps-url" placeholder="https://maps.app.goo.gl/...">
-      <div style="font-size:10px;color:var(--muted);margin-top:4px">Si lo dejás vacío, se genera automáticamente desde la dirección.</div>
-    </div>
-    <div id="mei-critical-group" style="display:none; margin-top: 15px;">
-      <label style="display:flex; align-items:center; gap: 8px;">
-        <input type="checkbox" id="mei-critical"> Marcar paso como CRÍTICO (Rojo)
-      </label>
-    </div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeModal('modal-emergencia-item')">Cancelar</button>
-      <button class="btn btn-primary" onclick="guardarEmergenciaItem()">Guardar</button>
     </div>
   </div>
 </div>
