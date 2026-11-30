@@ -105,7 +105,18 @@ test('carga rápida a pantalla completa: pinta semana o mes y guarda upserts y b
 });
 
 test('celda: el horario habitual del móvil va en la fila y en la celda solo el distinto', () => {
-  assert.match(fn('_grillaChipHtml'), /horas\[0\] !== _grillaHabitual\[t\.truck_id\]/);
+  assert.match(fn('_grillaChipHtml'), /h !== _grillaHabitual\[t\.truck_id\]/);
   assert.match(fn('_grillaCalcHabitual'), /top\[1\] >= 2/);
   assert.doesNotMatch(fn('_grillaChipHtml'), /--gc-h/, 'sin un color por chofer');
+});
+
+test('barra: un solo botón «Cargar grilla» con las tres acciones y «Ver notas» con panel lateral', () => {
+  const html = read('Index.html');
+  assert.match(html, /id="grilla-btn-cargar"[^>]*aria-haspopup="menu"/);
+  for (const id of ['grilla-btn-carga-rapida', 'grilla-btn-copiar', 'grilla-btn-copiar-mes']) assert.match(html, new RegExp(`role="menuitem" id="${id}"`));
+  assert.match(html, /id="grilla-btn-notas"/);
+  assert.match(html, /<aside class="g2-drawer" id="grilla-notas-drawer"/);
+  assert.doesNotMatch(html, /id="grilla-notas"[ >]/, 'las notas ya no van debajo de la grilla');
+  assert.match(fn('_grillaRenderPanelNotas'), /_grillaEsc\(a\.nota\)/);
+  assert.match(fn('_grillaRenderPanelNotas'), /Móvil \$\{_grillaEsc\(t\.numero_interno/);
 });

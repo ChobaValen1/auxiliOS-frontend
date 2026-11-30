@@ -2727,23 +2727,27 @@
 
 <div class="screen" id="screen-grilla">
 
-  <!-- Header: mes + acciones -->
-  <div class="grilla-topbar">
+  <!-- Barra: mes, semanas, notas y «Cargar grilla» -->
+  <div class="grilla-topbar g2-top">
     <div class="grilla-mes-nav">
       <button type="button" class="grilla-nav-btn" id="grilla-mes-prev" onclick="moverMesGrilla(-1)" aria-label="Mes anterior" title="Mes anterior"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-left"/></svg></button>
       <select id="grilla-mes-select" onchange="cambiarMesGrilla(this.value)" aria-label="Mes"></select>
       <button type="button" class="grilla-nav-btn" id="grilla-mes-next" onclick="moverMesGrilla(1)" aria-label="Mes siguiente" title="Mes siguiente"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-right"/></svg></button>
       <button type="button" class="btn grilla-btn-hoy" id="grilla-btn-hoy" onclick="irHoyGrilla()">Hoy</button>
     </div>
+    <div class="grilla-semana-tabs" id="grilla-semana-tabs" role="tablist" aria-label="Semanas del mes"></div>
     <div class="grilla-controls">
-      <button class="btn" id="grilla-btn-carga-rapida" style="display:none" onclick="abrirModalCargaRapida()"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#list-checks"/></svg>Carga rápida</button>
-      <button class="btn" id="grilla-btn-copiar-mes" style="display:none" onclick="copiarMesGrilla()"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#calendar"/></svg>Generar mes siguiente</button>
-      <button class="btn btn-primary" id="grilla-btn-copiar" style="display:none" onclick="copiarSemanaGrilla()"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#copy"/></svg>Copiar semana</button>
+      <button class="btn g2-btn-notas" id="grilla-btn-notas" type="button" onclick="abrirNotasGrilla()" aria-controls="grilla-notas-drawer"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#message-circle"/></svg>Ver notas<span class="g2-badge" id="grilla-notas-n"></span></button>
+      <div class="g2-menu" id="grilla-menu-carga" style="display:none">
+        <button class="btn btn-primary" id="grilla-btn-cargar" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="grilla-menu-lista" onclick="toggleMenuCargaGrilla()"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#calendar"/></svg>Cargar grilla<svg class="ax-icon g2-chev" aria-hidden="true"><use href="/ui/icons.svg#chevron-down"/></svg></button>
+        <div class="g2-menu-lista" id="grilla-menu-lista" role="menu" hidden>
+          <button type="button" role="menuitem" id="grilla-btn-carga-rapida" onclick="_grillaMenuCarga('rapida')"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#list-checks"/></svg><span><b>Carga rápida</b><small>Elegí un chofer y tocá los días de la semana o del mes</small></span></button>
+          <button type="button" role="menuitem" id="grilla-btn-copiar" onclick="_grillaMenuCarga('semana')"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#copy"/></svg><span><b>Copiar semana</b><small>Repite esta semana en la siguiente</small></span></button>
+          <button type="button" role="menuitem" id="grilla-btn-copiar-mes" onclick="_grillaMenuCarga('mes')"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#calendar"/></svg><span><b>Generar mes siguiente</b><small>Copia el patrón de este mes al próximo, semana a semana</small></span></button>
+        </div>
+      </div>
     </div>
   </div>
-
-  <!-- Tabs de semanas -->
-  <div class="grilla-semana-tabs" id="grilla-semana-tabs" role="tablist" aria-label="Semanas del mes"></div>
 
   <!-- Filtros (solo admin/supervisión — el chofer ve únicamente sus móviles) + resumen de la semana -->
   <div class="grilla-subbar">
@@ -2780,17 +2784,30 @@
     </table>
   </div>
 
-  <!-- Notas de la semana -->
-  <section class="g2-notas" id="grilla-notas" aria-label="Notas de la semana"></section>
-
   <!-- Leyenda -->
-  <div class="grilla-leyenda g2-leyenda">
-    <span><i class="g2-ind g2-ind-alerta"></i>alerta</span>
-    <span><i class="g2-ind g2-ind-cambio"></i>cambio del día</span>
-    <span><span class="g2-leg-nota">texto en gris</span>nota</span>
+  <div class="grilla-leyenda">
+    <span><span class="grilla-chip grilla-chip-chofer grilla-chip-demo"><i class="gc-av">JP</i><span class="gc-nm">Chofer</span></span> asignado</span>
+    <span><span class="grilla-chip grilla-chip-franco grilla-chip-demo">Franco</span> descanso</span>
+    <span><span class="grilla-chip grilla-chip-taller grilla-chip-demo"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#wrench"/></svg>Taller</span> móvil en taller</span>
+    <span><span class="g2-leg-dos"><i class="gc-av">JP</i><i class="gc-av gc-av2">IP</i></span> dos choferes</span>
+    <span><svg class="ax-icon g2-leg-nota" aria-hidden="true"><use href="/ui/icons.svg#message-circle"/></svg> tiene nota</span>
+    <span><span class="g2-leg-cambio">Cambió</span> cambio del día</span>
+    <span><span class="g2-leg-alerta"></span> alerta</span>
   </div>
 
+
 </div><!-- /screen-grilla -->
+
+  <!-- Panel lateral de notas del mes -->
+  <div class="g2-drawer-fondo" id="grilla-notas-fondo" hidden onclick="cerrarNotasGrilla()"></div>
+  <aside class="g2-drawer" id="grilla-notas-drawer" role="dialog" aria-modal="true" aria-labelledby="grilla-notas-tit" hidden>
+    <div class="g2-drawer-head">
+      <div style="flex:1"><b id="grilla-notas-tit">Notas</b><br><small id="grilla-notas-sub"></small></div>
+      <button class="modal-close" id="grilla-notas-cerrar" type="button" onclick="cerrarNotasGrilla()" aria-label="Cerrar">×</button>
+    </div>
+    <div class="g2-drawer-body" id="grilla-notas-body"></div>
+  </aside>
+
 
 
 <!-- Modal: editar celda de la grilla (solo admin) -->
