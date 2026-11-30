@@ -5,6 +5,7 @@
   const BACKOFFICE_ROLES = new Set(['administracion', 'supervision', 'facturacion']);
   const MANAGEMENT_ROLES = new Set(['administracion', 'supervision']);
   const HISTORY_ROLES = new Set(['administracion', 'supervision', 'operador']);
+  const GRILLA_ICON = '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="1.6" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 8h15" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 2.3v3M13.5 2.3v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6 11h2M10 11h2M14 11h1M6 14h2M10 14h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
   const CONFIG_CHILD_ROUTES = new Set(['empresas', 'bases-geograficas', 'bases-tarifarias', 'config-service-types', 'config-tariff-types', 'peajes', 'config-services', 'config-tariff-matrix']);
   const CANCELLATION_STATES = new Set(['cancelled', 'canceled', 'cancelado', 'cancelada', 'anulado', 'anulada', 'void', 'voided']);
   const ENTITY_LABELS = {
@@ -310,7 +311,7 @@
       ensureDriverNode('nav-camion', 'camion', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 6.6h8.6v6.9H2v-6.9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.6 9.1h3.5l2.4 2.5v1.9h-5.9V9.1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6" cy="14.7" r="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="13.4" cy="14.7" r="1.6" stroke="currentColor" stroke-width="1.4"/></svg>', 'Camión'),
       ensureDriverNode('nav-documentos', 'documentos', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5.6 2.5h5.6l3 3v11.2c0 .55-.45 1-1 1h-7.6c-.55 0-1-.45-1-1V3.5c0-.55.45-1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M11.2 2.5v3h3" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 10.6h6M7 13.6h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>', 'Docs'),
       ensureDriverNode('nav-remitos', 'remitos', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 2.5h10v14.3l-1.7-1.05-1.6 1.05-1.7-1.05-1.6 1.05-1.7-1.05-1.7 1.05V2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.2 6.3h5.6M7.2 9h5.6M7.2 11.7h3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>', 'Remitos'),
-      ensureDriverNode('nav-grilla', 'grilla', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="2.5" y="4" width="15" height="13.5" rx="1.6" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 8h15" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 2.3v3M13.5 2.3v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M6 11h2M10 11h2M14 11h1M6 14h2M10 14h2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>', 'Grilla'),
+      ensureDriverNode('nav-grilla', 'grilla', GRILLA_ICON, 'Grilla'),
     ]);
   }
 
@@ -373,7 +374,9 @@
     const operations = document.getElementById('nav-operaciones');
     if (operations) operations.style.display = '';
     const history = ensureNavNode('nav-historial-sistema', 'historial-sistema', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M4.2 4.6A7 7 0 1 1 3.1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2.4 2.6v3.2h3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 6.8v3.6l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Historial', false);
-    orderTop([dashboard, operations, history]);
+    // La grilla mensual la ve en modo lectura (editar sigue siendo de administración).
+    const grilla = ensureNavNode('nav-grilla', 'grilla', GRILLA_ICON, 'Grilla', false);
+    orderTop([dashboard, operations, grilla, history]);
   }
 
   function managementToolsMarkup() {

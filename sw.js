@@ -1,6 +1,6 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v719-flota-v608-solo-v625';
+const CACHE_NAME='auxilios-v720-grilla-v2-flota-v608-solo-v625';
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -29,7 +29,7 @@ const PRECACHE_ASSETS=[
   '/toll-route-detection-v1.js',
   '/finish-time-v1.js',
   '/driver-draft-route.js','/operator-service-bridge.css','/operator-service-bridge.js',
-  '/ui/tokens.css','/ui/components.css','/ui/ax.js','/ui/icons.svg','/ui/app-v1.css','/ui/app-v1.js','/operaciones-ax-v1.css','/jornadas-ax-v1.css','/shell-ax-v1.css','/facturacion-ax-v1.css','/facturas-ax-v1.css','/camion-ax-v1.css','/remitos-ax-v1.css','/empresas-ax-v1.css','/configuracion-ax-v1.css','/dashboard-ax-v1.css','/driver-summary-ax-v1.css','/driver-summary-v1.js','/sueldos-ax-v1.css','/grilla-ax-v1.css','/documentos-ax-v1.css','/registro-ax-v1.css','/camion-modales-ax-v1.css','/chofer-servicios-ax-v1.css','/servicio-form-ax-v1.css','/estado-servicio-ax-v1.css','/remito-chofer-ax-v1.css','/remito-chofer-ax-v1.js',
+  '/ui/tokens.css','/ui/components.css','/ui/ax.js','/ui/icons.svg','/ui/app-v1.css','/ui/app-v1.js','/operaciones-ax-v1.css','/jornadas-ax-v1.css','/shell-ax-v1.css','/facturacion-ax-v1.css','/facturas-ax-v1.css','/camion-ax-v1.css','/remitos-ax-v1.css','/empresas-ax-v1.css','/configuracion-ax-v1.css','/dashboard-ax-v1.css','/driver-summary-ax-v1.css','/driver-summary-v1.js','/sueldos-ax-v1.css','/grilla-ax-v1.css','/grilla-v2.css','/documentos-ax-v1.css','/registro-ax-v1.css','/camion-modales-ax-v1.css','/chofer-servicios-ax-v1.css','/servicio-form-ax-v1.css','/estado-servicio-ax-v1.css','/remito-chofer-ax-v1.css','/remito-chofer-ax-v1.js',
   '/operator-service-lifecycle.css','/operator-service-lifecycle.js',
   '/toll-management.css','/toll-management.js','/toll-map-v1.css','/toll-map-v1.js',
   '/rendition-journey-source-v1.js',
