@@ -22,3 +22,11 @@ test('lectura acotada al chofer, paginada, sin filtro por camión ni escrituras'
  assert.doesNotMatch(source,/\.eq\('truck_id'|\.insert\(|\.update\(|\.delete\(|service_role/);
  assert.match(source,/if\(error\)throw error/);assert.match(source,/identity\(\)!==uid/);
 });
+test('servicios del chofer salen de la misma fuente que Administración (con o sin remito)',()=>{
+ assert.match(source,/rpc\('get_driver_service_days_v1',\{p_from:from,p_to:to\}\)/);
+ assert.match(source,/PGRST202\|42883/);
+ const sql=fs.readFileSync(path.join(__dirname,'../migrations/20261129120000_chofer_cuenta_servicios_sin_remito_v1.sql'),'utf8');
+ assert.match(sql,/driver_payroll_service_count_v2[\s\S]*driver_payroll_service_entries_v1/);
+ assert.match(sql,/'servicios', \(select count\(\*\) from svc\)/);
+ assert.match(sql,/current_auxilios_role\(\),''\) <> 'chofer'/);
+});

@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const sigma = read('sigma.js');
-const migration = read('supabase/migrations/20261129120000_grilla_mensual_v2.sql');
+const migration = read('supabase/migrations/20261129130000_grilla_mensual_v2.sql');
 
 // Extrae una función top-level de sigma.js por nombre (hasta la llave de cierre en columna 0).
 function fn(name) {
