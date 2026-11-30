@@ -110,6 +110,14 @@ test('Servicios activos comparte el formato: sin línea de conteo y con encabeza
 test('los filtros de prestadora, chofer y móvil se acotan entre sí (opciones en cascada)', () => {
   const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'operator-services.js'), 'utf8');
   assert.match(src, /function filtered\(ignoreStatus=false,skip=''\)/);
-  assert.match(src, /skip==='driver'\|\|!S\.driverFilter/);
-  assert.match(src, /tally\('driver',serviceDriverId\)/);
+  assert.match(src, /skip==='driver'\|\|driverMatches\(s,S\.driverFilter\)/);
+  assert.match(src, /rowsFor\('driver'\)/);
+});
+
+test('los filtros de chofer y móvil también encuentran servicios cerrados que sólo traen el nombre', () => {
+  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'operator-services.js'), 'utf8');
+  assert.match(src, /const driverMatches=\(s,id\)=>/);
+  assert.match(src, /sameText\(s\.driver_name/);
+  assert.match(src, /sameText\(s\.truck_label/);
+  assert.match(src, /missing=!serviceDriverId\(s\)\|\|!serviceTruckId\(s\)/);
 });
