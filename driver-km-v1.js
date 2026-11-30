@@ -24,6 +24,20 @@ async function readPage(uid,from,to,offset,size,status='all'){
  for(const row of rows)row.completed_services=completed.filter(s=>s.log_id===row.log_id);
  return rows;
 }
+const localDay=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(at));
+// Misma fuente que Administración (liquidación): servicios finalizados con o sin remito, una sola vez.
+async function serviceDays(uid,from,to){
+ const {data,error}=await _db.rpc('get_driver_service_days_v1',{p_from:from,p_to:to});
+ if(!error)return (data||[]).flatMap(r=>Array.from({length:Number(r.services)||0},()=>({date:r.service_day})));
+ if(!/PGRST202|42883|get_driver_service_days_v1/.test((error.code||'')+' '+(error.message||'')))throw error;
+ // Base sin la migración 20261129120000: solo remitos firmados (cuenta de antes).
+ const signed=[];
+ for(let offset=0;;offset+=PAGE){
+  const {data,error}=await _db.from('remitos').select('remito_id,firmado_at').eq('driver_id',uid).eq('status','firmado').gte('firmado_at',from+'T00:00:00-03:00').lt('firmado_at',shift(to,1)+'T00:00:00-03:00').order('firmado_at',{ascending:false}).order('remito_id',{ascending:false}).range(offset,offset+PAGE-1);
+  if(error)throw error;const page=data||[];signed.push(...page.map(r=>({...r,date:localDay(r.firmado_at)})));if(page.length<PAGE)break;if(offset>=9800)throw Error('Demasiados servicios');
+ }
+ return signed;
+}
 async function load(force=false){
  const uid=identity();if(!uid)return;
  if(S.uid!==uid){S.uid=uid;S.rows=null;S.services=[];S.open=null;S.loaded=0;S.expanded=false;S.history=[];S.historyToken++;S.loading=false;}
@@ -34,10 +48,7 @@ async function load(force=false){
   const rows=[],signed=[],active=[],to=today(),from=shift(to,-29);
   for(let offset=0;;offset+=PAGE){const page=await readPage(uid,from,to,offset,PAGE);rows.push(...page);if(page.length<PAGE)break;if(offset>=9800)throw Error('Demasiados registros');}
   for(let offset=0;;offset+=PAGE){const page=await readPage(uid,null,to,offset,PAGE,'open');active.push(...page);if(page.length<PAGE)break;if(offset>=9800)throw Error('Demasiadas jornadas abiertas');}
-  for(let offset=0;;offset+=PAGE){
-   const {data,error}=await _db.from('remitos').select('remito_id,firmado_at').eq('driver_id',uid).eq('status','firmado').gte('firmado_at',from+'T00:00:00-03:00').lt('firmado_at',shift(to,1)+'T00:00:00-03:00').order('firmado_at',{ascending:false}).order('remito_id',{ascending:false}).range(offset,offset+PAGE-1);
-   if(error)throw error;const page=data||[];signed.push(...page.map(r=>({...r,date:new Intl.DateTimeFormat('en-CA',{timeZone:'America/Argentina/Buenos_Aires',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(r.firmado_at))})));if(page.length<PAGE)break;if(offset>=9800)throw Error('Demasiados servicios');
-  }
+  signed.push(...await serviceDays(uid,from,to));
   if(token!==S.token||identity()!==uid)return;
   S.rows=rows;S.services=signed;S.open=active;S.loaded=Date.now();
  }catch(e){if(token===S.token){S.error=true;console.warn('No se pudo cargar la actividad de Km',e);}}
@@ -48,7 +59,7 @@ function statsHTML(){
  const rows=(S.rows||[]).filter(j=>j.log_date>=shift(today(),1-S.days)&&j.log_date<=today()),t=summarize(rows,S.uid);
  t.services=S.services.filter(r=>r.date>=shift(today(),1-S.days)&&r.date<=today()).length;
  const days=Array.from({length:S.days},(_,i)=>{const date=shift(today(),i+1-S.days),subset=rows.filter(j=>j.log_date===date),s=summarize(subset,S.uid);return{date,value:S.metric==='km'?s.km:S.services.filter(r=>r.date===date).length};}),max=Math.max(1,...days.map(d=>d.value));
- return '<div class="dkm-stat-head"><h3>Tu actividad</h3><div class="dkm-segment" aria-label="Período">'+[7,30].map(d=>'<button type="button" data-days="'+d+'" aria-pressed="'+(S.days===d)+'">'+d+' días</button>').join('')+'</div></div><p class="dkm-note">En todos tus camiones · '+dateLabel(shift(today(),1-S.days))+' al '+dateLabel(today())+'</p>'+totalsHTML(t)+'<div class="dkm-chart-head"><h4>Actividad por día</h4><div class="dkm-segment" aria-label="Métrica">'+[['km','Km'],['services','Servicios']].map(([m,label])=>'<button type="button" data-metric="'+m+'" aria-pressed="'+(S.metric===m)+'">'+label+'</button>').join('')+'</div></div><div class="dkm-chart" style="--dkm-count:'+days.length+'" aria-label="'+(S.metric==='km'?'Kilómetros de jornadas cerradas':'Servicios firmados')+' por día">'+days.map(d=>'<button type="button" class="dkm-day" data-date="'+d.date+'" aria-label="'+dateLabel(d.date)+': '+fmt(d.value)+(S.metric==='km'?' km':' servicios')+'"><span class="dkm-bar-track"><i style="height:'+Math.round(d.value/max*100)+'%"></i></span><small>'+Number(d.date.slice(-2))+'</small></button>').join('')+'</div><p class="dkm-chart-value" id="dkm-chart-value" role="status">Tocá un día para ver el detalle. Deslizá el gráfico para ver más días.</p><p class="dkm-note">Km según fecha de jornada cerrada. Servicios según fecha de firma; sin pendientes ni anulados.</p>';
+ return '<div class="dkm-stat-head"><h3>Tu actividad</h3><div class="dkm-segment" aria-label="Período">'+[7,30].map(d=>'<button type="button" data-days="'+d+'" aria-pressed="'+(S.days===d)+'">'+d+' días</button>').join('')+'</div></div><p class="dkm-note">En todos tus camiones · '+dateLabel(shift(today(),1-S.days))+' al '+dateLabel(today())+'</p>'+totalsHTML(t)+'<div class="dkm-chart-head"><h4>Actividad por día</h4><div class="dkm-segment" aria-label="Métrica">'+[['km','Km'],['services','Servicios']].map(([m,label])=>'<button type="button" data-metric="'+m+'" aria-pressed="'+(S.metric===m)+'">'+label+'</button>').join('')+'</div></div><div class="dkm-chart" style="--dkm-count:'+days.length+'" aria-label="'+(S.metric==='km'?'Kilómetros de jornadas cerradas':'Servicios finalizados')+' por día">'+days.map(d=>'<button type="button" class="dkm-day" data-date="'+d.date+'" aria-label="'+dateLabel(d.date)+': '+fmt(d.value)+(S.metric==='km'?' km':' servicios')+'"><span class="dkm-bar-track"><i style="height:'+Math.round(d.value/max*100)+'%"></i></span><small>'+Number(d.date.slice(-2))+'</small></button>').join('')+'</div><p class="dkm-chart-value" id="dkm-chart-value" role="status">Tocá un día para ver el detalle. Deslizá el gráfico para ver más días.</p><p class="dkm-note">Km según fecha de jornada cerrada. Servicios finalizados, con o sin remito, según fecha de cierre; sin anulados.</p>';
 }
 function journeyHTML(j,prefix){
  const km=distance(j),state=j.status==='open'?'Abierta':j.status==='void'?'Anulada':'Cerrada',plate=j.trucks?.plate||'Camión sin informar';

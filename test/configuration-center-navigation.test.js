@@ -41,7 +41,7 @@ test('configuration restores existing personnel vehicle and maintenance tools wi
   const center = read('configuration-center.js');
   const sigma = read('sigma.js');
 
-  for (const tab of ['tab-usuarios', 'tab-flota', 'tab-mantenimiento', 'tab-emergencias', 'tab-mi-cuenta']) {
+  for (const tab of ['tab-usuarios', 'tab-flota', 'tab-mantenimiento', 'tab-mi-cuenta']) {
     assert.ok(center.includes(tab), `${tab} must remain reachable from Configuration`);
   }
   assert.match(center, /openSettingsHub/);

@@ -78,7 +78,6 @@
 :root[data-theme="light"] .os-embedded-note,
 :root[data-theme="light"] .os-embedded-ok,
 :root[data-theme="light"] .osaa-correction p,
-:root[data-theme="light"] .emerg-step-text,
 :root[data-theme="light"] .pv-odometer,
 :root[data-theme="light"] .rend-service-identification span,
 :root[data-theme="light"] .rmv-map-suggestions span { color: var(--ax-text-2); }

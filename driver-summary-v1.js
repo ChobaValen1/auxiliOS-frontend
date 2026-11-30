@@ -266,12 +266,6 @@
     return root;
   }
 
-  function sos(esChofer) {
-    const nav = document.querySelector('#dash-view-rendimiento .dash-month-navigation');
-    if (!nav || !esChofer || nav.querySelector('.drs-sos')) return;
-    nav.insertAdjacentHTML('beforeend', `<button type="button" class="drs-sos" onclick="abrirEmergenciasDirecto()" aria-label="Emergencias: teléfonos, talleres y protocolo de siniestro">SOS</button>`);
-  }
-
   async function leer(driverId, period, esChofer) {
     const online = async () => {
       const { data, error } = await _db.rpc('get_driver_month_summary_v1', { p_period: period, p_driver: driverId });
@@ -300,7 +294,6 @@
     S.esChofer = !!o.esChofer;
     const root = raiz();
     if (!root) return;
-    sos(o.esChofer);
     if (!S.ultimo || S.ultimo.mes !== o.mes || S.ultimo.driverId !== o.driverId) {
       S.dia = null;
       root.innerHTML = '<div class="drs-skel" aria-hidden="true"></div><div class="drs-skel short" aria-hidden="true"></div><div class="drs-skel" aria-hidden="true"></div>';

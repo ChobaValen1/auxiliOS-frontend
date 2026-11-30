@@ -134,7 +134,7 @@
 :is(#modal-service-type-crud-v2, #modal-tariff-type-catalog-v1, #modal-geographic-base) .modal-footer .btn-primary:hover { border-color: var(--ax-accent-hover); background: var(--ax-accent-hover); }
 
 /* ── Herramientas de la versión inicial (Camiones, Personal, Planes, Mantenimiento,
-   Contactos de emergencia, Mi cuenta): una sola vista por vez, sin menú lateral ── */
+   Mi cuenta): una sola vista por vez, sin menú lateral ── */
 #modal-settings { background: rgba(0, 0, 0, .6); }
 #modal-settings .modal-box.cfg-modal-box { width: min(1080px, 96vw); max-width: none; height: auto; max-height: 92vh; min-height: min(520px, 92vh); border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-xl); background: var(--ax-surface-2); box-shadow: var(--ax-shadow-modal); font-family: var(--ax-font); color: var(--ax-text); overflow: hidden; }
 #modal-settings.cfg-single .cfg-sidebar { display: none; }
@@ -190,10 +190,6 @@
 #modal-settings .cfg-rend-empty { padding: 28px; border: 1px dashed var(--ax-border-strong); border-radius: var(--ax-radius-lg); color: var(--ax-text-3); text-align: center; }
 #modal-settings .cfg-rend-btn-mini { height: var(--ax-h-sm); padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font: var(--ax-fw-medium) var(--ax-fs-xs) var(--ax-font); }
 
-/* Contactos de emergencia */
-#modal-settings .cfg-emerg-section { margin-bottom: var(--ax-sp-4); padding: var(--ax-sp-4); border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface); }
-#modal-settings .cfg-emerg-section-header { display: flex; align-items: center; justify-content: space-between; gap: var(--ax-sp-3); margin-bottom: var(--ax-sp-3); }
-#modal-settings .cfg-emerg-section-label { color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-md) var(--ax-font); letter-spacing: 0; text-transform: none; }
 
 /* Mi cuenta */
 #modal-settings #tab-mi-cuenta .cfg-ch-section-label { margin: var(--ax-sp-4) 0 var(--ax-sp-2); color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); letter-spacing: .04em; }
@@ -206,9 +202,6 @@
 #modal-settings #tab-mi-cuenta .cfg-ch-key { color: var(--ax-text-3); font: var(--ax-fw-regular) var(--ax-fs-sm) var(--ax-font); }
 #modal-settings #tab-mi-cuenta .cfg-ch-val { color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); }
 #modal-settings #tab-mi-cuenta .cfg-ch-arrow { color: var(--ax-text-3); font-size: 18px; }
-/* Emergencias: "+ Agregar" como botón secundario, uno por sección */
-#modal-settings #tab-emergencias .cfg-emerg-section-header .btn-primary { border-color: var(--ax-border-strong); background: transparent; color: var(--ax-text); font-weight: var(--ax-fw-medium); }
-#modal-settings #tab-emergencias .cfg-emerg-section-header .btn-primary:hover { background: var(--ax-surface-3); }
 
 /* Personal: tabla de usuarios */
 #modal-settings .usr-table-wrap { overflow-x: auto; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface); }

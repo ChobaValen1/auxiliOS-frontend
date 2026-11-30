@@ -38,13 +38,13 @@ function Activity({ model, expanded }: { model: Model; expanded: boolean }) {
       h('dl', { className: 'dkm-totals' }, totals.map(([label, value, suffix]) => h('div', { key: label }, h('dt', null, label), h('dd', null, number(value), suffix ? h('small', null, ' ' + suffix) : null)))),
       model.totals.missing ? h('p', { className: 'dkm-note' }, model.totals.missing + ' jornada(s) sin odómetros válidos; no suman kilómetros ni promedio.') : null,
       h('div', { className: 'dkm-chart-head' }, h('h4', null, 'Actividad por día'), h(Segment, { kind: 'metric', value: model.metric, choices: [['km', 'Km'], ['services', 'Servicios']] })),
-      h('div', { className: 'dkm-chart', style: { gridTemplateColumns: 'repeat(' + model.points.length + ',minmax(26px,1fr))' }, 'aria-label': (model.metric === 'km' ? 'Kilómetros de jornadas cerradas' : 'Servicios firmados') + ' por día' },
+      h('div', { className: 'dkm-chart', style: { gridTemplateColumns: 'repeat(' + model.points.length + ',minmax(26px,1fr))' }, 'aria-label': (model.metric === 'km' ? 'Kilómetros de jornadas cerradas' : 'Servicios finalizados') + ' por día' },
         model.points.map(p => h('button', {
           key: p.date, type: 'button', className: 'dkm-day', 'data-date': p.date, 'aria-label': p.label + ': ' + number(p.value) + unit, 'aria-pressed': point?.date === p.date,
           onClick: (event) => { event.stopPropagation(); select({ date: p.date, metric: model.metric }); },
         }, h('span', { className: 'dkm-bar-track' }, h(motion.i, { initial: { height: 0 }, animate: { height: (p.value || 0) / maximum * 100 + '%' }, transition: { duration: reduced ? 0 : .4, ease: [.22, 1, .36, 1] } })), h('small', null, Number(p.date.slice(-2)))))),
       h('p', { className: 'dkm-chart-value', id: 'dkm-chart-value', role: 'status' }, point ? point.label + ': ' + number(point.value) + unit : 'Tocá un día para ver el detalle. Deslizá el gráfico para ver más días.'),
-      h('p', { className: 'dkm-note' }, 'Km según fecha de jornada cerrada. Servicios según fecha de firma; sin pendientes ni anulados.'))));
+      h('p', { className: 'dkm-note' }, 'Km según fecha de jornada cerrada. Servicios finalizados, con o sin remito, según fecha de cierre; sin anulados.'))));
 }
 
 function ScanStatus({ phase }: { phase: string }) {

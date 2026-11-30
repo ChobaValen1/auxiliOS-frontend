@@ -2834,12 +2834,9 @@ async function cargarDashboard() {
                   PERFIL_USUARIO?.roles?.name === 'supervision';
   /* El botón de Alertas vive en la barra de secciones, que ya es sólo del
      admin: el chofer nunca ve esa barra. */
-  const emergQuick = document.getElementById('dash-emergencias-quick');
-  if (emergQuick) emergQuick.style.display = esAdmin ? 'none' : '';
   /* El operador tiene su propio Inicio, sin importes: no pasa por los filtros
      ni las alertas del admin, que son de otro rol. */
   if (PERFIL_USUARIO?.roles?.name === 'operador') {
-    if (emergQuick) emergQuick.style.display = 'none';
     dashCambiarVista('operador');
     return;
   }
@@ -7241,7 +7238,6 @@ let _camionActual         = null; // camión elegido en pantalla post-login
 // ══════════════════════════════════════════════
 let _docsCamion       = [];
 let _docsChofer       = [];
-let _emergencias      = [];
 let _docTabActivo     = 'camion';
 let _fabContexto      = null; // 'camion' | 'chofer'
 let _utdInternalCode  = '';   // internal_code seleccionado en modal upload truck
@@ -8929,7 +8925,6 @@ const _cfgTabMeta = {
   'tab-usuarios':    { title: 'Personal', sub: 'Alta y gestión de choferes, operadores y administración.', action: 'openNuevoUsuarioModal()', importTipo: 'usuarios' },
   'tab-planes':      { title: 'Planes de mantenimiento', sub: 'Catálogo de planes globales.', action: 'openAdminPlanModal()' },
   'tab-mantenimiento':{ title: 'Mantenimiento', sub: 'Services vencidos y próximos de cada móvil.', action: null },
-  'tab-emergencias': { title: 'SOS del chofer', sub: 'Lo que ve el chofer al tocar SOS: teléfonos, talleres de confianza y qué hacer ante un siniestro.', action: null },
   'tab-mi-cuenta':   { title: 'Mi cuenta', sub: 'Datos de la cuenta actual.', action: null },
 };
 
@@ -8972,78 +8967,7 @@ function switchConfigTab(tabId) {
   else if (tabId === 'tab-usuarios') cargarTablaAdminUsuarios();
   else if (tabId === 'tab-planes')   cargarTablaAdminPlanes();
   else if (tabId === 'tab-mantenimiento') cargarMantenimientoTab();
-  else if (tabId === 'tab-emergencias') cargarYRenderizarConfigEmergencias();
   else if (tabId === 'tab-mi-cuenta')   _renderPerfilAdminTab();
-}
-
-async function cargarYRenderizarConfigEmergencias() {
-  ['cfg-emerg-telefonos','cfg-emerg-talleres','cfg-emerg-protocolo'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.innerHTML = '⏳ Cargando...';
-  });
-  try {
-    const items = await cargarEmergencias();
-    _emergencias = items;
-    renderConfigEmergencias(items);
-  } catch (err) {
-    ['cfg-emerg-telefonos','cfg-emerg-talleres','cfg-emerg-protocolo'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.innerHTML = '<span style="color:var(--red)">Error al cargar</span>';
-    });
-  }
-}
-
-function renderConfigEmergencias(items) {
-  const telefonos = items.filter(i => i.category === 'telefono');
-  const talleres  = items.filter(i => i.category === 'taller');
-  const protocolo = items.filter(i => i.category === 'protocolo');
-
-  const itemHtml = (item, sub) => `
-    <div class="cfg-item">
-      <div class="cfg-item-main">
-        <div class="cfg-item-name">${_escHtml(item.title || '')}</div>
-        <div class="cfg-item-sub">${_escHtml(sub)}</div>
-      </div>
-      <div class="cfg-item-actions">
-        <button class="cfg-btn-a ghost" onclick="editarEmergenciaItem(${item.config_id})">Editar</button>
-        <button class="cfg-btn-a warn" onclick="eliminarEmergenciaItemConfig(${item.config_id})">Eliminar</button>
-      </div>
-    </div>`;
-  const vacioHtml = msg => `<div style="font-size:12px;color:var(--muted);padding:8px 0">${msg}</div>`;
-
-  const elTel = document.getElementById('cfg-emerg-telefonos');
-  if (elTel) elTel.innerHTML = telefonos.length
-    ? `<div class="cfg-item-list">${telefonos.map(t => itemHtml(t, t.value || '')).join('')}</div>`
-    : vacioHtml('Sin telefonos. Usa + Agregar.');
-
-  const elTal = document.getElementById('cfg-emerg-talleres');
-  if (elTal) elTal.innerHTML = talleres.length
-    ? `<div class="cfg-item-list">${talleres.map(t => {
-        const rawMapsUrl = t.metadata?.maps_url || (t.metadata?.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.metadata.address)}` : '');
-        const safeUrl = /^https?:\/\//i.test(rawMapsUrl) ? rawMapsUrl : '';
-        const sub = [t.metadata?.address, t.metadata?.badge].filter(Boolean).join(' · ');
-        const mapsLink = safeUrl ? ` · <a href="${safeUrl}" target="_blank" rel="noopener" style="color:var(--amber);text-decoration:none">Ver mapa</a>` : '';
-        return itemHtml(t, _escHtml(sub) + mapsLink);
-      }).join('')}</div>`
-    : vacioHtml('Sin talleres. Usa + Agregar.');
-
-  const elProt = document.getElementById('cfg-emerg-protocolo');
-  if (elProt) elProt.innerHTML = protocolo.length
-    ? `<div class="cfg-item-list">${protocolo.map((p, idx) => itemHtml(p, `Paso ${idx + 1}${p.metadata?.critical ? ' · Critico' : ''}`)).join('')}</div>`
-    : vacioHtml('Sin pasos. Usa + Agregar.');
-}
-
-async function eliminarEmergenciaItemConfig(configId) {
-  if (!confirm('¿Eliminás este item?')) return;
-  try {
-    await eliminarEmergenciaConfig(configId);
-    toast('Item eliminado', 'success');
-    _emergencias = _emergencias.filter(i => i.config_id !== configId);
-    renderConfigEmergencias(_emergencias);
-    renderEmergencias(_emergencias);
-  } catch (err) {
-    toast('Error: ' + err.message, 'error');
-  }
 }
 
 // Ejemplo de cómo renderizar el catálogo de planes (la pestaña 3)
@@ -11139,95 +11063,6 @@ function renderDocsChofer(docs) {
   }).join('');
 }
 
-function renderEmergencias(items) {
-  const telSection  = document.getElementById('doc-section-telefonos');
-  const protSection = document.getElementById('doc-section-protocolo');
-  const talSection  = document.getElementById('doc-section-talleres');
-  if (!telSection) return;
-
-  const esAdmin  = PERFIL_USUARIO?.roles?.name === 'administracion';
-  const telefonos = items.filter(i => i.category === 'telefono');
-  const protocolo = items.filter(i => i.category === 'protocolo');
-  const talleres  = items.filter(i => i.category === 'taller');
-
-  // ── Teléfonos ──────────────────────────────────────────
-  telSection.innerHTML = `
-    <div class="emerg-section-head">
-      <div class="section-label">Teléfonos de emergencia</div>
-      ${esAdmin ? `<button class="btn-emerg-plus" onclick="agregarEmergenciaItem('telefono')" title="Agregar teléfono" aria-label="Agregar teléfono">${_docIcon('plus')}Agregar teléfono</button>` : ''}
-    </div>
-    ${telefonos.length === 0 ? `<div class="emerg-empty">Sin teléfonos cargados.</div>` : ''}
-    <div class="emerg-phone-grid">${telefonos.map(t => {
-      const phone     = t.metadata?.phone || '';
-      const safeTitle = _escHtml(t.title || '');
-      const safeValue = _escHtml(t.value || '');
-      return `
-        <div class="emerg-phone-card">
-          <span class="emerg-ic">${_docIcon('phone')}</span>
-          <div class="emerg-txt">
-            <div class="emerg-title">${safeTitle}</div>
-            <div class="emerg-value">${safeValue}</div>
-          </div>
-          ${phone ? `<a href="tel:${encodeURIComponent(phone)}" class="btn btn-primary emerg-call">${_docIcon('phone')}Llamar</a>` : ''}
-        </div>`;
-    }).join('')}</div>`;
-
-  // ── Protocolo ───────────────────────────────────────────
-  protSection.innerHTML = `
-    <div class="emerg-section-head" style="margin-top:20px">
-      <div class="section-label">Protocolo de siniestro</div>
-      ${esAdmin ? `<button class="btn-emerg-plus" onclick="agregarEmergenciaItem('protocolo')" title="Agregar paso" aria-label="Agregar paso">${_docIcon('plus')}Agregar paso</button>` : ''}
-    </div>
-    ${protocolo.length === 0 ? `<div class="emerg-empty">Sin pasos cargados.</div>` : `
-    <div class="emerg-protocol-card">
-      <div class="emerg-protocol-title">${_docIcon('triangle-alert')}Qué hacer en caso de accidente</div>
-      ${protocolo.map((p, idx) => {
-        const isCritical = p.metadata?.critical;
-        const safeTitle  = _escHtml(p.title || '');
-        const safeValue  = _escHtml(p.value || '');
-        return `
-          <div class="emerg-step">
-            <div class="emerg-step-num">${idx + 1}</div>
-            <div class="emerg-step-text ${isCritical ? 'critical' : ''}"><b>${safeTitle}</b><span>${safeValue}</span>${isCritical ? '<em>Prioridad</em>' : ''}</div>
-          </div>`;
-      }).join('')}
-    </div>`}`;
-
-  // ── Talleres ────────────────────────────────────────────
-  talSection.innerHTML = `
-    <div class="emerg-section-head" style="margin-top:8px">
-      <div class="section-label">Talleres y gomerías de confianza</div>
-      ${esAdmin ? `<button class="btn-emerg-plus" onclick="agregarEmergenciaItem('taller')" title="Agregar taller" aria-label="Agregar taller">${_docIcon('plus')}Agregar taller</button>` : ''}
-    </div>
-    ${talleres.length === 0 ? `<div class="emerg-empty">Sin talleres cargados.</div>` : ''}
-    <div class="emerg-taller-grid">${talleres.map(t => {
-      const phone      = t.metadata?.phone   || '';
-      const badge      = _escHtml(t.metadata?.badge    || '');
-      const address    = _escHtml(t.metadata?.address  || '');
-      const rawMapsUrl = t.metadata?.maps_url
-            ? t.metadata.maps_url
-            : (t.metadata?.address ? `https://maps.google.com/?q=${encodeURIComponent(t.metadata.address)}` : '');
-      const mapsUrl    = /^https?:\/\//i.test(rawMapsUrl) ? rawMapsUrl : '';
-      const safeTitle  = _escHtml(t.title || '');
-      const safeValue  = _escHtml(t.value  || '');
-      return `
-        <div class="emerg-taller-card">
-          <div class="emerg-taller-top">
-            <span class="emerg-ic">${_docIcon('wrench')}</span>
-            <div class="emerg-txt">
-              <div class="emerg-title">${safeTitle}${badge ? ` <span class="emerg-badge">${badge}</span>` : ''}</div>
-              <div class="emerg-sub">${safeValue}</div>
-              ${address ? `<div class="emerg-taller-addr">${_docIcon('map-pin')}${address}</div>` : ''}
-            </div>
-          </div>
-          <div class="emerg-taller-actions">
-            ${mapsUrl ? `<a href="${_escHtml(mapsUrl)}" target="_blank" rel="noopener" class="btn-maps">${_docIcon('map')}Ver en Maps</a>` : ''}
-            ${phone ? `<a href="tel:${encodeURIComponent(phone)}" class="btn-taller-call">${_docIcon('phone')}Llamar</a>` : ''}
-          </div>
-        </div>`;
-    }).join('')}</div>`;
-}
-
 async function cargarDocumentos() {
   const esAdmin = ['administracion', 'supervision'].includes(PERFIL_USUARIO?.roles?.name);
   const driverId = PERFIL_USUARIO?.user_id;
@@ -11241,15 +11076,6 @@ async function cargarDocumentos() {
   mostrarSkeletonDocs();
 
   try {
-    // Emergencias: útiles offline (teléfonos/protocolos) → lectura con caché
-    if (typeof obLecturaConCache === 'function') {
-      const lecturaEmerg = await obLecturaConCache('emergencias', cargarEmergencias);
-      _emergencias = lecturaEmerg.data || [];
-    } else {
-      _emergencias = await cargarEmergencias();
-    }
-    renderEmergencias(_emergencias);
-
     if (esAdmin) {
       const [camiones, choferes, allTruck, allDriver] = await Promise.all([
         cargarCamiones(),
@@ -11324,7 +11150,6 @@ function actualizarInterfazDocs() {
   const esAdmin = ['administracion', 'supervision'].includes(PERFIL_USUARIO?.roles?.name);
   renderDocsCamion(_docsCamion);
   renderDocsChofer(_docsChofer);
-  renderEmergencias(_emergencias);
   actualizarBannerAlertasDocs(_docsCamion, _docsChofer);
 
   const fab = document.getElementById('doc-fab');
@@ -11344,7 +11169,7 @@ function docSwitchTab(tab) {
   _docTabActivo = tab;
   const esAdmin = PERFIL_USUARIO?.roles?.name === 'administracion';
 
-  ['camion','chofer','emergencias'].forEach(t => {
+  ['camion','chofer'].forEach(t => {
     const panel = document.getElementById(`doc-panel-${t}`);
     const tabEl = document.getElementById(`doc-tab-${t}`);
     if (panel) panel.style.display = t === tab ? 'block' : 'none';
@@ -11448,7 +11273,7 @@ function actualizarBannerAlertasDocs(camion, chofer) {
   }
 }
 
-// ─── Task 8: FAB, Upload Modals, Share, Emergencias CRUD ─────────────────────
+// ─── Task 8: FAB, Upload Modals, Share ───────────────────────────────────────
 
 function abrirFab() {
   if (_fabContexto === 'camion') {
@@ -11724,110 +11549,6 @@ async function compartirDoc(storagePath, titulo, event) {
   } catch (err) {
     console.error('compartirDoc:', err);
     toast('Error al generar el link', 'error');
-  }
-}
-
-
-function agregarEmergenciaItem(category = 'telefono') {
-  const idEl     = document.getElementById('mei-config-id');
-  const tituloEl = document.getElementById('mei-titulo');
-  const catEl    = document.getElementById('mei-category');
-  const titleEl  = document.getElementById('mei-title');
-  const valueEl  = document.getElementById('mei-value');
-  const orderEl  = document.getElementById('mei-sort-order');
-  const phoneEl  = document.getElementById('mei-phone');
-  const badgeEl  = document.getElementById('mei-badge');
-  const critEl   = document.getElementById('mei-critical');
-  const addrEl   = document.getElementById('mei-address');
-  const mapsEl   = document.getElementById('mei-maps-url');
-
-  if (idEl)     idEl.value            = '';
-  if (tituloEl) tituloEl.textContent  = 'Agregar item';
-  if (catEl)    catEl.value           = category;
-  if (titleEl)  titleEl.value         = '';
-  if (valueEl)  valueEl.value         = '';
-  if (orderEl)  orderEl.value         = '99';
-  if (phoneEl)  phoneEl.value         = '';
-  if (badgeEl)  badgeEl.value         = '';
-  if (critEl)   critEl.checked        = false;
-  if (addrEl)   addrEl.value          = '';
-  if (mapsEl)   mapsEl.value          = '';
-
-  meiOnCategoryChange();
-  openModal('modal-emergencia-item');
-}
-
-function editarEmergenciaItem(configId) {
-  const item = _emergencias.find(i => i.config_id === configId);
-  if (!item) return;
-  document.getElementById('mei-config-id').value      = configId;
-  document.getElementById('mei-titulo').textContent   = 'Editar item';
-  document.getElementById('mei-category').value       = item.category;
-  document.getElementById('mei-title').value          = item.title;
-  document.getElementById('mei-value').value          = item.value;
-  document.getElementById('mei-sort-order').value     = item.sort_order;
-  document.getElementById('mei-phone').value          = item.metadata?.phone || '';
-  document.getElementById('mei-badge').value          = item.metadata?.badge || '';
-  const addrEl  = document.getElementById('mei-address');
-  const mapsEl  = document.getElementById('mei-maps-url');
-  if (addrEl)  addrEl.value  = item.metadata?.address  || '';
-  if (mapsEl)  mapsEl.value  = item.metadata?.maps_url || '';
-  const crit = document.getElementById('mei-critical');
-  if (crit) crit.checked = !!item.metadata?.critical;
-  meiOnCategoryChange();
-  openModal('modal-emergencia-item');
-}
-
-function meiOnCategoryChange() {
-  const cat = document.getElementById('mei-category')?.value;
-  const phoneGrp   = document.getElementById('mei-phone-group');
-  const badgeGrp   = document.getElementById('mei-badge-group');
-  const critGrp    = document.getElementById('mei-critical-group');
-  const addrGrp    = document.getElementById('mei-address-group');
-  const mapsGrp    = document.getElementById('mei-maps-url-group');
-  if (phoneGrp) phoneGrp.style.display = (cat === 'telefono' || cat === 'taller') ? 'block' : 'none';
-  if (badgeGrp) badgeGrp.style.display = cat === 'taller'    ? 'block' : 'none';
-  if (critGrp)  critGrp.style.display  = cat === 'protocolo' ? 'block' : 'none';
-  if (addrGrp)  addrGrp.style.display  = cat === 'taller'    ? 'block' : 'none';
-  if (mapsGrp)  mapsGrp.style.display  = cat === 'taller'    ? 'block' : 'none';
-}
-
-async function guardarEmergenciaItem() {
-  const configId  = document.getElementById('mei-config-id')?.value || null;
-  const category  = document.getElementById('mei-category')?.value;
-  const title     = document.getElementById('mei-title')?.value?.trim();
-  const value     = document.getElementById('mei-value')?.value?.trim();
-  const sortOrder = parseInt(document.getElementById('mei-sort-order')?.value) || 99;
-  const phone     = document.getElementById('mei-phone')?.value?.trim() || null;
-  const badge     = document.getElementById('mei-badge')?.value?.trim() || null;
-  const address   = document.getElementById('mei-address')?.value?.trim()   || null;
-  const mapsUrl   = document.getElementById('mei-maps-url')?.value?.trim()  || null;
-  const critical  = document.getElementById('mei-critical')?.checked || false;
-
-  if (!category || !title || !value) { toast('Completá los campos obligatorios', 'error'); return; }
-
-  const metadata = {};
-  if (phone)    metadata.phone    = phone;
-  if (badge)    metadata.badge    = badge;
-  if (address)  metadata.address  = address;
-  if (mapsUrl)  metadata.maps_url = mapsUrl;
-  if (critical) metadata.critical = true;
-
-  try {
-    await guardarEmergenciaConfig({
-      config_id:  configId ? parseInt(configId) : undefined,
-      category, title, value,
-      sort_order: sortOrder,
-      metadata:   Object.keys(metadata).length > 0 ? metadata : null,
-    });
-    closeModal('modal-emergencia-item');
-    toast('Item guardado', 'success');
-    _emergencias = await cargarEmergencias();
-    renderEmergencias(_emergencias);
-    const cfgPanel = document.getElementById('tab-emergencias');
-    if (cfgPanel && cfgPanel.style.display !== 'none') renderConfigEmergencias(_emergencias);
-  } catch (err) {
-    toast('Error al guardar: ' + err.message, 'error');
   }
 }
 
@@ -12329,12 +12050,6 @@ function _pwaBanner(msg, tipo) {
 }
 window.addEventListener('offline', () => _pwaBanner('Sin conexión — los datos no se actualizarán hasta recuperar señal.', 'warn'));
 window.addEventListener('online',  () => _pwaBanner('Conexión recuperada.', 'ok'));
-
-// ── Atajo a Emergencias desde dashboard chofer ─────
-function abrirEmergenciasDirecto() {
-  _docTabActivo = 'emergencias';
-  goTo('documentos');
-}
 
 // ═══════════════════════════════════════════════════════════════
 //  REPORTE DE INCIDENTES (chofer + admin)
