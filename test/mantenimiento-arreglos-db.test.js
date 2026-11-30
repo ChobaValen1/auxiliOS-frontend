@@ -24,7 +24,7 @@ create table public.roles (role_id serial primary key, name text);
 create table public.users (user_id uuid primary key, role_id int references public.roles, full_name text, is_active boolean default true);
 create function app_private.current_auxilios_role() returns text language sql stable security definer set search_path to 'public' as $$
   select r.name from public.users u join public.roles r on r.role_id = u.role_id where u.user_id = auth.uid() and coalesce(u.is_active, true) limit 1 $$;
-create table public.trucks (truck_id serial primary key, plate text, numero_interno text, current_km int, current_hours int, registra_horas boolean, is_test boolean default false);
+create table public.trucks (truck_id serial primary key, plate text, numero_interno text, current_km int, current_hours int, registra_horas boolean, is_test boolean default false, status text default 'active', brand text, model text);
 create table public.master_service_plans (id bigserial primary key, name text, trigger_type text, interval_km int, interval_hours int, alert_before_km int, activo boolean default true);
 create table public.maintenance_logs (maintenance_id serial primary key, truck_id int, plan_id int, master_plan_id int, performed_at date, km_at_service int, hours_at_service int,
   next_due_km int, next_due_hours int, workshop_name text, cost numeric, notes text, created_at timestamptz default now());
