@@ -40,7 +40,7 @@ test('Planes de mantenimiento: el catálogo vive en Camión › Planes', () => {
   assert.match(plans, /global\.openAdminPlanModal\(\)/);
   assert.match(plans, /global\.abrirEditarPlan\(/);
   assert.doesNotMatch(center, /tab-planes/);
-  assert.match(center, /SOS del chofer/);
+  assert.doesNotMatch(center, /SOS del chofer|tab-emergencias/);
 });
 
 test('Eficiencia operativa: km de la flota según el odómetro', () => {

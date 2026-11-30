@@ -8,17 +8,14 @@
 #dash-view-rendimiento.drs-on #dash-alertas-pers-card,
 #dash-view-rendimiento.drs-on #dash-rend-comparado,
 #dash-view-rendimiento.drs-on #metrics-loading,
-#dash-view-rendimiento.drs-on #dash-emergencias-quick,
 #dash-view-rendimiento.drs-on > .card:has(#dash-evolucion-chart) { display: none !important; }
 
-/* Mes: una sola línea, compacta, con SOS a la derecha. */
+/* Mes: una sola línea, compacta. */
 #dash-view-rendimiento.drs-on .dash-month-navigation { justify-content: flex-start; gap: var(--ax-sp-2); margin: var(--ax-sp-1) 0 var(--ax-sp-3); }
-#dash-view-rendimiento.drs-on .dash-month-navigation button:not(.drs-sos) { width: 40px; height: 40px; }
+#dash-view-rendimiento.drs-on .dash-month-navigation button { width: 40px; height: 40px; }
 #dash-view-rendimiento.drs-on .dash-month-current { flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; min-width: 0; text-transform: capitalize; }
 #dash-view-rendimiento.drs-on .dash-month-current span:first-child { font: var(--ax-fw-bold) var(--ax-fs-xl) var(--ax-font); color: var(--ax-text); }
 #dash-view-rendimiento.drs-on .dash-month-current span:last-child { font-size: var(--ax-fs-md); color: var(--ax-text-3); }
-#dash-view-rendimiento .drs-sos { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 36px; padding: 0 12px; border: 1px solid var(--ax-danger); border-radius: var(--ax-radius-pill); background: var(--ax-danger-soft); color: var(--ax-danger); font: var(--ax-fw-bold) var(--ax-fs-sm) var(--ax-font); letter-spacing: .06em; cursor: pointer; }
-#dash-view-rendimiento .drs-sos:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: 2px; }
 
 #drs-root { display: grid; gap: var(--ax-sp-3); padding-bottom: var(--ax-sp-6); }
 #drs-root .ax-icon { width: 16px; height: 16px; flex: 0 0 auto; }
