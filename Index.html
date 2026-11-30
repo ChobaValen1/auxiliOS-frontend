@@ -2707,7 +2707,7 @@
 
 <div class="screen" id="screen-grilla">
 
-  <!-- Barra: mes, semanas, notas y «Cargar grilla» -->
+  <!-- Barra como la de Servicios: mes, buscador y filtros, notas y «Cargar grilla» -->
   <div class="grilla-topbar g2-top">
     <div class="grilla-mes-nav">
       <button type="button" class="grilla-nav-btn" id="grilla-mes-prev" onclick="moverMesGrilla(-1)" aria-label="Mes anterior" title="Mes anterior"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-left"/></svg></button>
@@ -2715,7 +2715,7 @@
       <button type="button" class="grilla-nav-btn" id="grilla-mes-next" onclick="moverMesGrilla(1)" aria-label="Mes siguiente" title="Mes siguiente"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-right"/></svg></button>
       <button type="button" class="btn grilla-btn-hoy" id="grilla-btn-hoy" onclick="irHoyGrilla()">Hoy</button>
     </div>
-    <div class="grilla-semana-tabs" id="grilla-semana-tabs" role="tablist" aria-label="Semanas del mes"></div>
+    <div class="grilla-filtros auxf-bar" id="grilla-filtros" style="display:none" role="search" aria-label="Filtrar la grilla"></div>
     <div class="grilla-controls">
       <button class="btn g2-btn-notas" id="grilla-btn-notas" type="button" onclick="abrirNotasGrilla()" aria-controls="grilla-notas-drawer"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#message-circle"/></svg>Ver notas<span class="g2-badge" id="grilla-notas-n"></span></button>
       <div class="g2-menu" id="grilla-menu-carga" style="display:none">
@@ -2729,23 +2729,14 @@
     </div>
   </div>
 
-  <!-- Filtros (solo admin/supervisión — el chofer ve únicamente sus móviles) + resumen de la semana -->
+  <!-- Semanas (como las pestañas de estado de Servicios) + resumen de la semana -->
   <div class="grilla-subbar">
-    <div class="grilla-filtros" id="grilla-filtros" style="display:none">
-      <label class="grilla-f-field"><span>Chofer</span>
-        <select id="grilla-f-chofer" onchange="setFiltroChoferGrilla(this.value)">
-          <option value="">Todos los choferes</option>
-        </select>
-      </label>
-      <label class="grilla-f-field"><span>Móvil</span>
-        <select id="grilla-f-movil" onchange="setFiltroMovilGrilla(this.value)">
-          <option value="">Todos los móviles</option>
-        </select>
-      </label>
-      <button class="grilla-f-clear" type="button" onclick="limpiarFiltrosGrilla()">Limpiar</button>
-    </div>
+    <div class="grilla-semana-tabs" id="grilla-semana-tabs" role="tablist" aria-label="Semanas del mes"></div>
     <div class="grilla-resumen" id="grilla-resumen" aria-live="polite"></div>
   </div>
+
+  <!-- Semana sin grilla cargada -->
+  <div class="g2-vacia" id="grilla-vacia" role="status" hidden></div>
 
   <!-- Vista día (solo mobile ≤767px) -->
   <div class="grilla-dia-view" id="grilla-dia-view"></div>
@@ -2773,6 +2764,7 @@
     <span><svg class="ax-icon g2-leg-nota" aria-hidden="true"><use href="/ui/icons.svg#message-circle"/></svg> tiene nota</span>
     <span><span class="g2-leg-cambio">Cambió</span> cambio del día</span>
     <span><span class="g2-leg-alerta"></span> alerta</span>
+    <span><span class="g2-leg-jornada">JP</span> jornada hecha, sin grilla</span>
   </div>
 
 
@@ -2801,6 +2793,7 @@
       <button class="modal-close" onclick="closeModal('modal-grilla-celda')">×</button>
     </div>
     <div class="modal-body">
+      <div class="g2-sugerencia" id="gc-sugerencia" hidden></div>
       <div id="grilla-celda-opts"></div>
       <div class="g2-extra" id="grilla-celda-extra">
         <div class="g2-extra-chofer" id="grilla-celda-chofer-extra" hidden>
@@ -2867,6 +2860,7 @@
       <div class="g2-cr-wrap"><table class="g2-cr-grid" id="cr-grid"></table></div>
     </div>
     <div class="g2-cr-pie">
+      <button type="button" class="btn g2-cr-jornadas" id="cr-btn-jornadas" onclick="_crCompletarJornadas()" title="Completa los días vacíos: los que pasaron, con quien hizo la jornada; los que faltan, con quien suele manejar ese día"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#history"/></svg>Completar con jornadas</button>
       <span id="cr-preview" class="g2-cr-estado">Sin cambios</span>
       <button type="button" class="btn btn-ghost" id="cr-btn-deshacer" onclick="_crDeshacer()" disabled>Deshacer</button>
       <button type="button" class="btn btn-ghost" onclick="cerrarCargaRapida()">Cancelar</button>

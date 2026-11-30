@@ -15444,11 +15444,14 @@ let _grillaListaTs      = 0;      // timestamp de la última carga exitosa (para
 
 let _grillaDobles       = {};     // 'fecha|truck_id' -> texto: el chofer figura en dos móviles el mismo día
 let _grillaSelFilas     = new Set(); // truck_id (string) de las filas tildadas para vaciar en bloque
+let _grillaJornadas     = {};     // 'fecha|truck_id' -> jornadas reales (daily_logs) de ese móvil ese día
+let _grillaBusca        = '';     // texto del buscador (móvil, patente o chofer)
 let _grillaHabitual     = {};     // truck_id -> horario más repetido de la semana visible ('07–19'); en la celda solo se muestra si es distinto
 
 function _grillaEsAdmin()  { return PERFIL_USUARIO?.roles?.name === 'administracion'; }
 function _grillaEsChofer() { return PERFIL_USUARIO?.roles?.name === 'chofer'; }
 function _grillaEsc(v)     { return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function _grillaNorm(v)    { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); }
 function _grillaHora(v)    { return v ? String(v).slice(0, 5) : ''; }
 // '07:00'–'15:00' → '07–15'; con minutos, '07:30–15'. Sin horario, ''.
 function _grillaRango(d, h) {
@@ -15586,10 +15589,20 @@ async function irHoyGrilla() {
 }
 
 // Color estable por chofer (solo para reconocerlo de un vistazo en la grilla)
+// Color por chofer, tomado de una sola paleta de tonos fríos (azules, índigos,
+// verdes agua y violetas) con la misma saturación y luz: se distinguen sin
+// marear. Rojo, naranja y ámbar quedan para alertas, cambios y taller.
+// Se reparte en orden alfabético para que dos choferes seguidos no repitan tono.
+const _GRILLA_TONOS = [212, 262, 178, 236, 290, 158, 196, 276, 142, 250];
 function _grillaHue(id) {
+  const i = _grillaChoferes.findIndex(c => String(c.user_id) === String(id));
+  if (i >= 0) return _GRILLA_TONOS[i % _GRILLA_TONOS.length];
   let h = 0;
   for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return (h * 137) % 360;
+  return _GRILLA_TONOS[h % _GRILLA_TONOS.length];
+}
+function _grillaAvatar(id, nombre, extra = '') {
+  return `<i class="gc-av${extra}" style="--gc-h:${_grillaHue(id)}" aria-hidden="true">${_grillaIniciales(nombre)}</i>`;
 }
 function _grillaIniciales(nombre) {
   return String(nombre || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
@@ -15677,6 +15690,14 @@ async function cargarGrilla() {
     _grillaFeriados = {};
     (rFeriados.data || []).forEach(f => { _grillaFeriados[f.fecha] = f.nombre; });
 
+    // ── Jornadas reales por móvil y día: se muestran donde la grilla está vacía y sirven para completarla ──
+    _grillaJornadas = {};
+    (rLogs.data || []).forEach(l => {
+      if (!l.truck_id || !l.log_date || l.status === 'voided') return;
+      const k = `${l.log_date}|${l.truck_id}`;
+      (_grillaJornadas[k] = _grillaJornadas[k] || []).push(l);
+    });
+
     // ── Conflictos grilla vs. realidad (fechas <= hoy) ──
     _grillaConflictos = {};
     const logsPorFecha = {};
@@ -15720,20 +15741,68 @@ async function cargarGrilla() {
 }
 
 function _grillaPoblarFiltros() {
-  const selChofer = document.getElementById('grilla-f-chofer');
-  if (selChofer) {
-    selChofer.innerHTML = '<option value="">Todos los choferes</option>' +
-      _grillaChoferes.map(c => `<option value="${c.user_id}">${c.full_name}</option>`).join('');
-    selChofer.value = _grillaFiltroChofer;
-    if (selChofer.value !== _grillaFiltroChofer) { _grillaFiltroChofer = ''; selChofer.value = ''; }
+  if (_grillaFiltroChofer && !_grillaChoferes.some(c => String(c.user_id) === String(_grillaFiltroChofer))) _grillaFiltroChofer = '';
+  if (_grillaFiltroMovil && !_grillaTrucks.some(t => String(t.truck_id) === String(_grillaFiltroMovil))) _grillaFiltroMovil = '';
+  const host = document.getElementById('grilla-filtros');
+  const F = window.AuxFilters;
+  if (!host || !F) return;
+  const ico = n => `<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#${n}"/></svg>`;
+  host.innerHTML = F.search({ id: 'grilla-q', value: _grillaBusca, placeholder: 'Buscar móvil o chofer' })
+    + F.select({ id: 'chofer', label: 'Chofer', icon: ico('user'), value: _grillaFiltroChofer, allLabel: 'Todos',
+        options: _grillaChoferes.map(c => ({ value: c.user_id, label: c.full_name })) })
+    + F.select({ id: 'movil', label: 'Móvil', icon: ico('truck'), value: _grillaFiltroMovil ? String(_grillaFiltroMovil) : '', allLabel: 'Todos',
+        options: _grillaTrucks.map(t => ({ value: String(t.truck_id), label: t.numero_interno || t.plate || String(t.truck_id), hint: t.numero_interno && t.plate ? t.plate : '' })) })
+    + F.clear({ count: _grillaCantFiltros() });
+  F.bind(host, (id, v) => {
+    if (id === 'chofer') _grillaFiltroChofer = v || '';
+    if (id === 'movil') _grillaFiltroMovil = v || '';
+    _grillaPoblarFiltros();
+    renderGrillaTabla();
+  }, limpiarFiltrosGrilla);
+  document.getElementById('grilla-q')?.addEventListener('input', e => {
+    _grillaBusca = e.target.value;
+    renderGrillaTabla();
+    _grillaSyncLimpiar();
+  });
+}
+
+function _grillaCantFiltros() { return [_grillaBusca.trim(), _grillaFiltroChofer, _grillaFiltroMovil].filter(Boolean).length; }
+// Solo el botón «Limpiar filtros» (sin rearmar el buscador mientras se escribe).
+function _grillaSyncLimpiar() {
+  const host = document.getElementById('grilla-filtros');
+  if (!host || !window.AuxFilters) return;
+  host.querySelector('[data-auxf-clear]')?.remove();
+  host.insertAdjacentHTML('beforeend', window.AuxFilters.clear({ count: _grillaCantFiltros() }));
+}
+
+// Choferes que hicieron jornada en un móvil un día (sin repetir, en orden de inicio).
+function _grillaChoferesJornada(logs) {
+  const vistos = new Map();
+  [...(logs || [])].sort((x, y) => String(x.hora_inicio || '').localeCompare(String(y.hora_inicio || ''))).forEach(l => {
+    if (!l.driver_id || vistos.has(l.driver_id)) return;
+    vistos.set(l.driver_id, { id: l.driver_id, nombre: l.users?.full_name || _grillaChoferes.find(c => c.user_id === l.driver_id)?.full_name || 'Chofer', hora: _grillaHora(l.hora_inicio) });
+  });
+  return [...vistos.values()];
+}
+
+// Qué poner en una celda vacía: lo que pasó (jornada real) o, para días que no llegaron,
+// lo mismo que el mismo día de la semana anterior. Devuelve null si no hay de dónde sacarlo.
+function _grillaSugerencia(iso, truckId) {
+  const hoyIso = _gHoyIso();
+  if (iso <= hoyIso) {
+    const chs = _grillaChoferesJornada(_grillaJornadas[`${iso}|${truckId}`]);
+    if (!chs.length) return null;
+    return { estado: 'asignado', driver_id: chs[0].id, driver2_id: chs[1]?.id || null, origen: 'jornada',
+      txt: `Completado con la jornada de ${chs.map(c => _grillaPila(c.nombre) + (c.hora ? ` (inicio ${c.hora})` : '')).join(' y ')}.` };
   }
-  const selMovil = document.getElementById('grilla-f-movil');
-  if (selMovil) {
-    selMovil.innerHTML = '<option value="">Todos los móviles</option>' +
-      _grillaTrucks.map(t => `<option value="${t.truck_id}">${t.numero_interno || t.plate}</option>`).join('');
-    selMovil.value = _grillaFiltroMovil;
-    if (selMovil.value !== _grillaFiltroMovil) { _grillaFiltroMovil = ''; selMovil.value = ''; }
+  const antes = _gSumarDias(iso, -7);
+  const a = _grillaAsig[`${antes}|${truckId}`];
+  if (a) return { estado: a.estado, driver_id: a.driver_id || null, driver2_id: a.driver2_id || null, hora_desde: a.hora_desde, hora_hasta: a.hora_hasta, hora_desde2: a.hora_desde2, hora_hasta2: a.hora_hasta2, origen: 'patron', txt: 'Completado igual que el mismo día de la semana pasada.' };
+  if (antes <= hoyIso) {
+    const chs = _grillaChoferesJornada(_grillaJornadas[`${antes}|${truckId}`]);
+    if (chs.length) return { estado: 'asignado', driver_id: chs[0].id, driver2_id: chs[1]?.id || null, origen: 'patron', txt: `Completado con quien manejó el mismo día de la semana pasada (${chs.map(c => _grillaPila(c.nombre)).join(' y ')}).` };
   }
+  return null;
 }
 
 // ── Render ──────────────────────────────────────────────────────
@@ -15785,13 +15854,17 @@ function _grillaTrucksVisibles(semana) {
     if (_grillaFiltroMovil && String(t.truck_id) !== String(_grillaFiltroMovil)) return false;
 
     // Filtro por chofer: ocultar el móvil si el chofer no aparece ningún día de la semana visible
-    if (_grillaFiltroChofer) {
-      const apareceEnSemana = semana.some(iso => {
-        const a = _grillaAsig[`${iso}|${t.truck_id}`];
-        return a && a.driver_id === _grillaFiltroChofer;
-      });
-      if (!apareceEnSemana) return false;
-    }
+    // (en la grilla, como primero o segundo chofer, o en una jornada donde la grilla está vacía).
+    const choferesDia = iso => {
+      const a = _grillaAsig[`${iso}|${t.truck_id}`];
+      return a ? _grillaChoferesDe(a) : _grillaChoferesJornada(_grillaJornadas[`${iso}|${t.truck_id}`]);
+    };
+    if (_grillaFiltroChofer && !semana.some(iso => choferesDia(iso).some(c => c.id === _grillaFiltroChofer))) return false;
+
+    // Buscador: número de móvil, patente o nombre de un chofer de la semana.
+    const q = _grillaNorm(_grillaBusca);
+    if (q && !_grillaNorm(`${t.numero_interno || ''} ${t.plate || ''}`).includes(q)
+        && !semana.some(iso => choferesDia(iso).some(c => _grillaNorm(c.nombre).includes(q)))) return false;
     return true;
   });
 
@@ -15818,7 +15891,16 @@ function _grillaChipHtml(iso, t, clickCelda) {
   let clases = ['grilla-chip'];
   let cuerpo = '';
   let titulo = [];
-  if (!a) {
+  const jornadas = !a && iso <= hoyIso ? _grillaChoferesJornada(_grillaJornadas[`${iso}|${t.truck_id}`]) : [];
+  if (!a && jornadas.length) {
+    // Sin grilla, pero ya hubo jornada: se muestra quién manejó (punteado) para completarla de un toque.
+    clases.push('grilla-chip-chofer', 'g2-jornada');
+    if (_grillaFiltroChofer) clases.push(jornadas.some(c => c.id === _grillaFiltroChofer) ? 'grilla-chip-resaltada' : 'grilla-chip-atenuada');
+    const avs = jornadas.slice(0, 2).map((c, i) => _grillaAvatar(c.id, c.nombre, i ? ' gc-av2' : '')).join('');
+    cuerpo = `<span class="gc-avs">${avs}</span><span class="gc-txt"><span class="gc-nm">${jornadas.slice(0, 2).map(c => _grillaEsc(_grillaPila(c.nombre))).join(' + ')}</span>${jornadas[0].hora ? `<span class="gc-hr">inició ${jornadas[0].hora}</span>` : ''}</span>`;
+    titulo.push(`Sin grilla cargada. Hizo la jornada: ${jornadas.map(c => c.nombre + (c.hora ? ` (inicio ${c.hora})` : '')).join(' y ')}`);
+    if (esAdmin) titulo.push('Tocá para pasarla a la grilla');
+  } else if (!a) {
     clases.push('grilla-chip-vacia');
     cuerpo = esAdmin ? '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#plus"/></svg>' : '—';
     if (esAdmin) titulo.push('Asignar');
@@ -15836,7 +15918,7 @@ function _grillaChipHtml(iso, t, clickCelda) {
     if (chs.length > 1) clases.push('g2-dos');
     if (_grillaEsChofer() && chs.some(c => c.id === miUserId)) clases.push('grilla-chip-mia');
     if (_grillaFiltroChofer) clases.push(chs.some(c => c.id === _grillaFiltroChofer) ? 'grilla-chip-resaltada' : 'grilla-chip-atenuada');
-    const avs = chs.map((c, i) => `<i class="gc-av${i ? ' gc-av2' : ''}" aria-hidden="true">${_grillaIniciales(c.nombre)}</i>`).join('');
+    const avs = chs.map((c, i) => _grillaAvatar(c.id, c.nombre, i ? ' gc-av2' : '')).join('');
     const nombres = chs.map(c => _grillaEsc(_grillaPila(c.nombre))).join(' + ');
     // El horario habitual del móvil va en la fila; en la celda solo el distinto.
     const horas = chs.map(c => _grillaRango(c.desde, c.hasta)).filter(h => h && (chs.length > 1 || h !== _grillaHabitual[t.truck_id]));
@@ -15846,7 +15928,7 @@ function _grillaChipHtml(iso, t, clickCelda) {
   }
 
   // Atenuar también francos/taller/vacías cuando hay filtro por chofer
-  if (_grillaFiltroChofer && (!a || a.estado !== 'asignado')) clases.push('grilla-chip-atenuada');
+  if (_grillaFiltroChofer && !jornadas.length && (!a || a.estado !== 'asignado')) clases.push('grilla-chip-atenuada');
 
   let indicadores = '';
   if (nota)   { indicadores += '<i class="g2-ind g2-ind-nota" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#message-circle"/></svg></i>'; titulo.push(`Nota: ${nota}`); marcas.push({ cls: 'nota', txt: nota }); }
@@ -15933,6 +16015,7 @@ function renderGrillaTabla() {
   }
   tbody.innerHTML = filas;
   tbody.classList.toggle('grilla-admin', esAdmin);
+  _grillaRenderVacia(semana, trucks);
   _grillaSyncSelBar();
   _grillaRenderResumen(semana, trucks);
   _grillaRenderNotas(semana, trucks);
@@ -15942,22 +16025,49 @@ function renderGrillaTabla() {
   renderGrillaDia();
 }
 
+// Semana sin nada cargado: lo dice arriba de la grilla y, a Administración, le ofrece completarla.
+function _grillaRenderVacia(semana, trucks) {
+  const box = document.getElementById('grilla-vacia');
+  if (!box) return;
+  const vacia = trucks.length && !_grillaEsChofer() && !semana.some(iso => trucks.some(t => _grillaAsig[`${iso}|${t.truck_id}`]));
+  box.hidden = !vacia;
+  if (!vacia) { box.innerHTML = ''; return; }
+  const hoyIso = _gHoyIso();
+  let jornadas = 0;
+  semana.forEach(iso => trucks.forEach(t => { if (iso <= hoyIso && _grillaJornadas[`${iso}|${t.truck_id}`]?.length) jornadas++; }));
+  const pasaron = semana[0] <= hoyIso;
+  const txt = jornadas
+    ? `Esta semana no tiene grilla cargada. Las <b>${jornadas}</b> ${jornadas === 1 ? 'jornada que ya se hizo se ve' : 'jornadas que ya se hicieron se ven'} con borde punteado.`
+    : pasaron ? 'Esta semana no tiene grilla cargada ni jornadas registradas todavía.'
+    : 'Esta semana todavía no tiene grilla cargada.';
+  const acciones = _grillaEsAdmin()
+    ? `<div class="g2-vacia-acc"><button class="btn btn-primary" type="button" onclick="completarGrillaConJornadas()"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#history"/></svg>Completar con jornadas</button><button class="btn" type="button" onclick="abrirModalCargaRapida()"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#list-checks"/></svg>Carga rápida</button></div>`
+    : '';
+  const ayuda = _grillaEsAdmin()
+    ? `<small>${pasaron ? 'Los días que pasaron se completan con quien hizo la jornada; los que faltan, con quien suele manejar ese día. Lo revisás antes de guardar.' : 'Se completa con quien suele manejar cada móvil ese día de la semana. Lo revisás antes de guardar.'}</small>`
+    : '';
+  box.innerHTML = `<svg class="ax-icon g2-vacia-ico" aria-hidden="true"><use href="/ui/icons.svg#calendar"/></svg><div class="g2-vacia-txt"><p>${txt}</p>${ayuda}</div>${acciones}`;
+}
+
 // Resumen de la semana visible: cuántos turnos asignados, francos, taller y sin asignar
 function _grillaRenderResumen(semana, trucks) {
   const cont = document.getElementById('grilla-resumen');
   if (!cont) return;
   if (_grillaEsChofer() || !trucks.length) { cont.innerHTML = ''; return; }
-  let alertas = 0, cambios = 0, dobles = 0;
+  let alertas = 0, cambios = 0, dobles = 0, sinGrilla = 0;
   const hoyIso = _gHoyIso();
   trucks.forEach(t => semana.forEach(iso => {
     const a = _grillaAsig[`${iso}|${t.truck_id}`];
+    if (!a && iso <= hoyIso && _grillaJornadas[`${iso}|${t.truck_id}`]?.length) sinGrilla++;
     if (a?.cambio_previo) cambios++;
     if (_grillaDobles[`${iso}|${t.truck_id}`]) dobles++;
     if (iso <= hoyIso && _grillaConflictos[`${iso}|${t.truck_id}`]) alertas++;
   }));
   const nAlertas = alertas + dobles;
   const chip = (n, txt, cls, tit) => `<span class="g2-res-chip ${cls}" data-ax-explica title="${tit}">${n} ${txt}</span>`;
-  cont.innerHTML = (cambios ? chip(cambios, cambios === 1 ? 'cambio del día' : 'cambios del día', 'warn', 'Días que ya llegaron y a los que se les cambió el chofer') : '')
+  const vacia = !semana.some(iso => trucks.some(t => _grillaAsig[`${iso}|${t.truck_id}`]));
+  cont.innerHTML = (sinGrilla && !vacia ? chip(sinGrilla, sinGrilla === 1 ? 'jornada sin grilla' : 'jornadas sin grilla', 'info', 'Días con jornada hecha y la celda de la grilla vacía (borde punteado)') : '')
+    + (cambios ? chip(cambios, cambios === 1 ? 'cambio del día' : 'cambios del día', 'warn', 'Días que ya llegaron y a los que se les cambió el chofer') : '')
     + (nAlertas ? chip(nAlertas, nAlertas === 1 ? 'alerta' : 'alertas', 'bad', 'No coincide con la jornada o el chofer está en dos móviles') : '');
 }
 
@@ -16025,7 +16135,7 @@ function _grillaRenderPanelNotas() {
     }
     let quien;
     if (a.estado === 'asignado') {
-      quien = _grillaChoferesDe(a).map(c => `<i class="gc-av" aria-hidden="true">${_grillaIniciales(c.nombre)}</i><span>${_grillaEsc(c.nombre)}${_grillaRango(c.desde, c.hasta) ? ` <span class="g2-estado">${_grillaRango(c.desde, c.hasta)} h</span>` : ''}</span>`).join('<span class="g2-estado">y</span>');
+      quien = _grillaChoferesDe(a).map(c => `${_grillaAvatar(c.id, c.nombre)}<span>${_grillaEsc(c.nombre)}${_grillaRango(c.desde, c.hasta) ? ` <span class="g2-estado">${_grillaRango(c.desde, c.hasta)} h</span>` : ''}</span>`).join('<span class="g2-estado">y</span>');
     } else quien = `<span class="g2-estado">${a.estado === 'taller' ? 'Móvil en taller' : 'Franco'}</span>`;
     const d = _gDate(iso);
     const cab = `<div class="g2-nota-cab"><span class="g2-nf">${dn[d.getDay()]} ${d.getDate()}/${String(d.getMonth() + 1).padStart(2, '0')}</span>${iso === hoyIso ? '<span>· hoy</span>' : ''}<span class="g2-nm">Móvil ${_grillaEsc(t.numero_interno || t.plate || '—')}</span></div>`;
@@ -16232,13 +16342,13 @@ function _grillaHtmlDiaAdmin(semana) {
 }
 
 // ── Filtros ─────────────────────────────────────────────────────
-function setFiltroChoferGrilla(v) { _grillaFiltroChofer = v; renderGrillaTabla(); }
-function setFiltroMovilGrilla(v)  { _grillaFiltroMovil = v; renderGrillaTabla(); }
+function setFiltroChoferGrilla(v) { _grillaFiltroChofer = v; _grillaPoblarFiltros(); renderGrillaTabla(); }
+function setFiltroMovilGrilla(v)  { _grillaFiltroMovil = v; _grillaPoblarFiltros(); renderGrillaTabla(); }
 function limpiarFiltrosGrilla() {
   _grillaFiltroChofer = '';
   _grillaFiltroMovil = '';
-  const sc = document.getElementById('grilla-f-chofer'); if (sc) sc.value = '';
-  const sm = document.getElementById('grilla-f-movil');  if (sm) sm.value = '';
+  _grillaBusca = '';
+  _grillaPoblarFiltros();
   renderGrillaTabla();
 }
 
@@ -16247,10 +16357,14 @@ function abrirGrillaCelda(fecha, truckId) {
   if (!_grillaEsAdmin()) return;
   _grillaCeldaEdit = { fecha, truckId };
 
-  const actual = _grillaAsig[`${fecha}|${truckId}`];
+  const guardada = _grillaAsig[`${fecha}|${truckId}`];
+  const sug = guardada ? null : _grillaSugerencia(fecha, truckId);
+  const actual = guardada || sug;
   _grillaSeleccion = actual
     ? (actual.estado === 'asignado' ? `chofer:${actual.driver_id}` : actual.estado)
     : null;
+  const aviso = document.getElementById('gc-sugerencia');
+  if (aviso) { aviso.hidden = !sug; aviso.textContent = sug ? `${sug.txt} Revisalo y guardá.` : ''; }
 
   const truck = _grillaTrucks.find(t => String(t.truck_id) === String(truckId));
   const diasLargos = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
@@ -16264,12 +16378,12 @@ function abrirGrillaCelda(fecha, truckId) {
   val('gc-hora-hasta',  _grillaHora(actual?.hora_hasta));
   val('gc-hora-desde2', _grillaHora(actual?.hora_desde2));
   val('gc-hora-hasta2', _grillaHora(actual?.hora_hasta2));
-  val('gc-nota', actual?.nota || '');
+  val('gc-nota', guardada?.nota || '');
   _grillaChofer2Actual = actual?.driver2_id || '';
   const cambio = document.getElementById('gc-cambio');
-  if (cambio) { const txt = _grillaCambioTxt(actual); cambio.hidden = !txt; cambio.textContent = txt; }
+  if (cambio) { const txt = _grillaCambioTxt(guardada); cambio.hidden = !txt; cambio.textContent = txt; }
   const vaciar = document.getElementById('gc-btn-vaciar');
-  if (vaciar) vaciar.hidden = !actual;
+  if (vaciar) vaciar.hidden = !guardada;
 
   _grillaRenderOpciones();
   openModal('modal-grilla-celda');
@@ -16544,6 +16658,83 @@ function _crDias() {
   return _grillaSemanas[_cr.semIdx] || [];
 }
 
+// Abre la carga rápida y la completa con las jornadas (lo propuesto queda sin guardar, para revisarlo).
+async function completarGrillaConJornadas() {
+  if (!_grillaEsAdmin()) return;
+  if (!_cr) abrirModalCargaRapida();
+  await _crCompletarJornadas();
+}
+
+// Completa las celdas vacías de los días visibles:
+//  · días que ya pasaron (y hoy): con quien hizo la jornada en ese móvil;
+//  · días que faltan: con quien más manejó ese móvil ese día de la semana en las últimas 4 semanas (2 veces o más).
+// Todo queda como cambio pendiente (punteado), con deshacer.
+async function _crCompletarJornadas() {
+  if (!_cr) return;
+  const dias = _crDias();
+  if (!dias.length) return;
+  const hoyIso = _gHoyIso();
+  const btn = document.getElementById('cr-btn-jornadas');
+  if (btn) { btn.disabled = true; btn.dataset.txt = btn.dataset.txt || btn.innerHTML; btn.textContent = 'Buscando jornadas…'; }
+  const desde = _gSumarDias(dias[0] < hoyIso ? dias[0] : hoyIso, -28);
+  const hasta = dias[dias.length - 1] < hoyIso ? dias[dias.length - 1] : hoyIso;
+  let logs = [];
+  try {
+    const { data, error } = await _db.from('daily_logs')
+      .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, users(full_name)')
+      .gte('log_date', desde).lte('log_date', hasta);
+    if (error) throw error;
+    logs = (data || []).filter(l => l.status !== 'voided' && l.truck_id && l.driver_id);
+  } catch (err) {
+    console.error('[Grilla] No se pudieron leer las jornadas:', err);
+    toast('No se pudieron leer las jornadas. Probá de nuevo.', 'error');
+    if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.txt; }
+    return;
+  }
+  if (btn) { btn.disabled = false; btn.innerHTML = btn.dataset.txt; }
+
+  const porCelda = {};
+  logs.forEach(l => { const k = `${l.log_date}|${l.truck_id}`; (porCelda[k] = porCelda[k] || []).push(l); });
+  // Patrón: móvil + día de la semana → chofer más repetido en las 4 semanas antes de hoy.
+  const desdePatron = _gSumarDias(hoyIso, -28);
+  const patron = {};
+  logs.forEach(l => {
+    if (l.log_date < desdePatron || l.log_date >= hoyIso) return;
+    const k = `${l.truck_id}|${_gDate(l.log_date).getDay()}`;
+    const p = patron[k] = patron[k] || {};
+    p[l.driver_id] = (p[l.driver_id] || 0) + 1;
+  });
+  const masRepetido = (truckId, iso) => {
+    const p = patron[`${truckId}|${_gDate(iso).getDay()}`];
+    const top = p && Object.entries(p).sort((x, y) => y[1] - x[1])[0];
+    return top && top[1] >= 2 ? top[0] : null;
+  };
+
+  const trazo = new Map();
+  let reales = 0, patrones = 0;
+  dias.forEach(iso => _grillaTrucks.forEach(t => {
+    const k = _crClave(iso, t.truck_id);
+    if (_grillaAsig[k] || _cr.pend.has(k)) return; // solo lo vacío
+    let v = null;
+    if (iso <= hoyIso) {
+      const chs = _grillaChoferesJornada(porCelda[k]);
+      if (chs.length) { v = { estado: 'asignado', driver_id: chs[0].id, driver2_id: chs[1]?.id || null, origen: 'jornada' }; reales++; }
+    } else {
+      const id = masRepetido(t.truck_id, iso);
+      if (id) { v = { estado: 'asignado', driver_id: id, driver2_id: null, origen: 'patron' }; patrones++; }
+    }
+    if (!v) return;
+    trazo.set(k, undefined);
+    _cr.pend.set(k, v);
+  }));
+  if (trazo.size) _cr.hist.push(trazo);
+  _crActualizarCeldas();
+  const n = reales + patrones;
+  toast(n
+    ? `Se completaron ${n} ${n === 1 ? 'día' : 'días'}${reales ? `: ${reales} con jornadas hechas` : ''}${patrones ? `${reales ? ' y' : ':'} ${patrones} con quien suele manejar ese día` : ''}. Revisalos y guardá.`
+    : 'No hay jornadas para completar los días vacíos que se ven.', n ? 'success' : 'info');
+}
+
 // Valor efectivo de una celda: el pendiente si lo hay, si no lo guardado.
 // Devuelve null (vacía) o { estado, driver_id }.
 function _crValor(iso, truckId) {
@@ -16715,7 +16906,8 @@ function _crRenderPinceles() {
   const cuenta = id => { let n = 0; dias.forEach(iso => _grillaTrucks.forEach(t => { const v = _crValor(iso, t.truck_id); if (v?.estado === 'asignado' && v.driver_id === id) n++; })); return n; };
   const btn = (tipo, id, nombre, extra, cls = '') => {
     const on = p && p.tipo === tipo && (p.id || '') === (id || '');
-    return `<button type="button" class="g2-cr-pincel ${cls} ${on ? 'on' : ''}" aria-pressed="${on}" onclick="_crElegirPincel('${tipo}', '${_grillaEsc(id || '')}')"><span class="g2-cr-pn">${nombre}</span>${extra}</button>`;
+    const av = tipo === 'chofer' ? _grillaAvatar(id, nombre) : '';
+    return `<button type="button" class="g2-cr-pincel ${cls} ${on ? 'on' : ''}" aria-pressed="${on}" onclick="_crElegirPincel('${tipo}', '${_grillaEsc(id || '')}')">${av}<span class="g2-cr-pn">${nombre}</span>${extra}</button>`;
   };
   const choferes = _grillaChoferes.filter(c => !_cr.busca || String(c.full_name || '').toLowerCase().includes(_cr.busca));
   cont.innerHTML =
@@ -16745,6 +16937,7 @@ function _crCelda(iso, truckId, dobles) {
     if (p?.tipo === 'chofer' && v.driver_id === p.id) cls.push('mio');
   }
   if (_cr.pend.has(k)) cls.push('pend');
+  if (_cr.pend.get(k)?.origen) { cls.push('sug'); titulo += _cr.pend.get(k).origen === 'jornada' ? ' · según la jornada hecha' : ' · quien suele manejar ese día'; }
   if (dobles.has(k)) { cls.push('doble'); titulo += ' · está en dos móviles este día'; }
   if (iso === _gHoyIso()) cls.push('hoy');
   if (_grillaFeriados[iso]) cls.push('feriado');
@@ -16848,7 +17041,7 @@ function _cargaRapidaFilas() {
       fecha, truck_id: parseInt(truck),
       estado: v.estado,
       driver_id: esFranco ? null : v.driver_id,
-      driver2_id: null,
+      driver2_id: esFranco ? null : (v.driver2_id || null),
       hora_desde: esFranco ? null : (v.hora_desde || null),
       hora_hasta: esFranco ? null : (v.hora_hasta || null),
       hora_desde2: null,

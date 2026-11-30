@@ -107,8 +107,6 @@
 #modal-grilla-celda .modal-footer .btn.g2-vaciar { border-color: transparent; color: var(--ax-danger); }
 #modal-grilla-celda .modal-footer .btn.g2-vaciar .ax-icon { width: 15px; height: 15px; }
 
-/* ── Sin un color por chofer: recuadro e iniciales en un solo tono ── */
-#screen-grilla .gc-av, #modal-grilla-celda .gc-av { background: var(--ax-surface-3); color: var(--ax-text); box-shadow: inset 0 0 0 1px var(--ax-border-strong); }
 #screen-grilla .grilla-chip-chofer.g2-dos { box-shadow: inset 0 0 0 1px var(--ax-border-strong); }
 #screen-grilla .grilla-table td.grilla-movil .g2-movil-txt small.g2-hab { color: var(--ax-text-3); font: 10px var(--ax-font-mono); font-variant-numeric: tabular-nums; }
 
@@ -166,7 +164,7 @@
 .g2-nota-cab .g2-nf { color: var(--ax-text); font-weight: var(--ax-fw-semibold); }
 .g2-nota-cab .g2-nm { margin-left: auto; padding: 2px 8px; border-radius: var(--ax-radius); background: var(--ax-surface-3); color: var(--ax-text); font: var(--ax-fw-semibold) 12px var(--ax-font-mono); }
 .g2-nota-quien { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--ax-text); font-size: var(--ax-fs-sm); }
-.g2-nota-quien .gc-av { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ax-surface-3); color: var(--ax-text); font: var(--ax-fw-bold) 9px var(--ax-font); font-style: normal; }
+.g2-nota-quien .gc-av { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font: var(--ax-fw-bold) 9px var(--ax-font); font-style: normal; }
 .g2-nota-quien .g2-estado { color: var(--ax-text-3); }
 .g2-nota-texto { color: var(--ax-text); font-size: var(--ax-fs-sm); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .g2-drawer-vacio { margin: 24px 12px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); line-height: 1.5; }
@@ -298,3 +296,83 @@
 
 /* Semanas compactas: el rango de fechas solo en la semana elegida (en las demás, al pasar el mouse). */
 #screen-grilla .g2-top .grilla-semana-tab:not(.active) small { display: none; }
+
+/* ══ Ronda 4 ══════════════════════════════════════════════════════ */
+
+/* Color por chofer: una sola paleta de tonos fríos, misma saturación y luz (el tono sale de _grillaHue). */
+:is(#screen-grilla, #modal-grilla-celda, #modal-carga-rapida, .g2-drawer) .gc-av {
+  background: hsl(var(--gc-h, 215) 45% 52% / .26); color: hsl(var(--gc-h, 215) 70% 82%);
+  box-shadow: inset 0 0 0 1px hsl(var(--gc-h, 215) 50% 62% / .38);
+}
+:root[data-theme="light"] :is(#screen-grilla, #modal-grilla-celda, #modal-carga-rapida, .g2-drawer) .gc-av {
+  background: hsl(var(--gc-h, 215) 60% 50% / .15); color: hsl(var(--gc-h, 215) 60% 30%);
+  box-shadow: inset 0 0 0 1px hsl(var(--gc-h, 215) 50% 45% / .28);
+}
+#modal-carga-rapida .g2-cr-pincel .gc-av { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; font: var(--ax-fw-bold) 9.5px var(--ax-font); font-style: normal; }
+#modal-carga-rapida .g2-cr-pincel .g2-cr-pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Barra como la de Servicios: mes + buscador y filtros compartidos + acciones; abajo, semanas en píldoras. */
+#screen-grilla .g2-top { flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+#screen-grilla .g2-top .grilla-filtros.auxf-bar { flex: 1 1 480px; min-width: 0; gap: 8px; }
+#screen-grilla .g2-top .grilla-filtros .auxf-search { flex: 1 1 220px; max-width: 320px; }
+#screen-grilla .g2-top .grilla-controls { margin-left: auto; }
+#screen-grilla .grilla-mes-nav select, #screen-grilla .grilla-nav-btn, #screen-grilla .grilla-mes-nav .btn { height: var(--ax-h); }
+:root:not([data-theme="light"]) #screen-grilla :is(.auxf-btn, .auxf-search input, .grilla-mes-nav select, .grilla-nav-btn, .grilla-mes-nav .btn, .grilla-controls .btn:not(.btn-primary)) { background: var(--ax-surface-2); }
+:root[data-theme="light"] #screen-grilla :is(.auxf-btn, .auxf-search input, .grilla-mes-nav select, .grilla-nav-btn, .grilla-mes-nav .btn, .grilla-controls .btn:not(.btn-primary)) { background: var(--ax-surface); border-color: var(--ax-border-strong); box-shadow: 0 1px 2px rgba(20, 26, 40, .06); color-scheme: light; }
+:root[data-theme="light"] #screen-grilla .auxf-btn.is-active { background: var(--ax-accent-soft); border-color: var(--ax-accent); }
+#screen-grilla .auxf-btn .auxf-txt small { color: var(--ax-text-2); }
+#screen-grilla .auxf-btn.is-active { border-color: rgba(245, 166, 35, .55); background: var(--ax-accent-soft); }
+
+#screen-grilla .grilla-subbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
+#screen-grilla .grilla-subbar .grilla-semana-tabs { display: flex; flex: 1 1 auto; flex-wrap: nowrap; gap: 6px; min-width: 0; margin: 0; padding: 1px; border: 0; background: none; overflow-x: auto; scrollbar-width: none; }
+#screen-grilla .grilla-subbar .grilla-semana-tabs::-webkit-scrollbar { display: none; }
+#screen-grilla .grilla-subbar .grilla-semana-tab { display: inline-flex; align-items: center; gap: 6px; height: var(--ax-h-sm, 30px); padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-pill); background: transparent; color: var(--ax-text-2); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); box-shadow: none; transition: background var(--ax-dur-fast) var(--ax-ease), color var(--ax-dur-fast) var(--ax-ease), border-color var(--ax-dur-fast) var(--ax-ease); }
+#screen-grilla .grilla-subbar .grilla-semana-tab:hover { border: 1px solid var(--ax-border-strong); background: var(--ax-surface-3); color: var(--ax-text); }
+#screen-grilla .grilla-subbar .grilla-semana-tab.active { border-color: var(--ax-text-3); background: var(--ax-surface-3); color: var(--ax-text); box-shadow: none; }
+#screen-grilla .grilla-subbar .grilla-semana-tab b { font: inherit; }
+#screen-grilla .grilla-subbar .grilla-semana-tab small { color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); font-variant-numeric: tabular-nums; }
+#screen-grilla .grilla-subbar .grilla-semana-tab.active small { color: var(--ax-text-2); }
+#screen-grilla .grilla-subbar .grilla-semana-tab:not(.active) small { display: none; }
+#screen-grilla .grilla-subbar .grilla-semana-tab.tiene-hoy:not(.active) { border-color: rgba(245, 166, 35, .45); }
+#screen-grilla .grilla-subbar .grilla-resumen { margin-left: auto; }
+#screen-grilla .g2-res-chip.info { border-color: var(--ax-border-strong); border-style: dashed; color: var(--ax-text-2); }
+
+/* Celda vacía con jornada hecha: quién manejó, punteado. */
+#screen-grilla .grilla-chip.g2-jornada { border: 1px dashed var(--ax-border-strong); background: transparent; color: var(--ax-text-2); }
+#screen-grilla .grilla-chip.g2-jornada .gc-av { opacity: .8; }
+#screen-grilla .grilla-chip.g2-jornada .gc-hr { color: var(--ax-text-3); }
+#screen-grilla .grilla-table .g2-jornada .gc-txt { flex-direction: column; align-items: flex-start; gap: 0; }
+#screen-grilla .g2-leg-jornada { display: inline-grid; place-items: center; min-width: 30px; height: 20px; padding: 0 4px; border: 1px dashed var(--ax-border-strong); border-radius: 5px; color: var(--ax-text-3); font: var(--ax-fw-bold) 8.5px var(--ax-font); }
+#screen-grilla .grilla-admin .grilla-chip.g2-jornada:hover { border-color: var(--ax-accent); color: var(--ax-text); }
+
+/* Aviso: semana sin grilla. */
+#screen-grilla .g2-vacia { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 8px; padding: 10px 12px; border: 1px dashed var(--ax-border-strong); border-radius: var(--ax-radius-lg, 10px); background: var(--ax-surface-2); }
+#screen-grilla .g2-vacia[hidden] { display: none; }
+#screen-grilla .g2-vacia-ico { flex: none; width: 20px; height: 20px; color: var(--ax-text-3); }
+#screen-grilla .g2-vacia-txt { flex: 1 1 280px; min-width: 0; }
+#screen-grilla .g2-vacia-txt p { margin: 0; color: var(--ax-text); font-size: var(--ax-fs-md); }
+#screen-grilla .g2-vacia-txt small { display: block; margin-top: 2px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+#screen-grilla .g2-vacia-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+#screen-grilla .g2-vacia-acc .btn { display: inline-flex; align-items: center; gap: 6px; height: var(--ax-h); padding: 0 14px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); cursor: pointer; }
+#screen-grilla .g2-vacia-acc .btn:hover { background: var(--ax-surface-3); }
+#screen-grilla .g2-vacia-acc .btn.btn-primary { border-color: var(--ax-accent); background: var(--ax-accent); color: var(--ax-accent-fg); }
+#screen-grilla .g2-vacia-acc .btn.btn-primary:hover { background: var(--ax-accent-hover); }
+#screen-grilla .g2-vacia-acc .ax-icon { width: 16px; height: 16px; }
+
+/* Editar celda vacía: aviso de lo que se completó solo. */
+#modal-grilla-celda .g2-sugerencia { margin: 0 0 10px; padding: 8px 10px; border: 1px dashed var(--ax-border-strong); border-radius: var(--ax-radius); color: var(--ax-text-2); font-size: var(--ax-fs-sm); }
+#modal-grilla-celda .g2-sugerencia[hidden] { display: none; }
+
+/* Carga rápida: lo completado con jornadas queda punteado hasta guardar. */
+#modal-carga-rapida .g2-cr-c.sug { outline: 1.5px dashed var(--ax-accent); outline-offset: -3px; }
+#modal-carga-rapida .g2-cr-jornadas { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+#modal-carga-rapida .g2-cr-jornadas .ax-icon { width: 16px; height: 16px; }
+
+@media (max-width: 767px) {
+  #screen-grilla .g2-top .grilla-filtros.auxf-bar { flex: 1 1 100%; order: 3; }
+  #screen-grilla .grilla-subbar .grilla-resumen { margin-left: 0; }
+  #screen-grilla .g2-vacia-acc, #screen-grilla .g2-vacia-acc .btn { flex: 1 1 100%; justify-content: center; }
+  #modal-carga-rapida .g2-cr-jornadas { flex: 1 1 100%; justify-content: center; margin-right: 0; }
+}
+#modal-carga-rapida .g2-cr-jornadas { height: var(--ax-h); padding: 0 14px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); cursor: pointer; }
+#modal-carga-rapida .g2-cr-jornadas:hover:not(:disabled) { border-color: var(--ax-accent); background: var(--ax-accent-soft); }

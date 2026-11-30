@@ -51,7 +51,7 @@ test('copiar y la carga rápida no dejan un segundo chofer viejo ni rompen el ch
   assert.match(fn('_grillaCopiaExtra'), /driver2_id:\s+asig \? \(a\.driver2_id \|\| null\) : null/);
   assert.match(fn('_grillaCopiaExtra'), /nota: null/);
   const filas = fn('_cargaRapidaFilas');
-  assert.match(filas, /driver2_id: null/);
+  assert.match(filas, /driver2_id: esFranco \? null : \(v\.driver2_id \|\| null\)/, 'el pincel no trae 2.º chofer: limpia el viejo');
   assert.match(filas, /hora_desde: esFranco \? null : \(v\.hora_desde \|\| null\)/);
   const guardar = fn('guardarGrillaCelda');
   assert.match(guardar, /driver2_id: null, hora_desde: null, hora_hasta: null/);
@@ -107,7 +107,7 @@ test('carga rápida a pantalla completa: pinta semana o mes y guarda upserts y b
 test('celda: el horario habitual del móvil va en la fila y en la celda solo el distinto', () => {
   assert.match(fn('_grillaChipHtml'), /h !== _grillaHabitual\[t\.truck_id\]/);
   assert.match(fn('_grillaCalcHabitual'), /top\[1\] >= 2/);
-  assert.doesNotMatch(fn('_grillaChipHtml'), /--gc-h/, 'sin un color por chofer');
+  assert.match(fn('_grillaChipHtml'), /_grillaAvatar\(c\.id, c\.nombre/, 'cada chofer con su color');
 });
 
 test('barra: un solo botón «Cargar grilla» con las tres acciones y «Ver notas» con panel lateral', () => {
@@ -119,4 +119,53 @@ test('barra: un solo botón «Cargar grilla» con las tres acciones y «Ver nota
   assert.doesNotMatch(html, /id="grilla-notas"[ >]/, 'las notas ya no van debajo de la grilla');
   assert.match(fn('_grillaRenderPanelNotas'), /_grillaEsc\(a\.nota\)/);
   assert.match(fn('_grillaRenderPanelNotas'), /Móvil \$\{_grillaEsc\(t\.numero_interno/);
+});
+
+test('avatar: color por chofer de una sola paleta fría, sin rojos ni ámbar', () => {
+  const ctx = vm.createContext({ _grillaChoferes: [{ user_id: 'a' }, { user_id: 'b' }, { user_id: 'c' }] });
+  const tonos = sigma.match(/const _GRILLA_TONOS = \[[^\]]+\];/)[0];
+  vm.runInContext(tonos + '\n' + fn('_grillaHue') + '\nthis.T = _GRILLA_TONOS; this.h = _grillaHue;', ctx);
+  assert.ok(ctx.T.every(h => h >= 130 && h <= 300), 'solo verdes agua, azules, índigos y violetas');
+  assert.notEqual(ctx.h('a'), ctx.h('b'), 'dos choferes seguidos no repiten tono');
+  assert.ok(ctx.T.includes(ctx.h('desconocido')));
+  assert.match(read('grilla-v2.css'), /hsl\(var\(--gc-h, 215\) 45% 52% \/ \.26\)/);
+});
+
+test('filtros con el mismo aspecto que Servicios (filtros compartidos) y buscador', () => {
+  const html = read('Index.html');
+  assert.match(html, /class="grilla-filtros auxf-bar" id="grilla-filtros"/);
+  assert.doesNotMatch(html, /id="grilla-f-chofer"/, 'sin los <select> sueltos');
+  const poblar = fn('_grillaPoblarFiltros');
+  assert.match(poblar, /F\.search\(\{ id: 'grilla-q'/);
+  assert.match(poblar, /F\.select\(\{ id: 'chofer'/);
+  assert.match(poblar, /F\.select\(\{ id: 'movil'/);
+  assert.match(poblar, /F\.bind\(host,/);
+  assert.match(fn('_grillaTrucksVisibles'), /_grillaNorm\(_grillaBusca\)/);
+});
+
+test('celdas vacías: muestra la jornada hecha y la sugiere al editar o en «Completar con jornadas»', () => {
+  assert.match(sigma, /_grillaJornadas\[k\] = _grillaJornadas\[k\] \|\| \[\]\)\.push\(l\)/);
+  assert.match(fn('_grillaChipHtml'), /'g2-jornada'/);
+  assert.match(fn('abrirGrillaCelda'), /_grillaSugerencia\(fecha, truckId\)/);
+  assert.match(read('Index.html'), /id="grilla-vacia"/);
+  assert.match(read('Index.html'), /id="cr-btn-jornadas"/);
+  const comp = fn('_crCompletarJornadas');
+  assert.match(comp, /if \(_grillaAsig\[k\] \|\| _cr\.pend\.has\(k\)\) return;/, 'solo toca lo vacío');
+  assert.match(comp, /top\[1\] >= 2/, 'patrón con al menos 2 veces');
+  assert.match(comp, /_cr\.hist\.push\(trazo\)/, 'se puede deshacer');
+  assert.match(fn('_cargaRapidaFilas'), /driver2_id: esFranco \? null : \(v\.driver2_id \|\| null\)/);
+
+  // Sugerencia: pasado → jornada; futuro → mismo día de la semana pasada.
+  const ctx = vm.createContext({ _grillaChoferes: [], _grillaAsig: {}, _grillaJornadas: {} });
+  const line = n => sigma.split('\n').find(l => l.startsWith(`function ${n}(`));
+  vm.runInContext([line('_gDate'), line('_gIso'), line('_gSumarDias'), line('_grillaHora'), line('_grillaPila'), fn('_grillaChoferesJornada'), fn('_grillaSugerencia'),
+    "function _gHoyIso() { return '2026-11-27'; }"].join('\n'), ctx);
+  ctx._grillaJornadas['2026-11-26|3'] = [{ driver_id: 'u2', hora_inicio: '09:10:00', users: { full_name: 'Iván Paz' } }, { driver_id: 'u1', hora_inicio: '07:05:00', users: { full_name: 'Héctor Ruiz' } }];
+  const s = vm.runInContext("_grillaSugerencia('2026-11-26', 3)", ctx);
+  assert.equal(s.driver_id, 'u1', 'el que arrancó primero va primero');
+  assert.equal(s.driver2_id, 'u2');
+  assert.equal(s.origen, 'jornada');
+  ctx._grillaAsig['2026-11-25|4'] = { estado: 'franco', driver_id: null };
+  assert.equal(vm.runInContext("_grillaSugerencia('2026-12-02', 4)", ctx).estado, 'franco');
+  assert.equal(vm.runInContext("_grillaSugerencia('2026-12-30', 9)", ctx), null);
 });
