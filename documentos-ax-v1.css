@@ -1,6 +1,6 @@
 /* AuxiliOS · Documentación con el sistema visual (v1)
    Legajo del camión y del chofer: pestañas, selector de móviles y choferes, tarjetas de
-   documentos con su vencimiento, filtros, emergencias y el modal de subida de chofer. */
+   documentos con su vencimiento, filtros y el modal de subida de chofer. */
 
 #screen-documentos { font-family: var(--ax-font); color: var(--ax-text); }
 
@@ -57,16 +57,7 @@
 #screen-documentos .btn-eliminar-doc:hover { color: var(--ax-danger); }
 #screen-documentos .doc-card-v .doc-file-row { border-top: 1px solid var(--ax-border); }
 
-/* ── Emergencias ── */
-#screen-documentos .section-label, #screen-documentos .emerg-section-head .section-label { color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); letter-spacing: .04em; text-transform: none; }
-#screen-documentos :is(.emerg-phone-card, .emerg-taller-card, .emerg-protocol-card) { border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); }
-#screen-documentos .emerg-protocol-card { border-left: 3px solid var(--ax-danger); }
-#screen-documentos .emerg-step-num { background: var(--ax-surface-3); color: var(--ax-text); border: 1px solid var(--ax-border-strong); }
-#screen-documentos .emerg-step-text { color: var(--ax-text-2); }
-#screen-documentos .btn-emerg-plus { border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); }
-#screen-documentos .btn-emerg-plus:hover { background: var(--ax-surface-3); }
-#screen-documentos :is(.btn-maps, .btn-taller-call) { height: var(--ax-h-sm); display: inline-flex; align-items: center; padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font: var(--ax-fw-medium) var(--ax-fs-xs) var(--ax-font); text-decoration: none; }
-#screen-documentos :is(.btn-maps, .btn-taller-call):hover { background: var(--ax-surface-3); }
+#screen-documentos .section-label { color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); letter-spacing: .04em; text-transform: none; }
 
 /* ── Botón flotante ── */
 #screen-documentos .doc-fab { background: var(--ax-accent); color: var(--ax-accent-fg); box-shadow: var(--ax-shadow-pop); }
@@ -187,38 +178,6 @@
 #screen-documentos .dcv-missing { display: inline-flex; align-items: center; gap: 6px; color: var(--ax-warn); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); }
 #screen-documentos .dcv-missing.muted { color: var(--ax-text-3); }
 #screen-documentos :is(.dcv-btn, .dcv-icon):focus-visible { outline: none; box-shadow: var(--ax-focus); }
-/* Emergencias */
-#screen-documentos .emerg-section-head { margin: 22px 0 10px; }
-#screen-documentos .emerg-section-head .section-label { font-size: var(--ax-fs-sm); color: var(--ax-text-2); text-transform: none; letter-spacing: 0; }
-#screen-documentos .btn-emerg-plus { display: inline-flex; align-items: center; gap: 6px; width: auto; height: var(--ax-h-sm); padding: 0 12px; border-radius: var(--ax-radius); box-shadow: none; font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); }
-#screen-documentos .btn-emerg-plus .ax-icon { width: 15px; height: 15px; }
-#screen-documentos :is(.emerg-phone-grid, .emerg-taller-grid) { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
-#screen-documentos .emerg-phone-card { margin: 0; padding: 14px 16px; }
-#screen-documentos .emerg-ic { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--ax-surface-3); color: var(--ax-text-2); }
-#screen-documentos .emerg-ic .ax-icon { width: 19px; height: 19px; }
-#screen-documentos .emerg-txt { flex: 1; min-width: 0; }
-#screen-documentos .emerg-title { color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-md) var(--ax-font); }
-#screen-documentos .emerg-value { margin-top: 2px; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-md) var(--ax-font-mono); }
-#screen-documentos .emerg-sub { margin-top: 2px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
-#screen-documentos .emerg-badge { display: inline-flex; align-items: center; height: 20px; margin-left: 6px; padding: 0 8px; border-radius: var(--ax-radius-pill); background: var(--ax-surface-3); color: var(--ax-text-2); font: var(--ax-fw-semibold) 10px var(--ax-font); vertical-align: middle; }
-#screen-documentos .emerg-call { height: var(--ax-h-sm); text-decoration: none; }
-#screen-documentos .emerg-empty { padding: 14px 16px; border: 1px dashed var(--ax-border); border-radius: var(--ax-radius-lg); color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
-#screen-documentos .emerg-protocol-card { padding: 18px 20px; }
-#screen-documentos .emerg-protocol-title { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; color: var(--ax-danger); font: var(--ax-fw-semibold) var(--ax-fs-md) var(--ax-font); }
-#screen-documentos .emerg-protocol-title .ax-icon { width: 18px; height: 18px; }
-#screen-documentos .emerg-step { align-items: center; margin-bottom: 0; padding: 10px 0; border-top: 1px solid var(--ax-border); }
-#screen-documentos .emerg-step:first-of-type { border-top: 0; }
-#screen-documentos .emerg-step-num { width: 26px; height: 26px; font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); }
-#screen-documentos .emerg-step-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0; font-size: var(--ax-fs-md); }
-#screen-documentos .emerg-step-text b { color: var(--ax-text); font-weight: var(--ax-fw-semibold); }
-#screen-documentos .emerg-step-text em { padding: 1px 8px; border-radius: var(--ax-radius-pill); background: var(--ax-danger-soft); color: var(--ax-danger); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); font-style: normal; }
-#screen-documentos .emerg-step-text.critical b { color: var(--ax-danger); }
-#screen-documentos .emerg-taller-card { margin: 0; padding: 14px 16px; }
-#screen-documentos .emerg-taller-addr { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
-#screen-documentos .emerg-taller-addr .ax-icon { width: 14px; height: 14px; }
-#screen-documentos .emerg-taller-actions { gap: 8px; }
-#screen-documentos :is(.btn-maps, .btn-taller-call) { flex: 0 0 auto; gap: 6px; font-weight: var(--ax-fw-medium); }
-#screen-documentos :is(.btn-maps, .btn-taller-call) .ax-icon { width: 15px; height: 15px; }
 /* Botón flotante */
 #screen-documentos .doc-fab { display: inline-grid; place-items: center; }
 #screen-documentos .doc-fab[style*="display: none"], #screen-documentos .doc-fab[style*="display:none"] { display: none !important; }
@@ -228,6 +187,6 @@
   #screen-documentos .doc-view-header { flex-wrap: wrap; }
   #screen-documentos .doc-view-header-title { order: -1; flex-basis: 100%; }
   #screen-documentos .doc-view-header .btn-primary { margin-left: auto; }
-  #screen-documentos :is(.truck-select-grid, .doc-grid-2col, .emerg-phone-grid, .emerg-taller-grid) { grid-template-columns: 1fr; }
+  #screen-documentos :is(.truck-select-grid, .doc-grid-2col) { grid-template-columns: 1fr; }
   #screen-documentos .dcv-foot.doc-file-row { flex-wrap: wrap; }
 }
