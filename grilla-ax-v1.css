@@ -125,7 +125,8 @@
 #screen-grilla .grilla-res-item.bad b { color: var(--ax-danger); }
 /* Tabla */
 #screen-grilla .grilla-card { overflow-x: auto; }
-#screen-grilla .grilla-table { table-layout: fixed; min-width: 820px; }
+#screen-grilla .grilla-table { table-layout: fixed; width: 100%; min-width: 0; }
+@media (max-width: 767px) { #screen-grilla .grilla-table { min-width: 720px; } }
 #screen-grilla .grilla-table th { height: 64px; padding: 8px 6px; text-align: center; text-transform: none; vertical-align: middle; }
 #screen-grilla .grilla-table th:first-child { width: 120px; text-align: left; padding-left: 16px; text-transform: uppercase; }
 #screen-grilla .grilla-th-dn { display: block; color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); letter-spacing: .04em; text-transform: uppercase; }
