@@ -4,6 +4,8 @@
    3) Indicador «Ver más» abajo al centro cuando la pantalla sigue hacia abajo.
    4) Vista previa del servicio: acciones ordenadas (una principal y dos secundarias lado a lado).
    5) Historial del chofer con tarjetas y movimiento como Servicios de Operaciones. */
+/* «Ver más» y su fundido solo existen en celular: fuera de la media query quedaban sin estilo y se veían (barra gris con flecha grande) en computadora. */
+.dm-more, .dm-fade { display: none; }
 @media (max-width: 767px) {
   :root { --dm-safe-top: env(safe-area-inset-top, 0px); --dm-nav-h: 58px; --dm-nav-gap: max(8px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }
 
@@ -43,7 +45,7 @@
   .dm-more:focus-visible { outline: none; box-shadow: var(--ax-focus), 0 6px 22px rgba(0,0,0,.22); }
   .dm-more:active { transform: translate(-50%, 0) scale(.96); }
   /* Fundido abajo del contenido: se nota que sigue. */
-  .dm-fade { position: fixed; z-index: 140; left: 0; right: 0; height: 56px; bottom: calc(var(--dm-nav-h) + var(--dm-nav-gap)); background: linear-gradient(to bottom, transparent, var(--ax-bg)); opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
+  .dm-fade { display: block; position: fixed; z-index: 140; left: 0; right: 0; height: 56px; bottom: calc(var(--dm-nav-h) + var(--dm-nav-gap)); background: linear-gradient(to bottom, transparent, var(--ax-bg)); opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
   .dm-fade.is-visible { opacity: 1; }
   @keyframes dm-more-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
 
