@@ -15543,7 +15543,7 @@ async function initGrilla() {
   const menuCarga = document.getElementById('grilla-menu-carga');
   if (menuCarga) menuCarga.style.display = _grillaEsAdmin() ? '' : 'none';
   const btnNotas = document.getElementById('grilla-btn-notas');
-  if (btnNotas) btnNotas.style.display = _grillaEsChofer() ? 'none' : '';
+  if (btnNotas) btnNotas.style.display = '';
 
   // Filtros ocultos por defecto en el HTML; solo se muestran a admin/supervisión.
   // (El chofer nunca filtra: ve únicamente sus móviles de la semana.)
@@ -16087,9 +16087,9 @@ function _grillaNotasMes() {
 function _grillaRenderNotas() {
   const btn = document.getElementById('grilla-btn-notas');
   if (!btn) return;
-  btn.style.display = _grillaEsChofer() ? 'none' : '';
+  btn.style.display = '';
   const n = document.getElementById('grilla-notas-n');
-  if (n) n.textContent = _grillaEsChofer() ? '' : (_grillaNotasMes().length || '');
+  if (n) n.textContent = _grillaNotasMes().length || '';
   if (!document.getElementById('grilla-notas-drawer')?.hidden) _grillaRenderPanelNotas();
 }
 
