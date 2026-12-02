@@ -39,6 +39,8 @@
   --ax-ok-soft: rgba(39, 196, 122, .12);
   --ax-info: #6aa6ee;          /* en servicio, enlaces; 6,7:1 */
   --ax-info-soft: rgba(74, 144, 226, .14);
+  --ax-arrived: #a98bf5;       /* arribado / en el lugar (Servicios) */
+  --ax-arrived-soft: rgba(169, 139, 245, .15);
 
   /* Tipografía: DM Sans para todo; DM Mono sólo para códigos (patentes, N°);
      Bebas Neue sólo para el logo. Los números usan cifras tabulares. */
