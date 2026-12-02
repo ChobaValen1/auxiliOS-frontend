@@ -6,6 +6,7 @@
 -- 2) El tarifario del 14/10 vuelve a los valores que tenía antes de esa carga (tomados del historial):
 --    Liviano, Semipesado y UML 52.820 + 1.496/km; Extracción 52.820 + 1.496/km; Uso de Carros 42.170.
 --    Guarda de Vehículo no tenía precio antes del 01/12: se quita del tarifario viejo.
+-- Los tipos de servicio inactivos (Hora de Espera LIVIANO/SEMIPESADO) no se copian al tarifario nuevo.
 -- Idempotente: si ya existe el tarifario del 01/12 no hace nada.
 do $repair$
 declare
@@ -35,7 +36,9 @@ begin
     i.wait_price_per_hour,i.tolls_mode,i.tolls_fixed_amount,i.extraction_fee,i.cancellation_fee,i.second_unit_fee,
     i.minimum_charge,i.night_surcharge_pct,i.weekend_surcharge_pct,i.holiday_surcharge_pct,i.is_active,i.notes,
     i.concept_id,i.can_be_primary,i.can_be_secondary,i.pricing_unit,i.primary_price,i.secondary_price,i.code_mode,i.code_prefix
-  from public.company_rate_items i where i.rate_card_id=v_old and i.is_active;
+  from public.company_rate_items i
+  join public.service_concepts sc on sc.concept_id=i.concept_id and sc.is_active and sc.billing_family<>'system'
+  where i.rate_card_id=v_old and i.is_active;
 
   insert into public.company_rate_service_links(rate_card_id,primary_concept_id,secondary_concept_id,price_override,is_enabled,notes)
   select v_new,primary_concept_id,secondary_concept_id,price_override,is_enabled,notes from public.company_rate_service_links where rate_card_id=v_old and is_enabled;
