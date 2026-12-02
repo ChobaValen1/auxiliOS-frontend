@@ -61,3 +61,10 @@
   #screen-config-services .smc-fields.ax-table-stack td>*{grid-column:auto}
   .smc-seg{max-width:100%}.smc-seg button{padding:0 9px}
 }
+/* Grupos de campos (Horarios, Asignación, Cliente y vehículo, Recorrido y notas) */
+.smc-fields tr.smc-group th{padding:16px 12px 6px;font-size:var(--ax-fs-xs,11px);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ax-text-3);background:transparent;border-bottom:1px solid var(--ax-border);text-align:left}
+.smc-fields tbody tr.smc-group:first-child th{padding-top:8px}
+@media (max-width:760px){
+  #screen-config-services .smc-fields.ax-table-stack tr.smc-group{display:block;padding:14px 0 4px;border-bottom:1px solid var(--ax-border)}
+  #screen-config-services .smc-fields.ax-table-stack tr.smc-group th{display:block;padding:0 12px;border:0}
+}
