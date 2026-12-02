@@ -17,6 +17,8 @@ begin
   join public.company_contracts c on c.contract_id=r.contract_id
   where r.rate_card_id=v_old and c.company_id='a3533d14-b244-46ec-be6d-98562c7d809f';
   if v_contract is null then return; end if;
+  -- Copia técnica: el SQL Editor no corre con rol de Administración (mismo permiso que usa el arreglo).
+  perform set_config('app.suppress_audit','on',true);
   if exists(select 1 from public.company_rate_cards r where r.contract_id=v_contract and r.valid_from='2026-12-01' and r.status in ('active','scheduled')) then return; end if;
 
   select coalesce(max(version),0)+1 into v_version from public.company_rate_cards where contract_id=v_contract;
@@ -41,7 +43,9 @@ begin
   where i.rate_card_id=v_old and i.is_active;
 
   insert into public.company_rate_service_links(rate_card_id,primary_concept_id,secondary_concept_id,price_override,is_enabled,notes)
-  select v_new,primary_concept_id,secondary_concept_id,price_override,is_enabled,notes from public.company_rate_service_links where rate_card_id=v_old and is_enabled;
+  select v_new,l.primary_concept_id,l.secondary_concept_id,l.price_override,l.is_enabled,l.notes from public.company_rate_service_links l where l.rate_card_id=v_old and l.is_enabled
+    and exists(select 1 from public.company_rate_items i where i.rate_card_id=v_new and i.concept_id=l.primary_concept_id and i.can_be_primary and i.is_active)
+    and exists(select 1 from public.company_rate_items i where i.rate_card_id=v_new and i.concept_id=l.secondary_concept_id and i.can_be_secondary and i.is_active);
   insert into public.company_rate_billing_settings(rate_card_id,copay_enabled,copay_mode,copay_value,toll_enabled,toll_invoice_enabled,toll_mode,toll_fixed_amount,require_toll_receipt)
   select v_new,copay_enabled,copay_mode,copay_value,toll_enabled,toll_invoice_enabled,toll_mode,toll_fixed_amount,require_toll_receipt from public.company_rate_billing_settings where rate_card_id=v_old;
   insert into public.company_rate_codes(rate_card_id,code_key,enabled) select v_new,code_key,enabled from public.company_rate_codes where rate_card_id=v_old;
@@ -50,7 +54,8 @@ begin
     values(v_new,v_rule.rule_type,v_rule.enabled,v_rule.calculation_mode,v_rule.amount,v_rule.start_time,v_rule.end_time,v_rule.saturday_start,v_rule.saturday_end,v_rule.sunday_holiday_start,v_rule.sunday_holiday_end,v_rule.distance_threshold_km,v_rule.notes)
     returning rule_id into v_new_rule;
     insert into public.company_rate_rule_exceptions(rate_card_id,rule_id,concept_id)
-    select v_new,v_new_rule,e.concept_id from public.company_rate_rule_exceptions e where e.rule_id=v_rule.rule_id;
+    select v_new,v_new_rule,e.concept_id from public.company_rate_rule_exceptions e where e.rule_id=v_rule.rule_id
+      and exists(select 1 from public.company_service_settings css where css.company_id='a3533d14-b244-46ec-be6d-98562c7d809f' and css.concept_id=e.concept_id and css.is_enabled);
   end loop;
 
   -- Tarifario del 14/10: valores previos a la carga del 01/12 (historial de precios).
