@@ -9834,7 +9834,7 @@ async function toggleEstadoVehiculo(truckId, estadoActual) {
 
   const hoy = typeof _gHoyIso === 'function' ? _gHoyIso() : new Date().toISOString().slice(0, 10);
   const [rLog, rGrilla] = await Promise.all([
-    _db.from('daily_logs').select('log_id, users(full_name)').eq('truck_id', truckId).eq('status', 'open').maybeSingle(),
+    _db.from('daily_logs').select('log_id, users:users!driver_id(full_name)').eq('truck_id', truckId).eq('status', 'open').maybeSingle(),
     _db.from('asignaciones_grilla').select('asignacion_id', { count: 'exact', head: true }).eq('truck_id', truckId).gte('fecha', hoy),
   ]);
   if (!_bajaVehiculo || _bajaVehiculo.truckId !== truckId) return;
@@ -15608,7 +15608,7 @@ async function cargarGrilla() {
     const hastaLogs = hasta < hoyIso ? hasta : hoyIso;
     const pLogs = desde <= hoyIso
       ? _db.from('daily_logs')
-           .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, users(full_name), trucks(numero_interno, plate)')
+           .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, users:users!driver_id(full_name), trucks(numero_interno, plate)')
            .gte('log_date', desde).lte('log_date', hastaLogs)
       : Promise.resolve({ data: [] });
 
@@ -16647,7 +16647,7 @@ async function _crCompletarJornadas() {
   let logs = [];
   try {
     const { data, error } = await _db.from('daily_logs')
-      .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, users(full_name)')
+      .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, users:users!driver_id(full_name)')
       .gte('log_date', desde).lte('log_date', hasta);
     if (error) throw error;
     logs = (data || []).filter(l => l.status !== 'voided' && l.truck_id && l.driver_id);
@@ -17156,7 +17156,7 @@ async function cargarAlertasGrilla() {
   const hoy = _gHoyIso();
   const [rLogs, rAsig] = await Promise.all([
     _db.from('daily_logs')
-       .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, grilla_motivo, users(full_name), trucks(numero_interno, plate)')
+       .select('log_id, driver_id, truck_id, log_date, hora_inicio, status, grilla_motivo, users:users!driver_id(full_name), trucks(numero_interno, plate)')
        .eq('log_date', hoy),
     _db.from('asignaciones_grilla')
        .select('fecha, truck_id, driver_id, driver2_id, estado, users(full_name), trucks(numero_interno, plate)')
