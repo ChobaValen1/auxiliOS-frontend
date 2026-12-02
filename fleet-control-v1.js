@@ -150,7 +150,7 @@
           kpi('sin_jornada', 'Sin jornada') + kpi('taller', 'En taller') + kpi('alertas', 'Con alertas') + '</div>' +
         '<div class="fcv-toolbar"><label class="fcv-searchbox"><span aria-hidden="true">' + ico('search') + '</span><input type="search" class="fcv-search" data-fcv-q placeholder="Buscar móvil, patente o chofer…" value="' + esc(st.q) + '"></label>' +
           '<button type="button" class="fcv-refresh" data-fcv="refresh">' + ico('refresh-cw') + 'Actualizar</button>' +
-          (esAdmin() ? '<button type="button" class="fcv-refresh" data-fcv="planes-base">' + ico('wrench') + 'Planes</button>' : '') + '</div>' +
+          (esAdmin() ? '<button type="button" class="fcv-refresh" data-fcv="ir-mantenimiento">' + ico('wrench') + 'Mantenimiento y planes</button>' : '') + '</div>' +
         (filas.length
           ? '<div class="fcv-table-wrap"><table class="fcv-table"><thead><tr>' +
               '<th>Móvil</th><th>Estado</th><th>Km</th><th>Neumáticos y frenos</th><th>Service</th><th>Documentación</th><th></th>' +
@@ -213,6 +213,10 @@
     var f = ev.target.closest && ev.target.closest('[data-fcv-filtro]');
     if (f) { st.filtro = st.filtro === f.getAttribute('data-fcv-filtro') && st.filtro !== 'todos' ? 'todos' : f.getAttribute('data-fcv-filtro'); return pintar(); }
     if (ev.target.closest && ev.target.closest('[data-fcv="refresh"]')) return cargar();
+    if (ev.target.closest && ev.target.closest('[data-fcv="ir-mantenimiento"]')) {
+      if (global.AuxMantenimiento && global.AuxMantenimiento.ver) return global.AuxMantenimiento.ver('camiones');
+      if (typeof global.goTo === 'function') return global.goTo('mantenimiento');
+    }
     var row = ev.target.closest && ev.target.closest('[data-fcv-truck]');
     if (row && typeof global._abrirCamionDetalleAdmin === 'function') global._abrirCamionDetalleAdmin(Number(row.getAttribute('data-fcv-truck')));
   });

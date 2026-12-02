@@ -82,3 +82,68 @@ test('el texto de trabajos junta lo hecho con su posición', () => {
   const m = load('chofer');
   assert.equal(m._test.jobsText({ jobs: [{ job_name: 'Pastillas', position: 'del_izq' }, { other_text: 'Espejo' }] }), 'Pastillas (delantero izq.) · Otro: Espejo');
 });
+
+test('por camión: service vencido, días en taller y fallas repetidas salen como alertas y sugerencias', () => {
+  const m = load('administracion');
+  const t = { truck_id: 1, plate: 'AB123CD', current_km: 200000 };
+  const plans = [
+    { plan_id: 10, name: 'Service 20.000', plan_estado: 'al_dia', km_restantes: 9000, interval_km: 20000 },
+    { plan_id: 11, name: 'Aceite caja', plan_estado: 'vencido', km_restantes: -1200, interval_km: 40000, ultima_fecha: '2026-06-01', ultimo_km: 160000 }
+  ];
+  const repairs = [
+    { repair_id: 1, truck_id: 1, performed_on: '2026-11-25', status: 'en_taller', kind: 'reparacion', workshop_name: 'DiazCars', jobs: [{ system_name: 'Frenos' }] },
+    { repair_id: 2, truck_id: 1, performed_on: '2026-10-20', status: 'resuelto', kind: 'reparacion', total_cost: 50000, jobs: [{ system_name: 'Frenos' }] },
+    { repair_id: 3, truck_id: 1, performed_on: '2026-09-15', status: 'resuelto', kind: 'reparacion', total_cost: 30000, jobs: [{ system_name: 'Frenos' }] },
+    { repair_id: 4, truck_id: 2, performed_on: '2026-11-20', status: 'resuelto', kind: 'service', total_cost: 99999, jobs: [] }
+  ];
+  const s = m._test.truckSummary(t, plans, repairs, '2026-12-02');
+  assert.equal(s.next.plan_id, 11, 'el service más cercano es el vencido');
+  assert.equal(s.due, 1);
+  assert.equal(s.enTaller.length, 1);
+  assert.equal(s.cost12, 80000, 'solo suma lo resuelto de este camión');
+  assert.equal(s.costMonth, 0);
+  const tonos = s.suggestions.map((x) => x.tone);
+  assert.equal(tonos[0], 'danger', 'lo vencido va primero');
+  assert.match(s.suggestions[0].text, /Aceite caja vencido hace 1\.200/);
+  assert.ok(s.suggestions.some((x) => /7 días en el taller/.test(x.text)));
+  assert.ok(s.suggestions.some((x) => x.tone === 'info' && /Frenos: 3 arreglos en 90 días/.test(x.text)));
+  assert.equal(s.alerts, 2, 'las sugerencias informativas no cuentan como alerta');
+
+  const sinPlan = m._test.truckSummary({ truck_id: 3, plate: 'ZZ' }, [], [], '2026-12-02');
+  assert.ok(sinPlan.suggestions.some((x) => x.act === 'asignar'));
+  const calculando = m._test.truckSummary({ truck_id: 3, plate: 'ZZ' }, undefined, [], '2026-12-02');
+  assert.equal(calculando.suggestions.length, 0, 'mientras carga los planes no inventa alertas');
+});
+
+test('por camión: los filtros y la búsqueda ordenan primero a los que tienen alertas', () => {
+  const m = load('administracion'), S = m._test.S;
+  const a = m._test.truckSummary({ truck_id: 1, plate: 'AA111AA', numero_interno: '1' }, [{ plan_id: 1, name: 'S', plan_estado: 'al_dia', km_restantes: 5000, interval_km: 10000 }], [], '2026-12-02');
+  const b = m._test.truckSummary({ truck_id: 2, plate: 'BB222BB', numero_interno: '2' }, [{ plan_id: 1, name: 'S', plan_estado: 'vencido', km_restantes: -10, interval_km: 10000 }], [], '2026-12-02');
+  const c = m._test.truckSummary({ truck_id: 3, plate: 'CC333CC', numero_interno: '3' }, [], [], '2026-12-02');
+  S.fq = ''; S.fchip = 'todos';
+  assert.deepEqual(m._test.fleetFiltered([a, b, c]).map((s) => s.truck.truck_id), [2, 3, 1]);
+  S.fchip = 'vencidos';
+  assert.deepEqual(m._test.fleetFiltered([a, b, c]).map((s) => s.truck.truck_id), [2]);
+  S.fchip = 'sinplan';
+  assert.deepEqual(m._test.fleetFiltered([a, b, c]).map((s) => s.truck.truck_id), [3]);
+  S.fchip = 'todos'; S.fq = 'aa111';
+  assert.deepEqual(m._test.fleetFiltered([a, b, c]).map((s) => s.truck.truck_id), [1]);
+});
+
+test('la ficha paso a paso marca el campo que falta en cada paso', () => {
+  const m = load('chofer'), S = m._test.S;
+  S.catalog = { trucks: [{ truck_id: 1, plate: 'AB123CD', current_km: 100000 }], workshops: [], systems: [], jobs: [], plans: [] };
+  S.form = { truck_id: 1, performed_on: hoy(), km: 99000, kind: '', status: '', jobs: [{ system_id: '', job_id: '' }], total_cost: '', workshop_id: '' };
+  S.kmOk = false;
+  assert.deepEqual(Array.from(m._test.stepError(0)), ['Revisá el km y confirmalo si está bien', 'km_ok']);
+  S.kmOk = true;
+  assert.equal(m._test.stepError(0), null);
+  assert.deepEqual(Array.from(m._test.stepError(1)), ['Elegí el tipo de arreglo', 'kind']);
+  S.form.kind = 'reparacion';
+  assert.deepEqual(Array.from(m._test.stepError(1)), ['Elegí el sistema del trabajo 1', 'job-0-system']);
+  S.form.jobs = [{ system_id: 2, job_id: 5 }, { system_id: 3, job_id: '' }];
+  assert.deepEqual(Array.from(m._test.stepError(1)), ['Elegí el trabajo 2', 'job-1-job']);
+  assert.deepEqual(Array.from(m._test.stepError(2)), ['Elegí el estado', 'status']);
+  S.form.status = 'resuelto';
+  assert.deepEqual(Array.from(m._test.stepError(2)), ['Elegí el taller para marcarlo resuelto', 'workshop_id']);
+});

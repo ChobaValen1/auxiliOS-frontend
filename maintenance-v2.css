@@ -110,36 +110,100 @@
 .mtto-truck-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mtto-truck-block-head h4 { margin: 0; font-size: var(--ax-fs-md); font-weight: var(--ax-fw-semibold); }
 
-/* Formulario */
-.mtto-modal { width: min(680px, calc(100vw - 24px)); }
-.mtto-modal .modal-body { display: grid; gap: 18px; }
-.mtto-fsec { display: grid; gap: 10px; }
-.mtto-fsec + .mtto-fsec { padding-top: 16px; border-top: 1px solid var(--ax-border); }
-.mtto-fsec h4 { margin: 0; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); }
-.mtto-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.mtto-span2 { grid-column: 1 / -1; }
-.mtto-modal .ax-field i { color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-style: normal; font-weight: var(--ax-fw-regular); }
-.mtto-modal .ax-select, .mtto-modal .ax-input { width: 100%; }
+/* Ficha paso a paso: riel de pasos a la izquierda en compu, hoja completa en celular */
+#modal-mtto-arreglo .modal-box.mtto-modal { width: min(900px, calc(100vw - 24px)); max-width: none; max-height: min(92vh, 760px); padding: 0; overflow: hidden !important; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-xl, 16px); background: var(--ax-surface); box-shadow: var(--ax-shadow-modal); color: var(--ax-text); font-family: var(--ax-font); }
+.mtto-modal [hidden] { display: none !important; }
+#mtto-wizard { height: 100%; }
+.mtto-wiz { display: grid; grid-template-columns: 230px minmax(0, 1fr); height: min(92vh, 760px); min-height: 0; }
+.mtto-wrail { display: flex; flex-direction: column; min-height: 0; padding: 22px 16px; overflow-y: auto; border-right: 1px solid var(--ax-border); background: var(--ax-surface-2); }
+.mtto-wrail h2 { margin: 0 0 4px; font-size: var(--ax-fs-lg, 16px); font-weight: var(--ax-fw-bold); }
+.mtto-wrail > p { margin: 0 0 20px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); line-height: 1.4; overflow-wrap: anywhere; }
+.mtto-wrail ol { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.mtto-wrail button { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 8px; border: 0; border-radius: var(--ax-radius); background: none; color: var(--ax-text); font: inherit; font-size: var(--ax-fs-sm); text-align: left; cursor: pointer; }
+.mtto-wrail button:disabled { cursor: default; }
+.mtto-wrail button:not(:disabled):hover { background: var(--ax-surface-3); }
+.mtto-wrail button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+.mtto-wrail li.cur button { background: var(--ax-surface); }
+.mtto-wrail b { display: block; font-weight: var(--ax-fw-semibold); }
+.mtto-wrail small { display: block; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+.mtto-wrail li.up b { color: var(--ax-text-3); }
+.mtto-wn { display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--ax-border-strong); border-radius: 50%; color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-bold); }
+.mtto-wn .ax-icon { width: 14px; height: 14px; }
+.mtto-wrail li.done .mtto-wn { border-color: var(--ax-ok); background: var(--ax-ok); color: #fff; }
+.mtto-wrail li.cur .mtto-wn { border-color: var(--ax-accent); color: var(--ax-text); box-shadow: 0 0 0 3px var(--ax-accent-soft); }
+
+.mtto-wbody { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.mtto-whead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 22px 26px 8px; }
+.mtto-whead > div:not(.mtto-wprog) { flex: 1; min-width: 0; }
+.mtto-whead small { color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-semibold); text-transform: uppercase; letter-spacing: .04em; }
+.mtto-whead h3 { margin: 2px 0 0; font-size: var(--ax-fs-xl, 20px); font-weight: var(--ax-fw-bold); outline: none; }
+.mtto-whead .modal-close { flex: none; width: 34px; height: 34px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); color: var(--ax-text-3); }
+.mtto-whead .modal-close:hover { border-color: var(--ax-border-strong); color: var(--ax-text); }
+.mtto-wprog { display: none; }
+.mtto-wmain { flex: 1; min-height: 0; padding: 12px 26px 20px; overflow-y: auto; overscroll-behavior: contain; }
+.mtto-wsteps { display: grid; gap: 18px; align-content: start; }
+.mtto-werr { padding: 0 26px; }
+.mtto-werr:not(:empty) { display: flex; align-items: center; gap: 8px; padding: 10px 26px; border-top: 1px solid color-mix(in srgb, var(--ax-danger) 35%, transparent); background: color-mix(in srgb, var(--ax-danger) 10%, transparent); color: var(--ax-danger); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-medium); }
+.mtto-wfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 26px; border-top: 1px solid var(--ax-border); background: var(--ax-surface); }
+.mtto-wfoot .ax-btn .ax-icon { width: 15px; height: 15px; }
+.mtto-show-m { display: none; }
+
+/* Campos de la ficha */
+.mtto-wf { display: grid; gap: 8px; min-width: 0; }
+.mtto-wl { color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); }
+.mtto-wl i { color: var(--ax-text-3); font-style: normal; font-weight: var(--ax-fw-regular); }
+.mtto-wh { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+.mtto-wgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.mtto-modal .ax-input, .mtto-modal .ax-select { width: 100%; height: 42px; }
 .mtto-modal .ax-textarea { width: 100%; height: auto; min-height: 64px; padding: 10px 12px; resize: vertical; line-height: 1.4; }
-.mtto-seg { display: flex; flex-wrap: wrap; width: 100%; }
-.mtto-seg button { flex: 1 1 auto; min-width: 0; }
-.mtto-hint { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--ax-text-3); font-size: var(--ax-fs-xs); line-height: 1.4; }
-.mtto-hint .ax-icon { width: 13px; height: 13px; margin-top: 1px; color: var(--ax-ok); }
-.mtto-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px; border-radius: var(--ax-radius); background: color-mix(in srgb, var(--ax-warn) 14%, transparent); color: var(--ax-warn); font-size: var(--ax-fs-sm); }
-.mtto-warn .ax-icon { width: 15px; height: 15px; margin-top: 1px; }
-.mtto-jobrow { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: var(--ax-surface-2); }
-.mtto-jobrow + .mtto-jobrow { margin-top: 8px; }
-.mtto-jobrow-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 10px; align-items: end; }
-.mtto-jobrow-extra { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.mtto-jobrow-del { align-self: end; margin-bottom: 4px; }
-#mtto-jobs + .ax-btn { justify-self: start; }
+.mtto-modal .is-invalid { border-color: var(--ax-danger) !important; box-shadow: 0 0 0 1px var(--ax-danger); }
+.mtto-modal .ax-btn .ax-icon { width: 14px; height: 14px; }
+
+/* Opciones para tocar (radio): fichas en fila o lista de renglones */
+.mtto-choices { display: flex; flex-wrap: wrap; gap: 8px; border-radius: var(--ax-radius); }
+.mtto-choices.is-invalid { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ax-danger) 55%, transparent); }
+.mtto-choice { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 8px 14px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-bg); color: var(--ax-text-2); font: inherit; font-size: var(--ax-fs-sm); text-align: left; cursor: pointer; touch-action: manipulation; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease); }
+.mtto-choice > span { display: grid; gap: 2px; min-width: 0; }
+.mtto-choice b { font-weight: var(--ax-fw-semibold); }
+.mtto-choice small { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+.mtto-choice:hover { border-color: var(--ax-text-3); color: var(--ax-text); }
+.mtto-choice:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+.mtto-choice.on { border-color: var(--ax-accent); background: var(--ax-accent-soft); color: var(--ax-text); box-shadow: 0 0 0 1px var(--ax-accent); }
+.mtto-choices-list { display: grid; gap: 8px; }
+.mtto-choices-list .mtto-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; width: 100%; min-height: 52px; padding: 10px 14px; border-radius: var(--ax-radius-lg, 12px); font-size: var(--ax-fs-md, 14px); }
+.mtto-choices-list .mtto-choice > span { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; }
+.mtto-choices-list .mtto-choice small { font-variant-numeric: tabular-nums; }
+.mtto-radio { width: 18px; height: 18px; border: 2px solid var(--ax-border-strong); border-radius: 50%; box-sizing: border-box; transition: border-width var(--ax-dur-fast) var(--ax-ease); }
+.mtto-choice.on .mtto-radio { border: 6px solid var(--ax-accent); }
+
+.mtto-locked { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 14px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface-2); }
+.mtto-locked small { margin-left: auto; color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
+.mtto-wsearch { flex: none; min-width: 0; }
+.mtto-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--ax-text); font-weight: var(--ax-fw-semibold); cursor: pointer; }
+.mtto-check input { width: 18px; height: 18px; accent-color: var(--ax-accent); }
+
+.mtto-wjob { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface-2); }
+.mtto-wjob-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; font-size: var(--ax-fs-sm); }
+.mtto-wadd { justify-self: start; }
+.mtto-wfile { position: relative; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border: 1px dashed var(--ax-border-strong); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface-2); color: var(--ax-text-2); font-size: var(--ax-fs-sm); cursor: pointer; }
+.mtto-wfile:hover { border-color: var(--ax-text-3); color: var(--ax-text); }
+.mtto-wfile:focus-within { box-shadow: var(--ax-focus); }
+.mtto-wfile span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtto-wfile input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .mtto-money { position: relative; }
-.mtto-money i { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--ax-text-3) !important; font-size: var(--ax-fs-sm) !important; pointer-events: none; }
+.mtto-money i { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--ax-text-3); font-size: var(--ax-fs-sm); font-style: normal; pointer-events: none; }
 .mtto-money .ax-input { padding-left: 26px; }
-.mtto-file { display: flex; align-items: center; gap: 10px; min-height: var(--ax-h, 40px); padding: 6px 10px; border: 1px dashed var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-surface-3); }
-.mtto-file input { max-width: 110px; color: transparent; font-size: var(--ax-fs-sm); }
-.mtto-file input::file-selector-button { padding: 6px 10px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-surface); color: var(--ax-text); font: inherit; cursor: pointer; }
-.mtto-file span { min-width: 0; overflow: hidden; color: var(--ax-text-2); font-size: var(--ax-fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.mtto-hint { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--ax-ok); font-size: var(--ax-fs-xs); line-height: 1.4; }
+.mtto-hint .ax-icon { width: 13px; height: 13px; margin-top: 1px; }
+.mtto-warn { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--ax-radius); background: color-mix(in srgb, var(--ax-warn) 14%, transparent); color: var(--ax-warn); font-size: var(--ax-fs-sm); line-height: 1.4; }
+.mtto-warn .ax-icon { width: 15px; height: 15px; margin-top: 2px; }
+
+/* Revisar */
+.mtto-wrev { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface-2); font-size: var(--ax-fs-sm); }
+.mtto-wrev-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mtto-wrev h4 { margin: 0; color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-semibold); text-transform: uppercase; letter-spacing: .04em; }
+.mtto-wrev p { margin: 0; line-height: 1.45; }
+.mtto-wrev-jobs { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
 /* Configuración: listas */
 .mtto-cfg { display: grid; gap: 18px; }
@@ -159,26 +223,159 @@
 .mtto-cfg-add { display: flex; gap: 8px; }
 .mtto-cfg-add .ax-input { flex: 1; min-width: 0; }
 
-/* Celular */
+/* Pestañas */
+.mtto-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--ax-border); scrollbar-width: none; }
+.mtto-tab { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 10px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--ax-text-3); font: inherit; font-size: var(--ax-fs-md, 14px); font-weight: var(--ax-fw-semibold); cursor: pointer; }
+.mtto-tab:hover { color: var(--ax-text); }
+.mtto-tab.on { border-bottom-color: var(--ax-accent); color: var(--ax-text); }
+.mtto-tab:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--ax-accent); border-radius: var(--ax-radius) var(--ax-radius) 0 0; }
+.mtto-tab i { padding: 1px 7px; border-radius: var(--ax-radius-pill); background: color-mix(in srgb, var(--ax-danger) 18%, transparent); color: var(--ax-danger); font-size: var(--ax-fs-xs); font-style: normal; font-variant-numeric: tabular-nums; }
+.mtto [role="tabpanel"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ax-sp-4, 16px); min-width: 0; }
+.mtto [role="tabpanel"] > *, .mtto-tools > * { min-width: 0; }
+.mtto-kpi[data-mtto-fchip] { cursor: pointer; }
+.mtto-kpi[data-mtto-fchip]:hover { border-color: var(--ax-border-strong); }
+.mtto-kpi[data-mtto-fchip]:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+.mtto-count { margin: -4px 0 0; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+.mtto-t-danger { color: var(--ax-danger) !important; }
+.mtto-t-warn { color: var(--ax-warn) !important; }
+.mtto-t-ok { color: var(--ax-ok) !important; }
+.mtto-t-muted { color: var(--ax-text-3) !important; }
+.mtto-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ax-ok); font-size: var(--ax-fs-sm); }
+
+/* Badges y barras de avance del plan */
+.mtto-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--ax-radius-pill); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-semibold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mtto-badge-danger { background: color-mix(in srgb, var(--ax-danger) 16%, transparent); color: var(--ax-danger); }
+.mtto-badge-warn { background: color-mix(in srgb, var(--ax-warn) 16%, transparent); color: var(--ax-warn); }
+.mtto-badge-ok { background: color-mix(in srgb, var(--ax-ok) 16%, transparent); color: var(--ax-ok); }
+.mtto-badge-info { background: color-mix(in srgb, var(--ax-info) 16%, transparent); color: var(--ax-info); }
+.mtto-badge-muted { background: var(--ax-surface-3); color: var(--ax-text-3); }
+.mtto-bar { display: block; height: 6px; margin-top: 6px; overflow: hidden; border-radius: var(--ax-radius-pill); background: var(--ax-surface-3); }
+.mtto-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--ax-ok); }
+.mtto-bar-warn > span { background: var(--ax-warn); }
+.mtto-bar-danger > span { background: var(--ax-danger); }
+.mtto-bar-muted > span { background: var(--ax-text-3); }
+
+/* Por camión: una fila por camión */
+.mtto-fleet { display: grid; gap: 6px; min-width: 0; }
+.mtto-frow { display: grid; grid-template-columns: 150px minmax(0, 1.4fr) 110px minmax(0, 1fr) 110px 70px; gap: 14px; align-items: center; width: 100%; padding: 12px 14px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface); color: var(--ax-text); font: inherit; font-size: var(--ax-fs-sm); text-align: left; cursor: pointer; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease); }
+.mtto-frow > span { min-width: 0; }
+.mtto-frow b { display: block; overflow: hidden; font-weight: var(--ax-fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+.mtto-frow small { display: block; overflow: hidden; color: var(--ax-text-3); font-size: var(--ax-fs-xs); text-overflow: ellipsis; white-space: nowrap; }
+.mtto-frow:hover { border-color: var(--ax-border-strong); }
+.mtto-frow:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+.mtto-frow.on { border-color: var(--ax-accent); background: var(--ax-accent-soft); }
+.mtto-frow-head { padding: 0 14px; border: 0; background: none; color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-semibold); text-transform: uppercase; letter-spacing: .04em; cursor: default; }
+.mtto-frow-head:hover { border: 0; }
+.mtto-layout-truck.has-detail { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); }
+.mtto-layout-truck .mtto-frow { grid-template-columns: 130px minmax(0, 1.4fr) 110px 60px; }
+.mtto-layout-truck .mtto-frow > .mtto-hide-m, .mtto-layout-truck .mtto-frow-head > span:nth-child(4), .mtto-layout-truck .mtto-frow-head > span:nth-child(5) { display: none; }
+
+/* Ficha del camión */
+.mtto-tdetail { gap: 14px; max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+.mtto-tdetail h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mtto-tdetail h4 span { color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-regular); text-transform: none; letter-spacing: 0; }
+.mtto-tdetail-new { justify-self: start; }
+.mtto-sug { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.mtto-sug li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: var(--ax-radius); background: var(--ax-surface-2); font-size: var(--ax-fs-sm); line-height: 1.35; }
+.mtto-sug b { font-weight: var(--ax-fw-semibold); }
+.mtto-sug small { display: block; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+.mtto-sug-danger { box-shadow: inset 3px 0 0 var(--ax-danger); }
+.mtto-sug-warn { box-shadow: inset 3px 0 0 var(--ax-warn); }
+.mtto-sug-info { box-shadow: inset 3px 0 0 var(--ax-info); }
+.mtto-sug-danger > .ax-icon { color: var(--ax-danger); }
+.mtto-sug-warn > .ax-icon { color: var(--ax-warn); }
+.mtto-sug-info > .ax-icon { color: var(--ax-info); }
+.mtto-plans { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.mtto-plans li { padding: 10px 12px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); font-size: var(--ax-fs-sm); }
+.mtto-plans-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mtto-plans-top b { min-width: 0; font-weight: var(--ax-fw-semibold); }
+.mtto-plans-leg { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-variant-numeric: tabular-nums; }
+.mtto-plans-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mtto-assign { display: flex; gap: 8px; }
+.mtto-assign .ax-select { flex: 1; min-width: 0; }
+.mtto-mini { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mtto-mini button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: var(--ax-radius); background: var(--ax-surface-2); color: var(--ax-text); font: inherit; font-size: var(--ax-fs-sm); text-align: left; cursor: pointer; }
+.mtto-mini button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtto-mini button:hover { background: var(--ax-surface-3); }
+.mtto-mini button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+
+/* Planes y talleres */
+.mtto-sec { display: grid; gap: 10px; }
+.mtto-sec + .mtto-sec { margin-top: 12px; }
+.mtto-sec-h { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.mtto-sec-h h3 { margin: 0; font-size: var(--ax-fs-lg, 16px); font-weight: var(--ax-fw-bold); }
+.mtto-sec-h p { margin: 2px 0 0; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+.mtto-sec-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.mtto-sec-acc .ax-btn .ax-icon { width: 14px; height: 14px; }
+.mtto-planlist { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.mtto-planlist li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 100px auto; gap: 14px; align-items: center; padding: 12px 14px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface); font-size: var(--ax-fs-sm); }
+.mtto-planlist li.off { opacity: .7; }
+.mtto-planlist b { display: block; font-weight: var(--ax-fw-semibold); }
+.mtto-planlist small { display: block; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+.mtto-planlist-acc { display: flex; gap: 4px; justify-content: flex-end; }
+.mtto-cfg-host .mtto-cfg { gap: 12px; }
+.mtto-cfg-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.mtto-cfg-cols > section { padding: 14px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg, 12px); background: var(--ax-surface); }
+.mtto-cfg-cols .mtto-cfg-jobs li > .ax-input { flex-basis: 100%; }
+
+/* Pantallas medianas y celular */
 @media (max-width: 1100px) {
-  .mtto-layout.has-detail { grid-template-columns: minmax(0, 1fr); }
+  .mtto-layout.has-detail, .mtto-layout-truck.has-detail { grid-template-columns: minmax(0, 1fr); }
   .mtto-detail { position: static; order: -1; }
+  .mtto-tdetail { max-height: none; overflow: visible; }
+  .mtto-layout-truck .mtto-frow { grid-template-columns: 150px minmax(0, 1.4fr) 110px minmax(0, 1fr) 110px 70px; }
+  .mtto-layout-truck .mtto-frow > .mtto-hide-m, .mtto-layout-truck .mtto-frow-head > span:nth-child(4), .mtto-layout-truck .mtto-frow-head > span:nth-child(5) { display: block; }
+  .mtto-cfg-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mtto-cfg-cols .mtto-cfg-jobs { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
   .mtto { padding: 8px 0; gap: 12px; }
+  .mtto-head-actions .ax-btn { min-height: 44px; }
   .mtto-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mtto-kpi { padding: 10px 12px; }
   .mtto-kpi b { font-size: 18px; }
-  .mtto-hide-m { display: none; }
+  .mtto-hide-m { display: none !important; }
+  .mtto-show-m { display: inline; }
   .mtto-tools > .ax-select { flex: 1 1 140px; min-width: 0; }
-  .mtto-chips { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 2px; scrollbar-width: none; }
-  .mtto-chip { flex: none; }
+  .mtto-chips { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; width: 100%; padding-bottom: 2px; scrollbar-width: none; }
+  .mtto-chip { flex: none; height: 36px; }
   .mtto-table td, .mtto-table th { padding: 8px; }
   .mtto-job { min-width: 160px; }
-  .mtto-grid { grid-template-columns: minmax(0, 1fr); }
-  .mtto-jobrow-main { grid-template-columns: minmax(0, 1fr) auto; }
-  .mtto-jobrow-main > .ax-field:nth-child(2) { grid-column: 1 / 2; grid-row: 2; }
-  .mtto-jobrow-main > .mtto-jobrow-del { grid-column: 2; grid-row: 1; }
-  .mtto-seg button { flex: 1 1 30%; padding: 0 8px; font-size: var(--ax-fs-sm); }
   .mtto-cfg li > .ax-input { flex-basis: 100%; }
+  .mtto-cfg-cols { grid-template-columns: minmax(0, 1fr); }
+
+  /* Fila del camión: patente y alertas arriba, service abajo */
+  .mtto-frow-head { display: none; }
+  .mtto-frow, .mtto-layout-truck .mtto-frow { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "cam pend al" "svc svc svc"; gap: 8px 10px; padding: 12px; }
+  .mtto-frow > span:nth-child(1) { grid-area: cam; }
+  .mtto-frow > .mtto-frow-svc { grid-area: svc; }
+  .mtto-frow > span[data-label="Pendientes"] { grid-area: pend; }
+  .mtto-frow > span[data-label="Alertas"] { grid-area: al; }
+  .mtto-planlist li { grid-template-columns: minmax(0, 1fr) auto; }
+  .mtto-planlist li > div:nth-child(2) { grid-column: 1; }
+  .mtto-planlist-acc { grid-column: 1 / -1; justify-content: flex-start; }
+  .mtto-sug li { grid-template-columns: auto minmax(0, 1fr); }
+  .mtto-sug li > .ax-btn { grid-column: 2; justify-self: start; }
+
+  /* Ficha: hoja de pantalla completa, un paso por vez, botones abajo al alcance del pulgar */
+  #modal-mtto-arreglo.modal-backdrop.open { align-items: stretch; }
+  #modal-mtto-arreglo .modal-box.mtto-modal { width: 100vw; height: 100vh; height: 100dvh; max-height: 100dvh !important; border: 0; border-radius: 0; }
+  .mtto-wiz { grid-template-columns: minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  .mtto-wrail { display: none; }
+  .mtto-whead { padding: calc(12px + env(safe-area-inset-top)) 18px 10px; border-bottom: 1px solid var(--ax-border); }
+  .mtto-wprog { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex: 1 0 100%; order: -1; }
+  .mtto-wprog span { height: 4px; border-radius: var(--ax-radius-pill); background: var(--ax-surface-3); }
+  .mtto-wprog span.on { background: var(--ax-accent); }
+  .mtto-whead h3 { font-size: 19px; }
+  .mtto-wmain { padding: 16px 18px 24px; }
+  .mtto-werr:not(:empty) { padding: 10px 18px; }
+  .mtto-wfoot { position: sticky; bottom: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); }
+  .mtto-wfoot .ax-btn { min-height: 48px; justify-content: center; font-size: var(--ax-fs-md, 15px); }
+  .mtto-wgrid { grid-template-columns: minmax(0, 1fr); }
+  .mtto-choice { min-height: 44px; }
+  .mtto-modal .ax-input, .mtto-modal .ax-select { height: 46px; font-size: 16px; }
+  .mtto-modal .ax-textarea { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtto *, .mtto-modal * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }

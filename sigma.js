@@ -8932,6 +8932,7 @@ function switchConfigTab(tabId) {
 // Ejemplo de cómo renderizar el catálogo de planes (la pestaña 3)
 async function cargarTablaAdminPlanes() {
   window.AuxiliosPlanesBase?.recargar?.();   // Camión › Planes de mantenimiento, si está abierto
+  window.AuxMantenimiento?.recargarPlanes?.(); // Mantenimiento › Planes y talleres
   const contenedor = document.getElementById('lista-admin-planes');
   if (!contenedor) return;
   contenedor.innerHTML = '⏳ Cargando catálogo...';
@@ -9516,7 +9517,9 @@ async function cargarMantenimientoTab() {
   if (window.AuxMantenimiento?.renderConfig) {
     const filtros = document.querySelector('#tab-mantenimiento .cfg-rend-filtros');
     if (filtros) filtros.style.display = 'none';
-    if (stats) stats.innerHTML = '';
+    if (stats) stats.innerHTML = window.AuxMantenimiento.ver
+      ? '<p style="margin:0;color:var(--ax-text-3);font-size:13px">Los planes de service y estas listas están juntos en <button type="button" class="ax-btn ax-btn-sm" onclick="window.AuxMantenimiento.ver(\'planes\')">Mantenimiento › Planes y talleres</button></p>'
+      : '';
     return window.AuxMantenimiento.renderConfig(body);
   }
   body.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px">Cargando…</div>';

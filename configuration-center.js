@@ -267,7 +267,7 @@
     if (canUseManagementTools()) {
       if (typeof window === 'undefined' || window.AUXILIOS_EDITION !== 'monogruero') addAction(management, '👤', 'Personal / Choferes', 'Alta y gestión del personal', () => openLegacySettingsTab('tab-usuarios'));
       addAction(management, '🚛', 'Camiones', 'Alta y administración de vehículos', () => openLegacySettingsTab('tab-flota'));
-      addAction(management, '🔧', 'Listas de mantenimiento', 'Talleres, sistemas y trabajos', () => openLegacySettingsTab('tab-mantenimiento'));
+      addAction(management, '🔧', 'Planes y talleres', 'Planes de service, talleres y trabajos', () => (window.AuxMantenimiento?.ver ? window.AuxMantenimiento.ver('planes') : openLegacySettingsTab('tab-mantenimiento')));
       moveTo(administration, document.getElementById('nav-documentos'));
       moveTo(administration, document.getElementById('nav-grilla'));
 
@@ -386,7 +386,7 @@
       <div class="aux-center-tool-grid"><button class="aux-center-tool" onclick="CompanyDocuments.open()"><span>▤</span><b>Empresa y documentos</b><small>Datos fiscales y firma institucional.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-usuarios')"><span>👤</span><b>Personal / Choferes</b><small>Alta y gestión del personal.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-flota')"><span>🚛</span><b>Camiones</b><small>Alta y administración de vehículos.</small></button>
-        <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-mantenimiento')"><span>🔧</span><b>Listas de mantenimiento</b><small>Talleres, sistemas y trabajos.</small></button>
+        <button class="aux-center-tool" onclick="window.AuxMantenimiento?.ver ? window.AuxMantenimiento.ver('planes') : abrirHerramientaConfiguracion('tab-mantenimiento')"><span>🔧</span><b>Planes y talleres</b><small>Planes de service, talleres y trabajos (en Mantenimiento).</small></button>
       </div>
     </section>
     <section class="aux-center-tools">

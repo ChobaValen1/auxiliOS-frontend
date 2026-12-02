@@ -176,3 +176,8 @@
 .ftp-acciones { display: inline-flex; gap: 6px; flex: 0 0 auto; }
 .ftp-acciones .psv-btn { height: 30px; padding: 0 10px; font-size: 12px; }
 @media (max-width: 560px) { .ftp-catalogo li { flex-wrap: wrap; } .ftp-acciones { width: 100%; } }
+
+/* Aviso: el mantenimiento del camión vive en la pantalla Mantenimiento */
+.ftd-mtto-ir { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--ax-accent, var(--border2)); border-radius: 12px; background: var(--ax-accent-soft, transparent); }
+.ftd-mtto-ir b { display: block; font-size: 13.5px; }
+.ftd-mtto-ir small { display: block; color: var(--ax-text-3, var(--muted2)); font-size: 12px; }

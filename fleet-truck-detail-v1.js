@@ -291,7 +291,8 @@
     // Mantenimiento v2: los arreglos (services anteriores incluidos) salen de maintenance-v2.js.
     if (global.AuxMantenimiento && global.AuxMantenimiento.renderTruckList) {
       tabla = '<h4>Arreglos del camión</h4><div id="ftd-arreglos-list"><p class="ftd-vacio">Cargando arreglos…</p></div>';
-      return '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Arreglos', [boton('service', ico('plus') + 'Cargar arreglo')], tabla) + '</div>';
+      var ir = global.AuxMantenimiento.verCamion ? '<div class="ftd-mtto-ir"><div><b>Alertas, sugerencias y todo el mantenimiento de este camión</b><small>Están en Mantenimiento › Por camión, junto con los planes y los arreglos.</small></div><button type="button" class="ftd-btn" data-ftd="ir-mtto">' + ico('wrench') + 'Abrir en Mantenimiento</button></div>' : '';
+      return ir + '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Arreglos', [boton('service', ico('plus') + 'Cargar arreglo')], tabla) + '</div>';
     }
     return '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Services realizados', [boton('service', ico('plus') + 'Registrar service')], tabla) + '</div>';
   }
@@ -589,6 +590,7 @@
     if (!b || !st.id) return;
     var a = b.getAttribute('data-ftd');
     if (a === 'volver') return volver();
+    if (a === 'ir-mtto' && global.AuxMantenimiento && global.AuxMantenimiento.verCamion) return global.AuxMantenimiento.verCamion(st.id);
     if (a === 'ver-doc') return verDoc(b.getAttribute('data-path'));
     if (a === 'fuel-reset') { st.fuelFilters = {}; st.fuelPage = 1; return pintar(); }
     if (a === 'fuel-excel' || a === 'fuel-csv') return exportFuel(a === 'fuel-csv' ? 'csv' : 'xlsx');
