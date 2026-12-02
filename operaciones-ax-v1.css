@@ -688,7 +688,7 @@ body.ax-motion #screen-operaciones .os-commandbar.os-commandbar .os-actions .os-
 #screen-operaciones .os-table td.col-status .os-status.green[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-ok-soft) !important; }
 
 /* Tiempo: «Arribó hace 38 min», «Llegada atrasada 12 min», «Sin asignar · 20 min tarde». */
-#screen-operaciones .os-alert-time { display: inline-flex !important; align-items: center; gap: 5px; margin-top: 5px !important; color: var(--ax-arrived) !important; font-size: var(--ax-fs-xs) !important; font-weight: var(--ax-fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#screen-operaciones .os-alert-time { display: flex !important; width: fit-content; align-items: center; gap: 5px; margin-top: 5px !important; color: var(--ax-arrived) !important; font-size: var(--ax-fs-xs) !important; font-weight: var(--ax-fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #screen-operaciones .os-alert-time .ax-icon { width: 13px; height: 13px; flex: 0 0 13px; }
 #screen-operaciones .os-alert-time.is-warn { color: var(--ax-warn) !important; }
 #screen-operaciones .os-alert-time.is-danger { padding: 2px 7px; border-radius: var(--ax-radius-pill); background: var(--ax-danger-soft); color: var(--ax-danger) !important; }
@@ -696,10 +696,11 @@ body.ax-motion #screen-operaciones .os-commandbar.os-commandbar .os-actions .os-
 @keyframes os-alert-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #screen-operaciones .os-alert-time .ax-icon { animation: none !important; } }
 
-/* Barra a la izquierda de la fila con el color de la alerta (la de remito a revisar sigue en rojo y manda). */
+/* Barra a la izquierda de la fila del mismo color que la pastilla de estado (la de remito a revisar sigue en rojo y manda). */
 #screen-operaciones .os-table tr.os-alert-arrived > td:first-child { box-shadow: inset 4px 0 var(--ax-arrived); }
-#screen-operaciones .os-table tr:is(.os-alert-late, .os-alert-unassigned, .os-alert-warn) > td:first-child { box-shadow: inset 4px 0 var(--ax-warn); }
-#screen-operaciones .os-table tr.os-alert-danger > td:first-child, #screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: inset 4px 0 var(--ax-danger); }
+#screen-operaciones .os-table tr.os-alert-unassigned > td:first-child { box-shadow: inset 4px 0 var(--ax-warn); }
+#screen-operaciones .os-table tr.os-alert-late > td:first-child { box-shadow: inset 4px 0 var(--ax-info); }
+#screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: inset 4px 0 var(--ax-danger); }
 
 /* Pestaña «Arribados» con servicios: en violeta, como la pastilla. */
 #screen-operaciones .os-status-tabs button.is-arrived { border-color: color-mix(in srgb, var(--ax-arrived) 50%, transparent); color: var(--ax-text); }
@@ -709,9 +710,10 @@ body.ax-motion #screen-operaciones .os-commandbar.os-commandbar .os-actions .os-
 
 @media (max-width: 720px) {
   #screen-operaciones .os-table tr.os-alert-arrived { box-shadow: inset 4px 0 var(--ax-arrived); }
-  #screen-operaciones .os-table tr:is(.os-alert-late, .os-alert-unassigned, .os-alert-warn) { box-shadow: inset 4px 0 var(--ax-warn); }
-  #screen-operaciones .os-table tr.os-alert-danger, #screen-operaciones .os-table tr.os-remito-awaiting-review { box-shadow: inset 4px 0 var(--ax-danger); }
-  #screen-operaciones .os-table tr:is(.os-alert-arrived, .os-alert-late, .os-alert-unassigned, .os-alert-danger) > td:first-child { box-shadow: none; }
+  #screen-operaciones .os-table tr.os-alert-unassigned { box-shadow: inset 4px 0 var(--ax-warn); }
+  #screen-operaciones .os-table tr.os-alert-late { box-shadow: inset 4px 0 var(--ax-info); }
+  #screen-operaciones .os-table tr.os-remito-awaiting-review { box-shadow: inset 4px 0 var(--ax-danger); }
+  #screen-operaciones .os-table tr:is(.os-alert-arrived, .os-alert-late, .os-alert-unassigned, .os-remito-awaiting-review) > td:first-child { box-shadow: none; }
 }
 /* El aviso de tiempo va siempre en un renglón y la pastilla de estado no se recorta. */
 #screen-operaciones .os-table td.col-status small.os-alert-time, #screen-operaciones .os-table td.col-status small.os-alert-time * { max-width: none; white-space: nowrap; }
