@@ -29,6 +29,8 @@
   --ax-ok-soft: rgba(18, 129, 76, .11);
   --ax-info: #2563b8;
   --ax-info-soft: rgba(37, 99, 184, .10);
+  --ax-arrived: #6d3fd1;
+  --ax-arrived-soft: rgba(109, 63, 209, .11);
   --ax-shadow-pop: 0 8px 24px rgba(20, 26, 40, .14);
   --ax-shadow-modal: 0 20px 60px rgba(20, 26, 40, .22);
 
