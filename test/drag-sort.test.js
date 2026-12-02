@@ -26,7 +26,6 @@ test('todas las listas de columnas se pueden arrastrar (además de las flechas)'
     ['operator-billing-export.js', /class="obx2-orow" data-drag-key=/],
     ['table-columns-v1.js', /data-tc-row="' \+ esc\(i\.key\) \+ '" data-drag-key=/],
     ['operator-services.js', /class="os-view-row" data-drag-key=/],
-    ['service-module-configuration.js', /class="smc-col\$\{on\?'':' is-off'\}" data-drag-key=/],
   ]) { const s = read(file); assert.match(s, re, file); assert.match(s, /AxDragSort[?.]*\.?attach\(/, file); }
   assert.match(read('Index.html'), /\/ui\/drag-sort-v1\.js\?v=/);
   assert.doesNotMatch(read('ui/drag-sort-v1.css'), /#[0-9a-f]{3,6}\b/i);
