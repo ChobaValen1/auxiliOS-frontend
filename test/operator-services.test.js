@@ -71,22 +71,24 @@ test('Origen y Destino son columnas separadas con detalle Dirección Localidad P
   assert.match(services,/origin_formatted_address/);
   assert.match(services,/destination_formatted_address/);
   assert.match(services,/location_detail/);
-  assert.match(settings,/Detalle de Origen \/ Destino/);
-  assert.match(settings,/Dirección, Localidad y Provincia/);
+  assert.doesNotMatch(settings,/Detalle de Origen \/ Destino/);   // ahora lo elige cada usuario en «Personalizar columnas»
   assert.match(services,/cambiarDetalleUbicacionPersonalServicio/);
   assert.match(settingsMigration,/add column if not exists location_detail/);
   assert.match(listMigration,/origin_formatted_address/);
   assert.match(listMigration,/destination_formatted_address/);
 });
 
-test('todas las columnas pueden ser visibles u ocultas por configuración o por usuario',()=>{
-  assert.match(settings,/Configurar columnas/);
+test('el listado no se configura por empresa: cada usuario elige sus columnas y por defecto se ven todas',()=>{
+  assert.doesNotMatch(settings,/Configurar columnas/);
+  assert.doesNotMatch(settings,/\['panel','Listado'/);
+  assert.doesNotMatch(settings,/Permitir personalización de columnas/);
   assert.match(services,/auxilios\.services\.columns/);
-  assert.match(services,/allow_personal_column_overrides/);
+  assert.doesNotMatch(services,/allow_personal_column_overrides===false/);
   assert.match(services,/S\.personalDraft\.column_visibility\[key\]=!!on/);
-  assert.match(settings,/S\.config\.column_visibility\[key\]=!!on/);
+  assert.match(services,/function effectiveColumns\(\)\{const p=personalConfig\(\),base=DEFAULT_CONFIG,/);
+  assert.match(services,/delay:true,mobile:true/);
+  assert.doesNotMatch(services,/NOTEBOOK_HIDDEN_COLUMNS/);
   assert.doesNotMatch(services,/service:true,actions:true/);
-  assert.doesNotMatch(settings,/\['service','actions'\]\.includes/);
   assert.match(settingsMigration,/v_allowed text\[\]:=array\['code','datetime','arrival','finish','provider','base','type','origin','destination','client','km','driver','delay','mobile','status','amount_due','actions'\]/);
   assert.doesNotMatch(settingsMigration,/jsonb_build_object\('service',true,'actions',true\)/);
 });
