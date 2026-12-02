@@ -34,3 +34,9 @@ test('Configuración permite Obligatorio para la demora otorgada',()=>{
  assert.doesNotMatch(src,/OPERATOR_MODES=\{[^}]*granted_delay/);
  assert.doesNotMatch(fs.readFileSync('operator-service-workspace-reactive-v1.js','utf8'),/\['customer_phone','granted_delay','secondary_items'\]/);
 });
+test('El formulario marca en rojo los campos configurables sólo si están en Obligatorio',()=>{
+ const src=fs.readFileSync('operator-service-wizard.js','utf8');
+ const fn=src.slice(src.indexOf('function markMissingFields('),src.indexOf('first?.focus();return count;}'));
+ for(const [key,id] of [['estimated_arrival','osv4-arrival'],['estimated_finish','osv4-finish'],['granted_delay','osv4-delay'],['planned_km','osv4-asphalt'],['assigned_resources','osv4-driver'],['customer_name','osv4-customer'],['vehicle_plate','osv4-plate']])assert.match(fn,new RegExp(`add\\('${key}','${id}'`));
+ assert.match(fn,/field_modes\?\.\[k\]==='required'/);
+});
