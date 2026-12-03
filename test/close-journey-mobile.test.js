@@ -4,16 +4,12 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync('sigma.js','utf8');
 function fn(name){const p=source.indexOf('function '+name+'(');assert.ok(p>=0);return (source.slice(p-6,p)==='async '?'async ':'')+source.slice(p,source.indexOf('\n}',p)+2);}
-test('workshop buttons collapse to the selected type and reopen without losing the detail',()=>{
-  const input={value:''},detail={value:'Trabajo realizado'};
-  const buttons=['Mantenimiento','Preventivo','Repuestos'].map(type=>({dataset:{workshopType:type},setAttribute(k,v){this[k]=v;}}));
-  const c=vm.createContext({document:{getElementById:id=>id==='cj-taller-tipo'?input:detail,querySelectorAll:()=>buttons},_TALLER_EJ:{}});
-  vm.runInContext(['seleccionarTipoTaller','actualizarBotonesTaller','onTallerTipoChange'].map(fn).join('\n'),c);
-  c.seleccionarTipoTaller('Preventivo');
-  assert.equal(input.value,'Preventivo');assert.deepEqual(buttons.map(b=>b.hidden),[true,false,true]);
-  c.seleccionarTipoTaller('Preventivo');
-  assert.equal(input.value,'');assert.ok(buttons.every(b=>!b.hidden));assert.equal(detail.value,'Trabajo realizado');
-  c.seleccionarTipoTaller('Repuestos');assert.equal(input.value,'Repuestos');
+test('closing a journey no longer asks about the workshop: repairs go to Mantenimiento',()=>{
+  const html=fs.readFileSync('Index.html','utf8');
+  assert.doesNotMatch(html,/cj-taller-toggle-row|Ingresó al taller hoy/);
+  const close=fn('confirmarCerrarJornada');
+  assert.doesNotMatch(close,/enTaller|cj-workshop-detail/);
+  assert.match(close,/inWorkshop: +false/);
 });
 for(const uploadFails of [false,true])test('OCR failure retains '+(uploadFails?'the file for retry at save':'the uploaded photo for audit'),async()=>{
   const nodes=new Map();

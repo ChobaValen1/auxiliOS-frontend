@@ -477,27 +477,7 @@
 
       </div>
 
-      <!-- Toggle taller -->
-      <div id="cj-taller-toggle-row" onclick="toggleTaller()" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--bg-darker);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all 0.2s">
-        <div>
-          <div style="font-size:13px;font-weight:600">🔧 ¿Ingresó al taller hoy?</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:1px">Activá si el móvil tuvo servicio técnico</div>
-        </div>
-        <div id="cj-taller-toggle" style="width:44px;height:24px;border-radius:12px;background:var(--border);position:relative;transition:background 0.2s;flex-shrink:0">
-          <div id="cj-taller-knob" style="position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left 0.2s"></div>
-        </div>
-      </div>
-
-      <!-- Detalle taller (expandible) -->
-      <div id="cj-taller-detalle" style="display:none">
-        <input type="hidden" id="cj-taller-tipo" value="">
-        <div id="cj-taller-opciones" class="workshop-options" role="group" aria-label="Tipo de trabajo en taller">
-          <button type="button" data-workshop-type="Mantenimiento" aria-pressed="false" onclick="seleccionarTipoTaller('Mantenimiento')">Mantenimiento</button>
-          <button type="button" data-workshop-type="Preventivo" aria-pressed="false" onclick="seleccionarTipoTaller('Preventivo')">Preventivo</button>
-          <button type="button" data-workshop-type="Repuestos" aria-pressed="false" onclick="seleccionarTipoTaller('Repuestos')">Repuestos</button>
-        </div>
-        <textarea class="form-input" id="cj-workshop-detail" placeholder="Detalle del trabajo realizado..." rows="2"></textarea>
-      </div>
+      <!-- La pregunta del taller se sacó: los arreglos se cargan en Mantenimiento (maintenance-v2.js). -->
 
     </div>
 
@@ -2883,7 +2863,7 @@
         <button class="cfg-nav-item active" data-tab="tab-flota" onclick="switchConfigTab('tab-flota')"><span class="cfg-nav-dot"></span>Flota</button>
         <button class="cfg-nav-item" data-tab="tab-usuarios" onclick="switchConfigTab('tab-usuarios')"><span class="cfg-nav-dot"></span>Personal</button>
         <button class="cfg-nav-item" data-tab="tab-planes" onclick="switchConfigTab('tab-planes')"><span class="cfg-nav-dot"></span>Catálogo de Planes</button>
-        <button class="cfg-nav-item" data-tab="tab-mantenimiento" onclick="switchConfigTab('tab-mantenimiento')"><span class="cfg-nav-dot"></span>Mantenimiento</button>
+        <button class="cfg-nav-item" data-tab="tab-mantenimiento" onclick="switchConfigTab('tab-mantenimiento')"><span class="cfg-nav-dot"></span>Listas de mantenimiento</button>
         <button class="cfg-nav-item" data-tab="tab-mi-cuenta" onclick="switchConfigTab('tab-mi-cuenta')"><span class="cfg-nav-dot"></span>Mi cuenta</button>
       </nav>
     </div>

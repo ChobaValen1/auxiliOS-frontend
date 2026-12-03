@@ -134,8 +134,6 @@
           <div id="jat-trip" class="jat-trip" aria-live="polite"></div>
           <label class="ax-switch jat-exc" id="jat-exc"${!isOpen && (log.km_excepcion || nz(log.km_final) < nz(log.km_inicio)) ? '' : ' hidden'}><input name="km_excepcion" type="checkbox" ${log.km_excepcion?'checked':''}><span>Permitir que el KM final quede por debajo del inicial (excepción)</span></label></section>
         ${horasSection}
-        <section class="jat-section"><h3>Taller</h3><label class="ax-switch"><input name="in_workshop" type="checkbox" ${log.in_workshop?'checked':''}><span>La unidad ingresó a taller durante esta jornada</span></label>
-          <label class="ax-field" id="jat-workshop"${log.in_workshop?'':' hidden'}><span>Detalle del taller</span><textarea class="ax-textarea" name="workshop_detail" placeholder="Qué trabajo se hizo">${esc(log.workshop_detail||'')}</textarea></label></section>
         <section class="jat-section"><h3>Notas de la jornada</h3><textarea class="ax-textarea" name="notas" aria-label="Notas de la jornada">${esc(log.notas||'')}</textarea></section>
         <section class="jat-section"><h3>Motivo de la corrección *</h3><textarea class="ax-textarea" name="reason" aria-label="Motivo de la corrección" placeholder="Ej.: el odómetro inicial correcto era 125.040 km"></textarea>
           ${quickReasons(['Error de tipeo del chofer','Odómetro mal leído por la IA','Cargado sin conexión','Dato corregido con el chofer'])}<p class="ax-field-help">Queda en el historial con tu nombre, la fecha y los valores anteriores.</p></section>
@@ -148,13 +146,13 @@
     const LABELS={km_inicio:'KM inicial',hora_inicio:'Hora inicio',km_final:'KM final',hora_fin:'Hora fin',km_excepcion:'Excepción de KM',horas_inicio:'Horas de motor al inicio',horas_final:'Horas de motor al final',in_workshop:'Taller',workshop_detail:'Detalle del taller',notas:'Notas'};
     function read(){
       const fd=new FormData(form);
-      const patch={km_inicio:fd.get('km_inicio'),hora_inicio:fd.get('hora_inicio'),in_workshop:form.elements.in_workshop.checked,workshop_detail:fd.get('workshop_detail')||'',notas:fd.get('notas')||''};
+      const patch={km_inicio:fd.get('km_inicio'),hora_inicio:fd.get('hora_inicio'),notas:fd.get('notas')||''};
       if(!isOpen){patch.km_final=fd.get('km_final');patch.hora_fin=fd.get('hora_fin');patch.km_excepcion=form.elements.km_excepcion.checked;}
       if(conHoras){patch.horas_inicio=parseHs(fd.get('horas_inicio'));if(!isOpen)patch.horas_final=parseHs(fd.get('horas_final'));}
       return patch;
     }
     const numOrNull=v=>v==null||v===''?null:Number(v);
-    const before={km_inicio:String(log.km_inicio??''),hora_inicio:timeVal(log.hora_inicio),km_final:String(log.km_final??''),hora_fin:timeVal(log.hora_fin),km_excepcion:!!log.km_excepcion,horas_inicio:numOrNull(log.horas_inicio),horas_final:numOrNull(log.horas_final),in_workshop:!!log.in_workshop,workshop_detail:log.workshop_detail||'',notas:log.notas||''};
+    const before={km_inicio:String(log.km_inicio??''),hora_inicio:timeVal(log.hora_inicio),km_final:String(log.km_final??''),hora_fin:timeVal(log.hora_fin),km_excepcion:!!log.km_excepcion,horas_inicio:numOrNull(log.horas_inicio),horas_final:numOrNull(log.horas_final),notas:log.notas||''};
     function shown(k,x){ if(typeof x==='boolean') return x?'Sí':'No'; if(x===''||x==null) return '—'; if(Number.isNaN(x)) return 'número inválido'; if(k.startsWith('horas_')) return `${fmtHs(x)} h`; return k.startsWith('km_')&&k!=='km_excepcion'?fmtKm(x):String(x); }
     /* Lo que no cierra con las horas de motor: bloquea guardar salvo los avisos. */
     function horasProblemas(v){
@@ -168,7 +166,6 @@
     }
     function refresh(){
       const v=read(), reason=String(form.elements.reason.value||'').trim();
-      root.querySelector('#jat-workshop').hidden=!v.in_workshop;
       const sum=isOpen?{text:'',problems:[]}:tripSummary(v.km_inicio,v.km_final,v.hora_inicio,v.hora_fin,v.km_excepcion,v.horas_inicio,v.horas_final);
       const hp=horasProblemas(v), horasEl=root.querySelector('#jat-horas');
       if(horasEl)horasEl.innerHTML=[...hp.bloquea,...hp.avisos].map(p=>`<span class="jat-problem">${ic('triangle-alert')} ${esc(p)}</span>`).join('');
@@ -225,8 +222,6 @@
           <div id="jat-trip" class="jat-trip" aria-live="polite"></div>
           <label class="ax-switch jat-exc" id="jat-exc" hidden><input name="km_excepcion" type="checkbox"><span>Permitir que el KM final quede por debajo del inicial (excepción)</span></label></section>
         ${horasCierre}
-        <section class="jat-section"><h3>Taller</h3><label class="ax-switch"><input name="in_workshop" type="checkbox" ${log.in_workshop?'checked':''}><span>La unidad ingresó a taller durante esta jornada</span></label>
-          <label class="ax-field" id="jat-workshop"${log.in_workshop?'':' hidden'}><span>Detalle del taller</span><textarea class="ax-textarea" name="workshop_detail">${esc(log.workshop_detail||'')}</textarea></label></section>
         <section class="jat-section"><h3>Notas de la jornada</h3><textarea class="ax-textarea" name="notas" aria-label="Notas de la jornada">${esc(log.notas||'')}</textarea></section>
         <section class="jat-section"><h3>Motivo del cierre *</h3><textarea class="ax-textarea" name="reason" aria-label="Motivo del cierre" placeholder="Ej.: el chofer olvidó cerrar la jornada"></textarea>
           ${quickReasons(['El chofer olvidó cerrar la jornada','Chofer sin conexión','Cierre administrativo del día'])}</section>${errorBox('jat-close-error')}</form>`,
@@ -235,7 +230,6 @@
     bindTimeMask(root);
     function refresh(){
       const fd=new FormData(form), reason=String(fd.get('reason')||'').trim(), kmFin=fd.get('km_final'), hFin=fd.get('hora_fin');
-      root.querySelector('#jat-workshop').hidden=!form.elements.in_workshop.checked;
       const hsFin=conHoras?parseHs(fd.get('horas_final')):null, hsIni=conHoras?Number(log.horas_inicio):null;
       const exc=form.elements.km_excepcion.checked, sum=tripSummary(log.km_inicio,kmFin,timeVal(log.hora_inicio),hFin,exc,hsIni,hsFin), badTime=!validTime(hFin);
       const hsBad=Number.isNaN(hsFin);
@@ -247,7 +241,7 @@
     form.addEventListener('submit',async e=>{
       e.preventDefault(); if(save.disabled)return; const fd=new FormData(form);
       const reason=String(fd.get('reason')||'').trim();
-      const payload={km_final:fd.get('km_final'),hora_fin:fd.get('hora_fin'),km_excepcion:form.elements.km_excepcion.checked,in_workshop:form.elements.in_workshop.checked,workshop_detail:fd.get('workshop_detail'),notas:fd.get('notas')};
+      const payload={km_final:fd.get('km_final'),hora_fin:fd.get('hora_fin'),km_excepcion:form.elements.km_excepcion.checked,notas:fd.get('notas')};
       if(conHoras){const hs=parseHs(fd.get('horas_final'));if(hs!=null)payload.horas_final=hs;}
       save.disabled=true;save.textContent='Cerrando…';
       try{const {data,error}=await db().rpc('close_daily_log_admin',{p_log_id:log.log_id,p_payload:payload,p_reason:reason});if(error)throw error;closeToolModal();notify(data?.rendicion_exists?'Jornada cerrada desde Administración':'Jornada cerrada. Rendición pendiente de presentación/revisión.');await refreshCurrent(log.log_id);setTimeout(surfacePayrollReviews,0);}catch(error){showError(root,'#jat-close-error',errorText(error));save.disabled=false;save.innerHTML=`${ic('lock')} Cerrar jornada`;}
