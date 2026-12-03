@@ -9699,13 +9699,16 @@ function openNuevoVehiculoModal() {
   if (warnEl) { warnEl.textContent = ''; warnEl.className = 'rem-warn-patente'; }
   _nvPrepararModal({
     titulo: 'Nuevo camión', sub: 'Cargá los datos del móvil para sumarlo a la flota.', boton: 'Registrar camión',
-    km: 'Kilometraje inicial *', horas: 'Horas de motor iniciales', ayudaKm: false, tipo: 'plancha'
+    km: 'Kilometraje inicial *', horas: 'Horas de motor iniciales', ayudaKm: false, tipo: 'grua'
   });
   openModal('modal-nuevo-vehiculo');
 }
 
 // Tipo de equipo: tarjetas que escriben en el input oculto #nv-tipo.
 function _nvElegirTipo(tipo) {
+  tipo = (window.AuxTiposMovil && AuxTiposMovil.code(tipo)) || tipo;
+  const cont = document.getElementById('nv-tipos');
+  if (cont && !cont.children.length && window.AuxTiposMovil) cont.innerHTML = AuxTiposMovil.tarjetas('_nvElegirTipo');
   const inp = document.getElementById('nv-tipo');
   if (inp) inp.value = tipo;
   document.querySelectorAll('#modal-nuevo-vehiculo [data-nv-tipo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.nvTipo === tipo)));
@@ -9717,7 +9720,7 @@ function _nvPrepararModal({ titulo, sub, boton, km, horas, ayudaKm, tipo }) {
   set('nv-km-label', km); set('nv-horas-label', horas);
   const ayuda = document.getElementById('nv-km-help'); if (ayuda) ayuda.hidden = !ayudaKm;
   const errEl = document.getElementById('nv-modal-error'); if (errEl) errEl.style.display = 'none';
-  _nvElegirTipo(tipo || 'plancha');
+  _nvElegirTipo(tipo || 'grua');
   const modal = document.getElementById('modal-nuevo-vehiculo');
   if (modal) { document.body.appendChild(modal); modal.style.zIndex = '10000000'; }
 }
@@ -9795,20 +9798,8 @@ async function cargarTablaAdminFlota() {
     if (error) { contenedor.innerHTML = `<div style="color: var(--red);">Error al cargar: ${error.message}</div>`; return; }
     if (!vehiculos || vehiculos.length === 0) { contenedor.innerHTML = `<div style="padding: 30px; text-align: center;">No hay vehículos registrados.</div>`; return; }
 
-    const tipoBadgeClass = (t) => {
-      if (t === 'plancha')    return 'cfg-badge-plancha';
-      if (t === 'percha')     return 'cfg-badge-percha';
-      if (t === 'asistencia') return 'cfg-badge-asistencia';
-      if (t === 'pesado')     return 'cfg-badge-pesado';
-      return 'cfg-badge-tipo';
-    };
-    const tipoLabel = (t) => {
-      if (t === 'plancha')    return 'Plancha';
-      if (t === 'percha')     return 'Percha';
-      if (t === 'asistencia') return 'Asistencia';
-      if (t === 'pesado')     return 'Grúa pesada';
-      return t || 'Vehiculo';
-    };
+    const tipoBadgeClass = (t) => (window.AuxTiposMovil ? AuxTiposMovil.badge(t) : 'cfg-badge-tipo');
+    const tipoLabel = (t) => (window.AuxTiposMovil ? AuxTiposMovil.label(t) : (t || 'Vehiculo'));
     window._flotaCache = vehiculos;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const activos = vehiculos.filter(v => v.status === 'active').length;
@@ -12467,7 +12458,7 @@ document.addEventListener('click', e => {
 const _CSV_SCHEMA = {
   flota: {
     title: '📥 Importar Flota desde CSV',
-    help: 'Subí un .csv o .xlsx con: <b>plate</b>, numero_interno, brand, model, year, <b>current_km</b>, current_hours, tipo_equipo.',
+    help: 'Subí un .csv o .xlsx con: <b>plate</b>, numero_interno, brand, model, year, <b>current_km</b>, current_hours, tipo_equipo (grua, pickup, pesado o uml).',
     required: ['plate', 'current_km'],
     columns: ['plate','numero_interno','brand','model','year','current_km','current_hours','tipo_equipo'],
     template: [
@@ -12700,7 +12691,7 @@ async function _csvImportarConfirm() {
       plate: o.plate, brand: o.brand || '', model: o.model || '',
       year: o.year, numero_interno: o.numero_interno || '',
       current_km: o.current_km, current_hours: o.current_hours || 0,
-      tipo_equipo: o.tipo_equipo || 'tractor', status: 'active'
+      tipo_equipo: (window.AuxTiposMovil && AuxTiposMovil.code(o.tipo_equipo)) || o.tipo_equipo || 'grua', status: 'active'
     }));
     const CHUNK = 50;
     for (let i = 0; i < payload.length; i += CHUNK) {

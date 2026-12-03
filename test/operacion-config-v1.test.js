@@ -28,7 +28,8 @@ test('Camiones: lista sin Timeline, modal nuevo y modal de baja', () => {
   const lista = sigma.slice(sigma.indexOf('async function cargarTablaAdminFlota'), sigma.indexOf('let _bajaVehiculo'));
   assert.doesNotMatch(lista, /verTimelineCamion/);
   assert.match(html, /id="modal-baja-vehiculo"/);
-  assert.match(html, /data-nv-tipo="pesado"/);
+  assert.match(html, /id="nv-tipos"/);
+  assert.match(fs.readFileSync("ui/truck-types-v1.js", "utf8"), /code: .pesado./);
   assert.match(sigma, /async function confirmarEstadoVehiculo\(\)/);
   assert.match(sigma, /Tiene una jornada abierta/);
   assert.doesNotMatch(sigma, /confirm\('¿Dar de baja esta unidad\?/);

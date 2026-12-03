@@ -16,7 +16,7 @@
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function nombreTipo(t) { return TIPO[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Sin tipo'); }
+  function nombreTipo(t) { return global.AuxTiposMovil ? global.AuxTiposMovil.label(t) : (TIPO[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Sin tipo')); }
   function cadencia(p) {
     var partes = [];
     if (p.interval_km) partes.push('cada ' + Number(p.interval_km).toLocaleString('es-AR') + ' km');
