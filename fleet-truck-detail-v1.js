@@ -423,7 +423,7 @@
   function cabecera(t) {
     var titulo = F().titulo ? F().titulo(t) : (t.numero_interno || t.plate);
     var e = F().estado ? F().estado(t) : { label: '', key: '' };
-    var tipo = t.tipo_equipo ? (TIPO[t.tipo_equipo] || t.tipo_equipo) : '';
+    var tipo = t.tipo_equipo ? (global.AuxTiposMovil ? global.AuxTiposMovil.label(t.tipo_equipo) : (TIPO[t.tipo_equipo] || t.tipo_equipo)) : '';
     var sub = [t.plate, [t.brand, t.model].filter(Boolean).join(' '), t.year].filter(Boolean).join(' · ');
     var estadoTxt = e.label + (e.key === 'servicio' && e.det ? ' · ' + e.det : '') + (e.key === 'taller' && t.workshop_detail ? ': ' + t.workshop_detail : '');
     var jornada = (st.logs || []).find(function (l) { return t.log_id && Number(l.log_id) === Number(t.log_id); });
