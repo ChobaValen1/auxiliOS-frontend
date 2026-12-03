@@ -26,11 +26,14 @@
     ['revisar', 'Revisar', 'Confirmá y guardá', 'Revisá antes de guardar']
   ];
 
+  function savedLayout() { try { return global.localStorage.getItem('auxMttoLayout') === 'list' ? 'list' : 'grid'; } catch (e) { return 'grid'; } }
+  function saveLayout(v) { try { global.localStorage.setItem('auxMttoLayout', v); } catch (e) { /* sin almacenamiento */ } }
+
   var S = {
     catalog: null, catalogAt: 0, repairs: [], plans: {}, planCat: [], loading: false, error: '',
     view: 'camiones', period: '', q: '', chip: 'todos', truck: '', selected: null,
     f: { system: '', workshop: '', kind: '', status: '' },
-    fq: '', fchip: 'todos', selTruck: null, quitar: null,
+    fq: '', fchip: 'todos', selTruck: null, quitar: null, layout: savedLayout(), dtab: 'resumen', drFresh: false,
     form: null, kmOk: false, cfgSystem: ''
   };
 
@@ -240,6 +243,64 @@
     });
   }
 
+  /* Panorama de toda la flota (pestaña Resumen). Sin DOM: se prueba en test/. */
+  var MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  function monthKeys(today, n) {
+    var y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), out = [];
+    for (var i = n - 1; i >= 0; i--) { var mm = m - i, yy = y; while (mm < 1) { mm += 12; yy--; } out.push(yy + '-' + String(mm).padStart(2, '0')); }
+    return out;
+  }
+  function monthLabel(k) { return MONTHS[Number(k.slice(5, 7)) - 1] + (k.slice(5, 7) === '01' ? ' ' + k.slice(2, 4) : ''); }
+  function moneyK(v) {
+    v = Number(v) || 0;
+    if (v >= 1e6) return '$' + (v / 1e6).toFixed(1).replace('.', ',') + ' M';
+    if (v >= 1e3) return '$' + Math.round(v / 1e3) + ' mil';
+    return '$' + Math.round(v);
+  }
+  function fleetStats(list, repairs, today) {
+    today = today || hoy();
+    var months = monthKeys(today, 12), idx = {}, bySys = {};
+    months.forEach(function (k, i) { idx[k] = i; });
+    var cost = months.map(function (k) { return { ym: k, total: 0, count: 0 }; });
+    (repairs || []).forEach(function (r) {
+      var k = String(r.performed_on).slice(0, 7);
+      if (r.status === 'cancelado' || !(k in idx)) return;
+      systemsOf(r).forEach(function (n) { if (n) bySys[n] = (bySys[n] || 0) + 1; });
+      if (r.status === 'resuelto' && r.can_see_cost !== false) { cost[idx[k]].total += Number(r.total_cost) || 0; cost[idx[k]].count++; }
+    });
+    var plans = [].concat.apply([], list.map(function (s) { return s.plans || []; }));
+    var att = [];
+    list.forEach(function (s) { s.suggestions.forEach(function (x) { if (x.tone !== 'info') att.push({ s: s, x: x }); }); });
+    var W = { danger: 0, warn: 1 };
+    att.sort(function (a, b) { return (W[a.x.tone] - W[b.x.tone]) || String(a.s.truck.numero_interno || a.s.truck.plate).localeCompare(String(b.s.truck.numero_interno || b.s.truck.plate), 'es', { numeric: true }); });
+    return {
+      total: list.length, alertTrucks: list.filter(function (s) { return s.alerts > 0; }).length,
+      planTotal: plans.length, planOk: plans.filter(function (p) { return p.plan_estado === 'al_dia'; }).length,
+      due: plans.filter(function (p) { return p.plan_estado === 'vencido'; }).length, soon: plans.filter(function (p) { return p.plan_estado === 'proximo'; }).length,
+      plansReady: list.length > 0 && list.every(function (s) { return s.plans != null; }),
+      taller: list.filter(function (s) { return s.enTaller.length; }),
+      costMonths: cost, costMonth: cost[cost.length - 1].total, costPrev: cost[cost.length - 2].total,
+      cost12: cost.reduce(function (a, c) { return a + c.total; }, 0),
+      bySystem: Object.keys(bySys).map(function (n) { return { name: n, count: bySys[n] }; }).sort(function (a, b) { return (b.count - a.count) || a.name.localeCompare(b.name, 'es'); }),
+      topCost: list.filter(function (s) { return s.cost12 > 0; }).map(function (s) { return { truck: s.truck, total: s.cost12 }; }).sort(function (a, b) { return b.total - a.total; }),
+      attention: att
+    };
+  }
+  /* Columnas de la lista: cada plan que tiene algún camión; los más vencidos primero. */
+  function planColumns(list) {
+    var map = {};
+    list.forEach(function (s) {
+      (s.plans || []).forEach(function (p) {
+        var id = String(p.plan_id), c = map[id] || (map[id] = { id: id, name: p.name, n: 0, due: 0, soon: 0 });
+        c.n++;
+        if (p.plan_estado === 'vencido') c.due++; else if (p.plan_estado === 'proximo') c.soon++;
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return (b.due - a.due) || (b.soon - a.soon) || (b.n - a.n) || a.name.localeCompare(b.name, 'es'); });
+  }
+  function planOf(s, id) { return (s.plans || []).find(function (p) { return String(p.plan_id) === String(id); }) || null; }
+
   // ── Pantalla de Administración / Supervisión ───────────────────────────
   var NAV_ICON = '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12.6 3.2a4 4 0 0 0-4.9 5.2L3 13.1a1.6 1.6 0 1 0 2.3 2.3L10 10.7a4 4 0 0 0 5.2-4.9l-2.4 2.4-2-.6-.6-2 2.4-2.4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 
@@ -356,96 +417,259 @@
     var root = document.getElementById('mtto-root');
     if (!root) return;
     var list = fleet(), conAlertas = list.filter(function (s) { return s.alerts > 0; }).length;
-    var tabs = [['camiones', 'Por camión', conAlertas], ['arreglos', 'Arreglos', 0], ['planes', 'Planes y talleres', 0]];
+    var tabs = [['camiones', 'Por camión', conAlertas], ['resumen', 'Resumen', 0], ['arreglos', 'Arreglos', 0], ['planes', 'Planes y talleres', 0]];
+    if (tabs.every(function (x) { return x[0] !== S.view; })) S.view = 'camiones';
+    /* Una sola cabecera: el título ya está arriba (barra de la app); acá sólo pestañas y el botón. */
     root.innerHTML =
-      '<header class="mtto-head"><div><h2>Mantenimiento</h2><p>Cada camión con sus planes de service, arreglos, alertas y sugerencias.</p></div>' +
-        '<div class="mtto-head-actions">' + (isAdmin() ? '<button type="button" class="ax-btn ax-btn-primary" data-mtto="nuevo">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div></header>' +
-      '<div class="mtto-tabs" role="tablist" aria-label="Secciones de Mantenimiento">' + tabs.map(function (x) {
+      '<div class="mtto-top"><div class="mtto-tabs" role="tablist" aria-label="Secciones de Mantenimiento">' + tabs.map(function (x) {
         return '<button type="button" role="tab" class="mtto-tab' + (S.view === x[0] ? ' on' : '') + '" aria-selected="' + (S.view === x[0]) + '" data-mtto-view="' + x[0] + '">' + x[1] + (x[2] ? '<i aria-label="' + x[2] + ' con alertas">' + x[2] + '</i>' : '') + '</button>';
       }).join('') + '</div>' +
-      '<div role="tabpanel">' + (S.view === 'arreglos' ? repairsView() : S.view === 'planes' ? plansView() : fleetView(list)) + '</div>';
+      (isAdmin() ? '<button type="button" class="ax-btn ax-btn-primary mtto-new" data-mtto="nuevo">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div>' +
+      '<div role="tabpanel">' + (S.view === 'arreglos' ? repairsView() : S.view === 'planes' ? plansView() : S.view === 'resumen' ? summaryView(list) : fleetView(list)) + '</div>';
     if (S.view === 'planes') { var host = document.getElementById('mtto-cfg-inline'); if (host) { host.classList.add('mtto-cfg-host'); if (S.catalog) paintConfig(host); } }
-  }
-
-  // Por camión
-  function fleetView(list) {
-    if (S.error) return '<div class="mtto-empty mtto-error">' + esc(S.error) + '</div>';
-    if (S.loading && !S.catalog) return '<div class="mtto-empty">Cargando camiones…</div>';
-    var plansAll = [].concat.apply([], list.map(function (s) { return s.plans || []; }));
-    var due = plansAll.filter(function (p) { return p.plan_estado === 'vencido'; }).length, soon = plansAll.filter(function (p) { return p.plan_estado === 'proximo'; }).length;
-    var taller = list.filter(function (s) { return s.enTaller.length; });
-    var k = kpis();
-    var count = function (c) { return list.filter(function (s) { return fleetChip(s, c); }).length; };
-    var chips = [['todos', 'Todos'], ['alertas', 'Con alertas'], ['vencidos', 'Vencidos'], ['taller', 'En taller'], ['pendientes', 'Con pendientes'], ['sinplan', 'Sin plan']];
-    var rows = fleetFiltered(list);
-    var sel = S.selTruck != null ? list.find(function (s) { return String(s.truck.truck_id) === String(S.selTruck); }) : null;
-    return '<div class="mtto-kpis">' +
-        kpi('Camiones con alertas', String(list.filter(function (s) { return s.alerts > 0; }).length), 'de ' + list.length + ' activos', 'warn', 'alertas', 'data-mtto-fchip') +
-        kpi('Services vencidos', String(due), soon ? 'y ' + soon + (soon === 1 ? ' próximo' : ' próximos') : 'ninguno próximo', due ? 'warn' : '', 'vencidos', 'data-mtto-fchip') +
-        kpi('En taller ahora', String(taller.length), taller.length ? taller.slice(0, 2).map(function (s) { return s.truck.plate + (s.enTaller[0].workshop_name ? ' en ' + s.enTaller[0].workshop_name : ''); }).join(' · ') : 'ningún camión', taller.length ? 'info' : '', 'taller', 'data-mtto-fchip') +
-        kpi('Gasto del mes', money(k.gasto), k.arreglos + (k.arreglos === 1 ? ' arreglo resuelto' : ' arreglos resueltos')) +
-      '</div>' +
-      '<div class="mtto-tools"><label class="mtto-search">' + ico('search') + '<input class="ax-input" id="mtto-fq" type="search" autocomplete="off" placeholder="Buscar patente o número interno…" aria-label="Buscar camión" value="' + esc(S.fq) + '"></label>' +
-        '<div class="mtto-chips" role="group" aria-label="Filtrar camiones">' + chips.map(function (c) {
-          var n = c[0] === 'todos' ? 0 : count(c[0]);
-          return '<button type="button" class="mtto-chip' + (S.fchip === c[0] ? ' on' : '') + '" aria-pressed="' + (S.fchip === c[0]) + '" data-mtto-fchip="' + c[0] + '">' + c[1] + (n ? ' · ' + n : '') + '</button>';
-        }).join('') + '</div></div>' +
-      '<div class="mtto-layout' + (sel ? ' has-detail mtto-layout-truck' : '') + '">' +
-        '<div class="mtto-fleet" aria-live="polite">' + (rows.length ? '<div class="mtto-frow mtto-frow-head" aria-hidden="true"><span>Camión</span><span>Service más cercano</span><span>Pendientes</span><span>Último arreglo</span><span>Gasto 12 m</span><span>Alertas</span></div>' + rows.map(fleetRow).join('') : '<div class="mtto-empty">' + (list.length ? 'Ningún camión con este filtro.' : 'No hay camiones activos.') + '</div>') + '</div>' +
-        (sel ? '<aside class="mtto-detail mtto-tdetail" aria-label="Mantenimiento de ' + esc(sel.truck.plate) + '">' + truckDetailHtml(sel) + '</aside>' : '') +
-      '</div>';
+    renderDrawer(list);
   }
 
   function badge(tone, txt) { return '<span class="mtto-badge mtto-badge-' + tone + '">' + txt + '</span>'; }
-
-  function fleetRow(s) {
-    var t = s.truck, p = s.next, on = String(S.selTruck) === String(t.truck_id);
-    var svc = s.plans === undefined ? '<b class="mtto-dim">Calculando…</b>'
-      : !p ? '<b>Sin plan asignado</b><small class="mtto-t-warn">No hay avisos de service</small><span class="mtto-bar"><span style="width:0"></span></span>'
-      : '<b>' + esc(p.name) + '</b><small class="mtto-t-' + planTone(p) + '">' + esc(planTxt(p)) + '</small><span class="mtto-bar mtto-bar-' + planTone(p) + '"><span style="width:' + planPct(p) + '%"></span></span>';
-    var pend = s.enTaller.length ? badge('warn', s.enTaller.length + ' en taller') : s.open.length ? badge('warn', s.open.length + (s.open.length === 1 ? ' reportado' : ' reportados')) : '<span class="mtto-dim">—</span>';
-    var last = s.last ? '<b>' + fecha(s.last.performed_on) + ' · ' + esc((s.last.jobs[0] && (s.last.jobs[0].system_name || '')) || label(KINDS, s.last.kind)) + '</b><small>' + esc(s.last.workshop_name || label(STATUSES, s.last.status)) + '</small>' : '<span class="mtto-dim">Sin arreglos</span>';
-    var al = s.alerts ? badge(s.suggestions[0].tone === 'danger' ? 'danger' : 'warn', s.alerts) : '<span class="mtto-dim">—</span>';
-    return '<button type="button" class="mtto-frow' + (on ? ' on' : '') + '" data-mtto-truck="' + t.truck_id + '" aria-pressed="' + on + '">' +
-      '<span><b>' + esc(t.plate) + '</b><small>' + esc(t.numero_interno ? 'Int ' + t.numero_interno : [t.brand, t.model].filter(Boolean).join(' ')) + '</small></span>' +
-      '<span class="mtto-frow-svc">' + svc + '</span><span data-label="Pendientes">' + pend + '</span><span class="mtto-hide-m">' + last + '</span>' +
-      '<span class="mtto-mono mtto-hide-m">' + (s.cost12 ? money(s.cost12) : '<span class="mtto-dim">—</span>') + '</span><span data-label="Alertas">' + al + '</span></button>';
+  function tile(icon, lbl, val, sub, tone, attrs) {
+    return '<' + (attrs ? 'button type="button"' : 'div') + ' class="mtto-k mtto-k-' + (tone || 'muted') + '"' + (attrs || '') + '><i class="mtto-k-ico">' + ico(icon) + '</i><span class="mtto-k-txt"><small>' + esc(lbl) + '</small><b>' + val + '</b><em>' + sub + '</em></span></' + (attrs ? 'button' : 'div') + '>';
   }
 
-  function truckDetailHtml(s) {
-    var t = s.truck, admin = isAdmin();
-    var estado = s.enTaller.length ? '<span class="mtto-t-warn">En taller' + (s.enTaller[0].workshop_name ? ' (' + esc(s.enTaller[0].workshop_name) + ')' : '') + '</span>' : '';
-    var sub = [[t.brand, t.model].filter(Boolean).join(' '), t.current_km != null ? num(t.current_km) + ' km' : ''].filter(Boolean).map(esc).join(' · ');
+  // ── Por camión ─────────────────────────────────────────────────────────
+  function fleetView(list) {
+    if (S.error) return '<div class="mtto-empty mtto-error">' + esc(S.error) + '</div>';
+    if (S.loading && !S.catalog) return '<div class="mtto-empty">Cargando camiones…</div>';
+    var st = fleetStats(list, S.repairs, hoy());
+    var count = function (c) { return list.filter(function (s) { return fleetChip(s, c); }).length; };
+    var chips = [['todos', 'Todos', ''], ['alertas', 'Con alertas', 'warn'], ['vencidos', 'Vencidos', 'danger'], ['taller', 'En taller', 'info'], ['pendientes', 'Con pendientes', 'warn'], ['sinplan', 'Sin plan', 'muted']];
+    var rows = fleetFiltered(list);
+    var fa = function (c) { return ' data-mtto-fchip="' + c + '" aria-pressed="' + (S.fchip === c) + '"'; };
+    var tallerTxt = st.taller.length ? st.taller.slice(0, 2).map(function (s) { return esc(s.truck.plate); }).join(' · ') + (st.taller.length > 2 ? ' +' + (st.taller.length - 2) : '') : 'ningún camión';
+    var kstrip = '<div class="mtto-kstrip">' +
+      tile('triangle-alert', 'Con alertas', String(st.alertTrucks), 'de ' + st.total + ' camiones', st.alertTrucks ? 'warn' : 'ok', fa('alertas')) +
+      tile('calendar-clock', 'Services vencidos', String(st.due), st.soon ? st.soon + (st.soon === 1 ? ' próximo' : ' próximos') : 'ninguno próximo', st.due ? 'danger' : 'ok', fa('vencidos')) +
+      tile('wrench', 'En taller', String(st.taller.length), tallerTxt, st.taller.length ? 'info' : 'muted', fa('taller')) +
+      tile('wallet', 'Gasto del mes', money(st.costMonth), st.costMonths[st.costMonths.length - 1].count + (st.costMonths[st.costMonths.length - 1].count === 1 ? ' arreglo resuelto' : ' arreglos resueltos'), 'muted', ' data-mtto-view="resumen"') +
+      '</div>';
+    var tools = '<div class="mtto-tools2">' +
+      '<label class="mtto-search">' + ico('search') + '<input class="ax-input" id="mtto-fq" type="search" autocomplete="off" placeholder="Buscar patente o interno…" aria-label="Buscar camión" value="' + esc(S.fq) + '"></label>' +
+      '<div class="ax-seg mtto-fseg" role="group" aria-label="Filtrar camiones">' + chips.map(function (c) {
+        var n = c[0] === 'todos' ? list.length : count(c[0]);
+        return '<button type="button"' + fa(c[0]) + '>' + (c[2] ? '<i class="mtto-dot mtto-dot-' + c[2] + '" aria-hidden="true"></i>' : '') + c[1] + '<em>' + n + '</em></button>';
+      }).join('') + '</div>' +
+      '<div class="ax-seg mtto-vseg" role="group" aria-label="Forma de ver los camiones">' +
+        '<button type="button" data-mtto-layout="grid" aria-pressed="' + (S.layout === 'grid') + '" title="Tarjetas">' + ico('layout-dashboard') + '<span>Grilla</span></button>' +
+        '<button type="button" data-mtto-layout="list" aria-pressed="' + (S.layout === 'list') + '" title="Tabla con todos los planes">' + ico('list-checks') + '<span>Lista</span></button></div></div>';
+    var body;
+    if (!rows.length) body = '<div class="mtto-empty">' + (list.length ? 'Ningún camión con este filtro.' : 'No hay camiones activos.') + '</div>';
+    else if (S.layout === 'list') body = fleetMatrix(rows, planColumns(list));
+    else body = '<div class="mtto-grid" aria-live="polite">' + rows.map(fleetCard).join('') + '</div>';
+    return kstrip + tools + body;
+  }
+
+  /* Estado de un camión de un vistazo: el color del borde y las etiquetas. */
+  function truckTone(s) { return s.due ? 'danger' : (s.soon || s.alerts) ? 'warn' : s.enTaller.length ? 'info' : s.plans && s.plans.length ? 'ok' : 'muted'; }
+  function stateBadges(s) {
+    var out = '';
+    if (s.enTaller.length) out += badge('info', 'En taller' + (s.enTaller[0].workshop_name ? ' · ' + esc(s.enTaller[0].workshop_name) : ''));
+    else if (s.open.length) out += badge('warn', s.open.length + (s.open.length === 1 ? ' reportado' : ' reportados'));
+    if (s.alerts) out += badge(s.due ? 'danger' : 'warn', s.alerts + (s.alerts === 1 ? ' alerta' : ' alertas'));
+    else if (s.plans && s.plans.length && !out) out += badge('ok', 'Todo en orden');
+    else if (s.plans && !s.plans.length && !out) out += badge('muted', 'Sin plan');
+    return out;
+  }
+  function lastText(s) { return s.last ? fecha(s.last.performed_on) + ' · ' + esc((s.last.jobs[0] && s.last.jobs[0].system_name) || label(KINDS, s.last.kind)) : 'Sin arreglos'; }
+
+  function fleetCard(s) {
+    var t = s.truck, on = String(S.selTruck) === String(t.truck_id), tone = truckTone(s);
+    var sub = [t.numero_interno ? 'Int ' + t.numero_interno : '', [t.brand, t.model].filter(Boolean).join(' ')].filter(Boolean).map(esc).join(' · ');
+    var plans;
+    if (s.plans == null) plans = '<span class="mtto-skel"></span><span class="mtto-skel mtto-skel-s"></span>';
+    else if (!s.plans.length) plans = '<span class="mtto-tc-none">' + ico('calendar-clock') + 'No tiene planes de service asignados</span>';
+    else {
+      plans = s.plans.slice(0, 3).map(function (p) {
+        var tn = planTone(p);
+        return '<span class="mtto-tc-plan"><span class="mtto-tc-pn"><b>' + esc(p.name) + '</b><small class="mtto-t-' + tn + '">' + esc(planTxt(p)) + '</small></span><span class="mtto-bar mtto-bar-' + tn + '"><span style="width:' + planPct(p) + '%"></span></span></span>';
+      }).join('');
+      if (s.plans.length > 3) {
+        plans += '<span class="mtto-tc-rest"><span class="mtto-strip" aria-hidden="true">' + s.plans.slice(3).map(function (p) { return '<i class="mtto-strip-' + planTone(p) + '" title="' + esc(p.name + ': ' + planTxt(p)) + '"></i>'; }).join('') + '</span><small>y ' + (s.plans.length - 3) + (s.plans.length - 3 === 1 ? ' plan más' : ' planes más') + '</small></span>';
+      }
+    }
+    return '<button type="button" class="mtto-tc mtto-tc-' + tone + (on ? ' on' : '') + '" data-mtto-truck="' + t.truck_id + '" aria-pressed="' + on + '">' +
+      '<span class="mtto-tc-top"><span class="mtto-tc-id"><b>' + esc(t.plate) + '</b><small>' + sub + '</small></span><span class="mtto-tc-st">' + stateBadges(s) + '</span></span>' +
+      '<span class="mtto-tc-plans">' + plans + '</span>' +
+      '<span class="mtto-tc-foot"><span><small>Último arreglo</small><b>' + lastText(s) + '</b></span><span><small>Gasto 12 m</small><b class="mtto-mono">' + (s.cost12 ? money(s.cost12) : '—') + '</b></span></span></button>';
+  }
+
+  /* Lista: una fila por camión y una columna por plan, para ver toda la flota de un vistazo. */
+  function planCellHtml(p) {
+    if (!p) return '<span class="mtto-pc mtto-pc-none" title="Este camión no tiene este plan">—</span>';
+    var tone = planTone(p), r = planRest(p);
+    var txt = p.plan_estado === 'vencido' ? '−' + num(Math.abs(r.v)) + r.u : (p.plan_estado === 'proximo' || p.plan_estado === 'al_dia') ? num(r.v) + r.u : 'Sin dato';
+    var est = { danger: 'Vencido', warn: 'Próximo', ok: 'Al día', muted: 'Sin dato' }[tone];
+    return '<span class="mtto-pc mtto-pc-' + tone + '" title="' + esc(p.name + ': ' + planTxt(p)) + '"><b>' + esc(txt) + '</b><span class="mtto-bar mtto-bar-' + tone + '"><span style="width:' + planPct(p) + '%"></span></span><i class="mtto-sr">' + est + '</i></span>';
+  }
+  function fleetMatrix(rows, cols) {
+    var head = '<div class="mtto-mrow mtto-mrow-head" aria-hidden="true"><span>Camión</span><span>Estado</span>' + cols.map(function (c) {
+      return '<span class="mtto-mplan" title="' + esc(c.name + ' · ' + c.n + (c.n === 1 ? ' camión' : ' camiones')) + '">' + '<b>' + esc(c.name) + '</b>' + (c.due ? '<em class="mtto-mdue">' + c.due + ' vencido' + (c.due === 1 ? '' : 's') + '</em>' : '') + '</span>';
+    }).join('') + '<span>Último arreglo</span><span class="mtto-r">Gasto 12 m</span></div>';
+    var body = rows.map(function (s) {
+      var t = s.truck, on = String(S.selTruck) === String(t.truck_id);
+      var cells = s.plans == null ? cols.map(function () { return '<span class="mtto-pc"><span class="mtto-skel"></span></span>'; }).join('') : cols.map(function (c) { return planCellHtml(planOf(s, c.id)); }).join('');
+      var pend = s.enTaller.length ? badge('info', 'En taller') : s.open.length ? badge('warn', s.open.length + (s.open.length === 1 ? ' reportado' : ' reportados')) : '';
+      var al = s.alerts ? badge(s.due ? 'danger' : 'warn', s.alerts + (s.alerts === 1 ? ' alerta' : ' alertas')) : '';
+      return '<button type="button" class="mtto-mrow mtto-mrow-' + truckTone(s) + (on ? ' on' : '') + '" data-mtto-truck="' + t.truck_id + '" aria-pressed="' + on + '">' +
+        '<span class="mtto-mid"><b>' + esc(t.plate) + '</b><small>' + esc(t.numero_interno ? 'Int ' + t.numero_interno : [t.brand, t.model].filter(Boolean).join(' ')) + '</small></span><span class="mtto-mst">' + (s.alerts ? al : '') + pend + (!s.alerts && !s.enTaller.length && !s.open.length ? '<span class="mtto-dim">Sin novedades</span>' : '') + '</span>' + cells +
+        '<span class="mtto-mlast">' + lastText(s) + '</span><span class="mtto-mono mtto-r">' + (s.cost12 ? money(s.cost12) : '<span class="mtto-dim">—</span>') + '</span></button>';
+    }).join('');
+    return '<div class="mtto-matrix" style="--n:' + cols.length + '"><div class="mtto-mscroll"><div class="mtto-mbody">' + head + body + '</div></div></div>' +
+      (cols.length ? '<p class="mtto-mnote">Cada columna es un plan de service y cada celda lo que falta para el próximo. Las columnas con más vencidos van primero.</p>' : '');
+  }
+
+  // ── Resumen de la flota ────────────────────────────────────────────────
+  function summaryView(list) {
+    if (S.error) return '<div class="mtto-empty mtto-error">' + esc(S.error) + '</div>';
+    if (S.loading && !S.catalog) return '<div class="mtto-empty">Cargando camiones…</div>';
+    var st = fleetStats(list, S.repairs, hoy());
+    var cm = st.costMonths, delta = st.costPrev > 0 ? Math.round((st.costMonth - st.costPrev) / st.costPrev * 100) : null;
+    var pct = st.planTotal ? Math.round(st.planOk / st.planTotal * 100) : null;
+    var go = function (chip) { return ' data-mtto="ir-flota" data-chip="' + chip + '"'; };
+    var tiles = '<div class="mtto-kstrip mtto-kstrip-lg">' +
+      tile('triangle-alert', 'Camiones con alertas', String(st.alertTrucks), 'de ' + st.total + ' activos', st.alertTrucks ? 'warn' : 'ok', go('alertas')) +
+      tile('circle-check', 'Planes al día', pct == null ? '—' : pct + '%', st.planTotal ? st.planOk + ' de ' + st.planTotal + ' planes · ' + st.due + (st.due === 1 ? ' vencido' : ' vencidos') : (st.plansReady ? 'sin planes asignados' : 'calculando…'), st.due ? 'danger' : st.soon ? 'warn' : 'ok', go('vencidos')) +
+      tile('wrench', 'En taller ahora', String(st.taller.length), st.taller.length ? st.taller.slice(0, 2).map(function (s) { return esc(s.truck.plate) + (s.enTaller[0].workshop_name ? ' en ' + esc(s.enTaller[0].workshop_name) : ''); }).join(' · ') : 'ningún camión', st.taller.length ? 'info' : 'muted', go('taller')) +
+      tile('wallet', 'Gasto del mes', money(st.costMonth), delta == null ? 'sin gasto el mes anterior' : (delta > 0 ? '+' : '') + delta + '% frente al mes anterior', 'muted') +
+      '</div>';
+
+    // Gasto por mes: una sola serie, así que no lleva leyenda; el título la nombra.
+    var max = Math.max.apply(null, cm.map(function (c) { return c.total; }).concat([1]));
+    var bars = '<div class="mtto-chart" role="group" aria-label="Gasto por mes de los últimos 12 meses">' + cm.map(function (c, i) {
+      var h = c.total ? Math.max(3, Math.round(c.total / max * 100)) : 0, last = i === cm.length - 1;
+      var tip = monthLabel(c.ym).toUpperCase() + ' · ' + (c.total ? money(c.total) : 'sin gasto') + (c.count ? ' · ' + c.count + (c.count === 1 ? ' arreglo' : ' arreglos') : '');
+      return '<div class="mtto-col" tabindex="0" aria-label="' + esc(tip) + '"><span class="mtto-col-v">' + (c.total && (last || c.total === max) ? moneyK(c.total) : '') + '</span><span class="mtto-col-bar"><i style="height:' + h + '%"></i></span><span class="mtto-col-l' + (last ? ' now' : '') + '">' + esc(monthLabel(c.ym)) + '</span><span class="mtto-tip" role="tooltip">' + esc(tip) + '</span></div>';
+    }).join('') + '</div>';
+    var table = '<table class="mtto-sr"><caption>Gasto por mes</caption><thead><tr><th>Mes</th><th>Gasto</th><th>Arreglos</th></tr></thead><tbody>' + cm.map(function (c) { return '<tr><td>' + esc(c.ym) + '</td><td>' + c.total + '</td><td>' + c.count + '</td></tr>'; }).join('') + '</tbody></table>';
+
+    function hbars(items, fmt, empty) {
+      if (!items.length) return '<p class="mtto-dim">' + empty + '</p>';
+      var m = Math.max.apply(null, items.map(function (x) { return x.v; }).concat([1]));
+      return '<ul class="mtto-hb">' + items.map(function (x) {
+        return '<li title="' + esc(x.l + ' · ' + fmt(x.v)) + '"><span class="mtto-hb-l">' + esc(x.l) + '</span><span class="mtto-hb-t"><i style="width:' + Math.max(2, Math.round(x.v / m * 100)) + '%"></i></span><b class="mtto-mono">' + fmt(x.v) + '</b></li>';
+      }).join('') + '</ul>';
+    }
+    var topCost = st.topCost.slice(0, 5).map(function (x) { return { l: x.truck.plate + (x.truck.numero_interno ? ' · Int ' + x.truck.numero_interno : ''), v: x.total }; });
+    var bySys = st.bySystem.slice(0, 6).map(function (x) { return { l: x.name, v: x.count }; });
+    var att = st.attention.slice(0, 8).map(function (a) {
+      return '<li class="mtto-sug-' + a.x.tone + '">' + ico(a.x.icon) + '<div><b>' + esc(a.s.truck.plate) + ' · ' + esc(a.x.text) + '</b><small>' + esc(a.x.sub || '') + '</small></div><button type="button" class="ax-btn ax-btn-sm ax-btn-ghost" data-mtto="abrir-camion" data-truck="' + a.s.truck.truck_id + '">Abrir</button></li>';
+    }).join('');
+    return tiles + '<div class="mtto-sum">' +
+      '<section class="mtto-card2 mtto-sum-wide"><header><h3>Gasto por mes</h3><span>Últimos 12 meses · ' + money(st.cost12) + ' en total</span></header>' + bars + table + '</section>' +
+      '<section class="mtto-card2"><header><h3>Para atender ahora</h3><span>' + (st.attention.length ? st.attention.length + (st.attention.length === 1 ? ' aviso' : ' avisos') : 'nada pendiente') + '</span></header>' +
+        (att ? '<ul class="mtto-sug">' + att + '</ul>' : '<p class="mtto-ok">' + ico('circle-check') + (st.plansReady ? 'Todo en orden: ningún camión tiene avisos.' : 'Calculando los planes de cada camión…') + '</p>') +
+        (st.attention.length > 8 ? '<small class="mtto-dim">Hay ' + (st.attention.length - 8) + ' más en Por camión.</small>' : '') + '</section>' +
+      '<section class="mtto-card2"><header><h3>Camiones con más gasto</h3><span>Últimos 12 meses</span></header>' + hbars(topCost, money, 'Todavía no hay arreglos con costo.') + '</section>' +
+      '<section class="mtto-card2"><header><h3>Arreglos por sistema</h3><span>Últimos 12 meses</span></header>' + hbars(bySys, function (v) { return String(v); }, 'Todavía no hay arreglos cargados.') + '</section>' +
+      '</div>';
+  }
+
+  // ── Panel del camión (45 % de la pantalla) ─────────────────────────────
+  function drawerHtml(s, order) {
+    var t = s.truck, admin = isAdmin(), i = order.indexOf(String(t.truck_id));
+    var prev = i > 0 ? order[i - 1] : null, nextId = i >= 0 && i < order.length - 1 ? order[i + 1] : null;
+    var sub = [[t.brand, t.model].filter(Boolean).join(' '), t.current_km != null ? num(t.current_km) + ' km' : '', t.registra_horas && t.current_hours != null ? num(t.current_hours) + ' h' : ''].filter(Boolean).map(esc).join(' · ');
+    var ok = s.plans ? s.plans.filter(function (p) { return p.plan_estado === 'al_dia'; }).length : null;
+    var tabs = [['resumen', 'Resumen', s.alerts], ['planes', 'Planes', s.plans ? s.plans.length : 0], ['arreglos', 'Arreglos', s.repairs.length]];
+    if (['resumen', 'planes', 'arreglos'].indexOf(S.dtab) < 0) S.dtab = 'resumen';
+    var panel = S.dtab === 'planes' ? drawerPlans(s) : S.dtab === 'arreglos' ? drawerRepairs(s) : drawerSummary(s);
+    return '<div class="mtto-dr-scrim" data-mtto="cerrar-camion"></div>' +
+      '<aside class="mtto-dr' + (S.drFresh ? ' enter' : '') + '" role="dialog" aria-modal="true" aria-labelledby="mtto-dr-title">' +
+        '<header class="mtto-dr-head"><div class="mtto-dr-id"><small>Camión</small><h3 id="mtto-dr-title" tabindex="-1">' + esc(t.plate) + (t.numero_interno ? '<i>Int ' + esc(t.numero_interno) + '</i>' : '') + '</h3><p>' + (sub || '&nbsp;') + '</p></div>' +
+          '<div class="mtto-dr-nav">' +
+            '<button type="button" class="ax-btn ax-btn-ghost ax-btn-icon ax-btn-sm" data-mtto="dr-ir" data-truck="' + (prev || '') + '"' + (prev ? '' : ' disabled') + ' aria-label="Camión anterior" title="Camión anterior">' + ico('chevron-left') + '</button>' +
+            '<button type="button" class="ax-btn ax-btn-ghost ax-btn-icon ax-btn-sm" data-mtto="dr-ir" data-truck="' + (nextId || '') + '"' + (nextId ? '' : ' disabled') + ' aria-label="Camión siguiente" title="Camión siguiente">' + ico('chevron-right') + '</button>' +
+            '<button type="button" class="ax-btn ax-btn-ghost ax-btn-icon ax-btn-sm" data-mtto="cerrar-camion" aria-label="Cerrar" title="Cerrar (Esc)">' + ico('x') + '</button></div></header>' +
+        '<div class="mtto-dr-body" id="mtto-dr-body">' +
+          '<div class="mtto-dr-state">' + (stateBadges(s) || '') + (admin ? '<button type="button" class="ax-btn ax-btn-sm ax-btn-primary" data-mtto="nuevo-camion" data-truck="' + t.truck_id + '">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div>' +
+          '<div class="mtto-dr-kpis">' +
+            '<div><small>Planes al día</small><b>' + (ok == null ? '…' : s.plans.length ? ok + ' de ' + s.plans.length : '—') + '</b></div>' +
+            '<div><small>Pendientes</small><b>' + s.open.length + '</b></div>' +
+            '<div><small>Gasto del mes</small><b class="mtto-mono">' + money(s.costMonth) + '</b></div>' +
+            '<div><small>Gasto 12 meses</small><b class="mtto-mono">' + money(s.cost12) + '</b></div></div>' +
+          '<div class="mtto-dtabs" role="tablist" aria-label="Detalle del camión">' + tabs.map(function (x) {
+            return '<button type="button" role="tab" class="mtto-dtab' + (S.dtab === x[0] ? ' on' : '') + '" aria-selected="' + (S.dtab === x[0]) + '" data-mtto-dtab="' + x[0] + '">' + x[1] + (x[2] ? '<i>' + x[2] + '</i>' : '') + '</button>';
+          }).join('') + '</div>' +
+          '<div class="mtto-dr-panel" role="tabpanel">' + panel + '</div>' +
+        '</div></aside>';
+  }
+  function drawerSummary(s) {
+    var admin = isAdmin(), t = s.truck;
     var sug = s.suggestions.filter(function (x) { return !x.admin || admin; });
+    var list = sug.length ? '<ul class="mtto-sug">' + sug.map(function (x) {
+      var act = x.act && (admin || x.act === 'ver-arreglos') ? '<button type="button" class="ax-btn ax-btn-sm' + (x.tone === 'info' ? ' ax-btn-ghost' : '') + '" data-mtto="sug" data-act="' + x.act + '" data-truck="' + t.truck_id + '"' + (x.plan != null ? ' data-plan="' + esc(x.plan) + '"' : '') + (x.id ? ' data-id="' + x.id + '"' : '') + (x.system ? ' data-system="' + esc(x.system) + '"' : '') + '>' + esc(x.label) + '</button>' : '';
+      return '<li class="mtto-sug-' + x.tone + '">' + ico(x.icon) + '<div><b>' + esc(x.text) + '</b><small>' + esc(x.sub || '') + '</small></div>' + act + '</li>';
+    }).join('') + '</ul>' : '<p class="mtto-ok">' + ico('circle-check') + 'Todo en orden: no hay nada pendiente.</p>';
+    var l = s.last;
+    var last = l ? '<button type="button" class="mtto-lastcard" data-mtto="ver-arreglo" data-id="' + l.repair_id + '"><span><small>Último arreglo · ' + fecha(l.performed_on, true) + '</small><b>' + esc(jobsText(l)) + '</b><small>' + esc([label(KINDS, l.kind), l.workshop_name].filter(Boolean).join(' · ')) + '</small></span><span class="mtto-hist-end">' + (isOpen(l) ? statusPill(l) : '<b class="mtto-mono">' + costCell(l) + '</b>') + '</span></button>' : '<p class="mtto-dim">Todavía no hay arreglos cargados.</p>';
+    return '<h4>Alertas y sugerencias</h4>' + list + '<h4>Último movimiento</h4>' + last;
+  }
+  function drawerPlans(s) {
+    var admin = isAdmin(), t = s.truck;
     var assigned = (s.plans || []).map(function (p) { return String(p.plan_id); });
     var libres = (S.planCat || []).filter(function (p) { return p.activo && assigned.indexOf(String(p.id)) < 0; });
-    var plans = s.plans === undefined ? '<p class="mtto-dim">Calculando planes…</p>' : !s.plans.length ? '<p class="mtto-dim">Este camión no tiene planes de service.</p>' :
-      '<ul class="mtto-plans">' + s.plans.map(function (p) {
+    var plans = s.plans == null ? '<p class="mtto-dim">Calculando planes…</p>' : !s.plans.length ? '<p class="mtto-dim">Este camión no tiene planes de service.</p>' :
+      '<ul class="mtto-plans mtto-plans-2">' + s.plans.map(function (p) {
         var tone = planTone(p), r = planRest(p), iv = r.horas ? p.interval_hours : p.interval_km;
         var hecho = iv && r.v != null ? Math.max(0, iv - r.v) : null;
         var quitando = S.quitar === t.truck_id + ':' + p.plan_id;
-        return '<li><div class="mtto-plans-top"><b>' + esc(p.name) + '</b>' + badge(tone === 'muted' ? 'muted' : tone, esc({ danger: 'Vencido', warn: 'Próximo', ok: 'Al día' }[tone] || planTxt(p))) + '</div>' +
+        return '<li class="mtto-plan-' + tone + '"><div class="mtto-plans-top"><b>' + esc(p.name) + '</b>' + badge(tone, esc({ danger: 'Vencido', warn: 'Próximo', ok: 'Al día' }[tone] || planTxt(p))) + '</div>' +
           '<span class="mtto-bar mtto-bar-' + tone + '"><span style="width:' + planPct(p) + '%"></span></span>' +
           '<div class="mtto-plans-leg"><span>' + (hecho != null && r.v >= 0 ? num(hecho) + ' de ' + num(iv) + r.u : esc(planTxt(p))) + '</span><span>' + esc(planCadencia(p)) + '</span></div>' +
+          (p.ultima_fecha ? '<small class="mtto-dim">Último: ' + fecha(p.ultima_fecha, true) + (p.ultimo_km != null ? ' a los ' + num(p.ultimo_km) + ' km' : '') + '</small>' : '') +
           (admin ? '<div class="mtto-plans-acc"><button type="button" class="ax-btn ax-btn-sm" data-mtto="nuevo-plan" data-truck="' + t.truck_id + '" data-plan="' + esc(p.plan_id) + '">' + ico('wrench') + 'Cargar service</button>' +
             '<button type="button" class="ax-btn ax-btn-sm ax-btn-ghost' + (quitando ? ' mtto-danger' : '') + '" data-mtto="quitar-plan" data-truck="' + t.truck_id + '" data-plan="' + esc(p.plan_id) + '">' + (quitando ? '¿Seguro? Tocá de nuevo' : 'Quitar') + '</button></div>' : '') + '</li>';
       }).join('') + '</ul>';
-    var recent = s.repairs.slice(0, 5);
-    return '<div class="mtto-detail-head"><div><h3>' + esc(truckLabel(t)) + '</h3><p>' + sub + (estado ? ' · ' + estado : '') + '</p></div>' +
-        '<button type="button" class="ax-btn ax-btn-ghost ax-btn-icon ax-btn-sm" data-mtto="cerrar-camion" aria-label="Cerrar">' + ico('x') + '</button></div>' +
-      (admin ? '<button type="button" class="ax-btn ax-btn-sm ax-btn-primary mtto-tdetail-new" data-mtto="nuevo-camion" data-truck="' + t.truck_id + '">' + ico('plus') + 'Cargar arreglo de ' + esc(t.plate) + '</button>' : '') +
-      '<h4>Alertas y sugerencias</h4>' + (sug.length ? '<ul class="mtto-sug">' + sug.map(function (x) {
-        var act = x.act && (admin || x.act === 'ver-arreglos') ? '<button type="button" class="ax-btn ax-btn-sm' + (x.tone === 'info' ? ' ax-btn-ghost' : '') + '" data-mtto="sug" data-act="' + x.act + '" data-truck="' + t.truck_id + '"' + (x.plan != null ? ' data-plan="' + esc(x.plan) + '"' : '') + (x.id ? ' data-id="' + x.id + '"' : '') + (x.system ? ' data-system="' + esc(x.system) + '"' : '') + '>' + esc(x.label) + '</button>' : '';
-        return '<li class="mtto-sug-' + x.tone + '">' + ico(x.icon) + '<div><b>' + esc(x.text) + '</b><small>' + esc(x.sub || '') + '</small></div>' + act + '</li>';
-      }).join('') + '</ul>' : '<p class="mtto-ok">' + ico('circle-check') + 'Todo en orden: no hay nada pendiente.</p>') +
-      '<h4>Planes de service</h4>' + plans +
-      (admin && s.plans !== undefined ? '<div class="mtto-assign" id="mtto-assign"><select class="ax-select" id="mtto-assign-plan" aria-label="Plan para asignar"><option value="">' + (libres.length ? 'Asignar otro plan…' : 'No hay más planes para asignar') + '</option>' + libres.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select>' +
-        '<button type="button" class="ax-btn ax-btn-sm" data-mtto="asignar-plan" data-truck="' + t.truck_id + '"' + (libres.length ? '' : ' disabled') + '>' + ico('plus') + 'Asignar</button></div>' : '') +
-      '<h4>Arreglos recientes' + (s.costMonth || s.cost12 ? '<span>' + money(s.costMonth) + ' en el mes · ' + money(s.cost12) + ' en 12 meses</span>' : '') + '</h4>' +
-      (recent.length ? '<ul class="mtto-mini">' + recent.map(function (r) {
-        return '<li><button type="button" data-mtto="ver-arreglo" data-id="' + r.repair_id + '"><span>' + fecha(r.performed_on) + ' · ' + esc(jobsText(r)) + '</span>' + (isOpen(r) ? statusPill(r) : '<b class="mtto-mono">' + costCell(r) + '</b>') + '</button></li>';
-      }).join('') + '</ul>' : '<p class="mtto-dim">Todavía no hay arreglos cargados.</p>') +
-      (s.repairs.length ? '<button type="button" class="ax-btn ax-btn-sm ax-btn-ghost" data-mtto="sug" data-act="ver-arreglos" data-truck="' + t.truck_id + '">Ver los ' + s.repairs.length + ' arreglos de este camión ' + ico('chevron-right') + '</button>' : '');
+    return plans + (admin && s.plans != null ? '<div class="mtto-assign" id="mtto-assign"><select class="ax-select" id="mtto-assign-plan" aria-label="Plan para asignar"><option value="">' + (libres.length ? 'Asignar otro plan…' : 'No hay más planes para asignar') + '</option>' + libres.map(function (p) { return '<option value="' + p.id + '">' + esc(p.name) + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="ax-btn ax-btn-sm" data-mtto="asignar-plan" data-truck="' + t.truck_id + '"' + (libres.length ? '' : ' disabled') + '>' + ico('plus') + 'Asignar</button></div>' : '');
+  }
+  function drawerRepairs(s) {
+    if (!s.repairs.length) return '<p class="mtto-dim">Todavía no hay arreglos cargados.</p>';
+    var shown = s.repairs.slice(0, 40);
+    return '<ul class="mtto-hist">' + shown.map(function (r) {
+      var sys = systemsOf(r).filter(Boolean).slice(0, 3).map(function (n) { return '<em class="mtto-sys">' + esc(n) + '</em>'; }).join('');
+      return '<li><button type="button" data-mtto="ver-arreglo" data-id="' + r.repair_id + '"><span class="mtto-hist-d">' + fecha(r.performed_on, true) + '</span><span class="mtto-hist-m"><b>' + esc(jobsText(r)) + '</b><small>' + esc([label(KINDS, r.kind), r.workshop_name].filter(Boolean).join(' · ')) + '</small>' + (sys ? '<span class="mtto-hist-s">' + sys + '</span>' : '') + '</span><span class="mtto-hist-end">' + (isOpen(r) || r.status === 'cancelado' ? statusPill(r) : '<b class="mtto-mono">' + costCell(r) + '</b>') + '</span></button></li>';
+    }).join('') + '</ul>' +
+      '<button type="button" class="ax-btn ax-btn-sm ax-btn-ghost" data-mtto="sug" data-act="ver-arreglos" data-truck="' + s.truck.truck_id + '">' + (s.repairs.length > 40 ? 'Ver los ' + s.repairs.length + ' arreglos de este camión' : 'Abrir en la pestaña Arreglos') + ico('chevron-right') + '</button>';
+  }
+
+  function drawerHost() {
+    var h = document.getElementById('mtto-drawer-host');
+    if (!h && document.body) { document.body.insertAdjacentHTML('beforeend', '<div id="mtto-drawer-host" class="mtto-dr-host"></div>'); h = document.getElementById('mtto-drawer-host'); }
+    return h;
+  }
+  function renderDrawer(list) {
+    var host = drawerHost();
+    if (!host) return;
+    var sel = S.view === 'camiones' && S.selTruck != null && list ? list.find(function (s) { return String(s.truck.truck_id) === String(S.selTruck); }) : null;
+    if (!sel) { if (host.firstChild) host.innerHTML = ''; document.documentElement.classList.remove('mtto-dr-open'); return; }
+    var old = host.querySelector('.mtto-dr-body'), key = sel.truck.truck_id + ':' + S.dtab, keep = old && host.dataset.key === key ? old.scrollTop : 0;
+    var order = fleetFiltered(list).map(function (x) { return String(x.truck.truck_id); });
+    host.innerHTML = drawerHtml(sel, order);
+    host.dataset.key = key;
+    document.documentElement.classList.add('mtto-dr-open');
+    var body = host.querySelector('.mtto-dr-body');
+    if (body && keep) body.scrollTop = keep;
+    if (S.drFresh) { S.drFresh = false; var h3 = host.querySelector('#mtto-dr-title'); if (h3) h3.focus({ preventScroll: true }); }
+  }
+  function openTruck(id, fresh) {
+    S.selTruck = Number(id); S.quitar = null;
+    if (fresh) { S.dtab = 'resumen'; S.drFresh = true; }
+    renderScreen();
+  }
+  function closeTruck() {
+    var id = S.selTruck;
+    S.selTruck = null; S.quitar = null; renderScreen();
+    var back = id != null ? document.querySelector('#mtto-root [data-mtto-truck="' + id + '"]') : null;
+    if (back) back.focus({ preventScroll: true });
   }
 
   // Arreglos
@@ -971,7 +1195,7 @@
   /* Abre Mantenimiento en una pestaña; con camión, en su ficha. */
   function ver(view, truckId) {
     if (view) S.view = view;
-    if (truckId != null) { S.view = 'camiones'; S.selTruck = Number(truckId); S.fchip = 'todos'; }
+    if (truckId != null) { S.view = 'camiones'; S.selTruck = Number(truckId); S.fchip = 'todos'; S.fq = ''; S.dtab = 'resumen'; S.drFresh = true; }
     var screen = document.getElementById('screen-mantenimiento');
     try { if (typeof closeModal === 'function') closeModal('modal-settings'); } catch (e) { /* */ }
     if (typeof global.goTo === 'function' && screen && (role() === 'administracion' || role() === 'supervision')) {
@@ -1061,10 +1285,10 @@
     var a = b.dataset.act, truck = b.dataset.truck;
     if (a === 'nuevo-plan') return nuevo({ truck_id: truck, plan_id: b.dataset.plan, kind: 'service', status: 'resuelto', lockTruck: true });
     if (a === 'editar' || a === 'revisar') return editar(b.dataset.id, a === 'revisar');
-    if (a === 'asignar') { var s = document.getElementById('mtto-assign-plan'); if (s) { s.focus(); s.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
+    if (a === 'asignar') { S.dtab = 'planes'; renderScreen(); var s = document.getElementById('mtto-assign-plan'); if (s) { s.focus(); s.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return; }
     if (a === 'ver-arreglos') {
       var sys = b.dataset.system ? cat().systems.find(function (x) { return x.name === b.dataset.system; }) : null;
-      Object.assign(S, { view: 'arreglos', truck: String(truck), period: '12m', chip: 'todos', q: '', selected: null });
+      Object.assign(S, { view: 'arreglos', truck: String(truck), period: '12m', chip: 'todos', q: '', selected: null, selTruck: null });
       S.f = { system: sys ? String(sys.system_id) : '', workshop: '', kind: '', status: '' };
       renderScreen();
     }
@@ -1076,9 +1300,13 @@
     var tab = t.closest('[data-mtto-view]');
     if (tab) { S.view = tab.dataset.mttoView; renderScreen(); return; }
     var fchip = t.closest('[data-mtto-fchip]');
-    if (fchip && fchip.closest('#mtto-root')) { var c = fchip.dataset.mttoFchip; S.fchip = S.fchip === c && fchip.classList.contains('mtto-kpi') ? 'todos' : c; renderScreen(); return; }
+    if (fchip && fchip.closest('#mtto-root')) { var c = fchip.dataset.mttoFchip; S.fchip = S.fchip === c && fchip.classList.contains('mtto-k') ? 'todos' : c; renderScreen(); return; }
+    var lay = t.closest('[data-mtto-layout]');
+    if (lay) { S.layout = lay.dataset.mttoLayout === 'list' ? 'list' : 'grid'; saveLayout(S.layout); renderScreen(); return; }
+    var dtab = t.closest('[data-mtto-dtab]');
+    if (dtab) { S.dtab = dtab.dataset.mttoDtab; S.quitar = null; renderScreen(); return; }
     var trow = t.closest('[data-mtto-truck]');
-    if (trow) { var tid = Number(trow.dataset.mttoTruck); S.selTruck = S.selTruck === tid ? null : tid; S.quitar = null; renderScreen(); if (S.selTruck != null && global.innerWidth < 1100) { var d = document.querySelector('.mtto-tdetail'); if (d) d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return; }
+    if (trow && trow.closest('#mtto-root')) { var tid = Number(trow.dataset.mttoTruck); if (S.selTruck === tid) closeTruck(); else openTruck(tid, true); return; }
     var chip = t.closest('[data-mtto-chip]');
     if (chip && chip.closest('#mtto-root')) { S.chip = S.chip === chip.dataset.mttoChip && chip.classList.contains('mtto-kpi') ? 'todos' : chip.dataset.mttoChip; renderScreen(); return; }
     var row = t.closest('[data-mtto-row]');
@@ -1102,8 +1330,11 @@
     if (a === 'editar') return editar(b.dataset.id, b.dataset.review === '1');
     if (a === 'borrar') return borrar(b.dataset.id, b);
     if (a === 'cerrar-detalle') { S.selected = null; renderScreen(); return; }
-    if (a === 'cerrar-camion') { S.selTruck = null; renderScreen(); return; }
-    if (a === 'ver-arreglo') { Object.assign(S, { view: 'arreglos', selected: Number(b.dataset.id), period: '12m', chip: 'todos' }); renderScreen(); return; }
+    if (a === 'cerrar-camion') return closeTruck();
+    if (a === 'dr-ir') { if (b.dataset.truck) openTruck(b.dataset.truck, false); return; }
+    if (a === 'abrir-camion') { Object.assign(S, { view: 'camiones', fchip: 'todos', fq: '' }); openTruck(b.dataset.truck, true); return; }
+    if (a === 'ir-flota') { Object.assign(S, { view: 'camiones', fchip: b.dataset.chip || 'todos', selTruck: null }); renderScreen(); return; }
+    if (a === 'ver-arreglo') { Object.assign(S, { view: 'arreglos', selected: Number(b.dataset.id), period: '12m', chip: 'todos', selTruck: null }); renderScreen(); return; }
     if (a === 'limpiar') { Object.assign(S, { truck: '', q: '', chip: 'todos', f: { system: '', workshop: '', kind: '', status: '' } }); renderScreen(); return; }
     if (a === 'comprobante') return verComprobante(b.dataset.path);
     if (a === 'ver-camion') return verCamion(b.dataset.truck);
@@ -1115,6 +1346,7 @@
   });
 
   document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && S.selTruck != null && S.view === 'camiones' && !document.querySelector('.modal-backdrop.open')) { closeTruck(); return; }
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('[data-mtto-row], .mtto-kpi[data-mtto-chip], .mtto-kpi[data-mtto-fchip]')) { ev.preventDefault(); ev.target.click(); }
   });
 
@@ -1160,7 +1392,7 @@
     } catch (e) { /* sin SCREENS */ }
     if (typeof global.goTo === 'function' && !global.__mttoNav) {
       var previous = global.goTo;
-      global.goTo = function (name) { previous(name); if (name === 'mantenimiento') loadScreen(); };
+      global.goTo = function (name) { previous(name); if (name === 'mantenimiento') loadScreen(); else if (S.selTruck != null) { S.selTruck = null; renderDrawer(null); } };
       global.__mttoNav = true;
     }
     var n = 0, timer = setInterval(function () { applyRole(); if (role() || ++n > 40) clearInterval(timer); }, 250);
@@ -1171,7 +1403,7 @@
     ver: ver, verCamion: verCamion, recargarPlanes: recargarPlanes,
     applyRole: applyRole, canWrite: canWrite, canRead: canRead,
     _test: { S: S, W: W, jobsText: jobsText, kmWarning: kmWarning, validate: validate, stepError: stepError, periodRange: periodRange, kpis: kpis, filtered: filtered,
-      truckSummary: truckSummary, fleetFiltered: fleetFiltered, planTxt: planTxt, planPct: planPct, next: next, goStep: goStep }
+      truckSummary: truckSummary, fleetFiltered: fleetFiltered, fleetStats: fleetStats, planColumns: planColumns, monthKeys: monthKeys, moneyK: moneyK, planTxt: planTxt, planPct: planPct, next: next, goStep: goStep }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(window);

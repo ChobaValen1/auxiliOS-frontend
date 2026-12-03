@@ -147,3 +147,16 @@ test('la ficha paso a paso marca el campo que falta en cada paso', () => {
   S.form.status = 'resuelto';
   assert.deepEqual(Array.from(m._test.stepError(2)), ['Elegí el taller para marcarlo resuelto', 'workshop_id']);
 });
+
+test('fleetStats, planColumns y monthKeys del Resumen de Mantenimiento', () => {
+  const { fleetStats, planColumns, monthKeys, moneyK } = load('chofer')._test;
+  const ks = monthKeys('2026-12-03', 12);
+  assert.equal(ks.length, 12);
+  assert.equal(ks[11], '2026-12');
+  assert.equal(ks[0], '2026-01');
+  assert.equal(moneyK(1500000), '$1,5 M');
+  const st = fleetStats([], [], '2026-12-03');
+  assert.equal(st.total, 0);
+  assert.equal(st.costMonths.length, 12);
+  assert.equal(planColumns([]).length, 0);
+});
