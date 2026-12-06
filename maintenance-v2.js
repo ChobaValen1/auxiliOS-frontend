@@ -34,7 +34,8 @@
     view: 'camiones', period: '', q: '', chip: 'todos', truck: '', selected: null,
     f: { system: '', workshop: '', kind: '', status: '' },
     fq: '', fchip: 'todos', selTruck: null, quitar: null, layout: savedLayout(), dtab: 'resumen', drFresh: false,
-    form: null, kmOk: false, cfgSystem: ''
+    form: null, kmOk: false, cfgSystem: '',
+    km: null, kmError: '', res: { gasto: 'mes', tab: 'cam', sort: { k: 'gasto', d: -1 } }
   };
 
   function db() { try { return _db; } catch (e) { return null; } }
@@ -359,6 +360,7 @@
       var r = periodRange('12m');
       var data = await rpc('maint_repairs_list_v1', { p_from: r.from, p_to: r.to, p_truck_id: null, p_include_open: true, p_limit: 3000 });
       S.repairs = Array.isArray(data) ? data : [];
+      loadKm();
       if (S.selected && !S.repairs.some(function (x) { return x.repair_id === S.selected; })) S.selected = null;
     } catch (e) {
       S.error = errMsg(e);
@@ -367,6 +369,16 @@
       renderScreen();
     }
     if (!S.error) { loadPlanCatalog().then(paintSoon); loadFleetPlans(true); }
+  }
+
+  /* Km por camión y mes (jornadas cerradas) para el Resumen. Si la migración
+     20261206230000 todavía no está aplicada, el Resumen lo avisa y sigue sin km. */
+  async function loadKm() {
+    if (['administracion', 'supervision'].indexOf(role()) < 0 || !global.AuxMttoResumen) return;
+    var t = hoy(), from = global.AuxMttoResumen.monthKeys(t, 12)[0] + '-01';
+    try { S.km = await rpc('maint_fleet_km_v1', { p_from: from, p_to: t }); S.kmError = ''; }
+    catch (e) { S.km = { trucks: [], km: [] }; S.kmError = errMsg(e); }
+    if (S.view === 'resumen') renderScreen();
   }
 
   function inPeriod(r) {
@@ -427,6 +439,7 @@
       (isAdmin() ? '<button type="button" class="ax-btn ax-btn-primary mtto-new" data-mtto="nuevo">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div>' +
       '<div role="tabpanel">' + (S.view === 'arreglos' ? repairsView() : S.view === 'planes' ? plansView() : S.view === 'resumen' ? summaryView(list) : fleetView(list)) + '</div>';
     if (S.view === 'planes') { var host = document.getElementById('mtto-cfg-inline'); if (host) { host.classList.add('mtto-cfg-host'); if (S.catalog) paintConfig(host); } }
+    if (S.view === 'resumen' && global.AuxMttoResumen && S._res) global.AuxMttoResumen.bind(root, S._res, S.res, renderScreen);
     renderDrawer(list);
   }
 
@@ -530,6 +543,11 @@
   function summaryView(list) {
     if (S.error) return '<div class="mtto-empty mtto-error">' + esc(S.error) + '</div>';
     if (S.loading && !S.catalog) return '<div class="mtto-empty">Cargando camiones…</div>';
+    if (global.AuxMttoResumen) {
+      if (!S.km) return '<div class="mtto-empty">Cargando km de la flota…</div>';
+      S._res = global.AuxMttoResumen.compute(activeTrucks(), S.repairs, S.km, hoy());
+      return (S.kmError ? '<p class="mres-aviso">No se pudieron leer los km de las jornadas: ' + esc(S.kmError) + '</p>' : '') + global.AuxMttoResumen.render(S._res, S.res);
+    }
     var st = fleetStats(list, S.repairs, hoy());
     var cm = st.costMonths, delta = st.costPrev > 0 ? Math.round((st.costMonth - st.costPrev) / st.costPrev * 100) : null;
     var pct = st.planTotal ? Math.round(st.planOk / st.planTotal * 100) : null;
@@ -729,7 +747,7 @@
     var kv = [
       ['Fecha', fecha(r.performed_on, true)], ['Tipo', label(KINDS, r.kind)], ['Estado', statusPill(r), true],
       ['Km', r.km != null ? num(r.km) + ' km' : '—'], r.hours != null ? ['Horas de motor', num(r.hours) + ' h'] : null,
-      ['Taller', r.workshop_name || '—'], ['Costo final', r.can_see_cost ? money(r.total_cost) : 'Oculto'],
+      ['Taller', r.workshop_name || '—'], r.taller_in ? ['Días en el taller', fecha(r.taller_in) + ' → ' + (r.taller_out ? fecha(r.taller_out) : 'sigue adentro')] : null, ['Costo final', r.can_see_cost ? money(r.total_cost) : 'Oculto'],
       r.invoice_number ? ['Factura', r.invoice_number] : null, ['Cargó', src.who + ' · ' + src.via]
     ].filter(Boolean);
     return '<div class="mtto-detail-head"><div><h3>' + esc((r.jobs[0] && (r.jobs[0].job_name || r.jobs[0].other_text)) || 'Arreglo') + '</h3>' +
@@ -852,7 +870,7 @@
     S.form = {
       repair_id: null, truck_id: truck ? truck.truck_id : '', performed_on: hoy(),
       km: truck && truck.current_km != null ? truck.current_km : '', hours: truck && truck.registra_horas && truck.current_hours ? truck.current_hours : '',
-      kind: opts.kind || (opts.plan_id ? 'service' : ''), status: opts.status || '', workshop_id: '', total_cost: '', invoice_number: '',
+      kind: opts.kind || (opts.plan_id ? 'service' : ''), status: opts.status || '', workshop_id: '', total_cost: '', invoice_number: '', taller_in: '', taller_out: '',
       receipt_path: '', notes: '', jobs: jobs, file: null, lockTruck: !!(opts.lockTruck && truck), review: false
     };
     S.kmOk = false;
@@ -867,6 +885,7 @@
     S.form = {
       repair_id: r.repair_id, truck_id: r.truck_id, performed_on: String(r.performed_on).slice(0, 10), km: r.km == null ? '' : r.km, hours: r.hours == null ? '' : r.hours,
       kind: r.kind, status: r.status, workshop_id: r.workshop_id || '', total_cost: r.total_cost == null ? '' : Math.round(r.total_cost), invoice_number: r.invoice_number || '',
+      taller_in: r.taller_in ? String(r.taller_in).slice(0, 10) : '', taller_out: r.taller_out ? String(r.taller_out).slice(0, 10) : '',
       receipt_path: r.receipt_path || '', notes: r.notes || '', file: null, lockTruck: false, review: !!review,
       jobs: (r.jobs.length ? r.jobs : [emptyJob()]).map(function (j) { return { system_id: j.system_id, job_id: j.job_id || (j.other_text ? 'otro' : ''), other_text: j.other_text || '', position: j.position || '', part: j.part || '' }; })
     };
@@ -916,6 +935,9 @@
     if (i === 2) {
       if (!f.status) return ['Elegí el estado', 'status'];
       if (f.total_cost !== '' && f.total_cost != null && (!(Number(f.total_cost) >= 0) || Math.round(Number(f.total_cost)) !== Number(f.total_cost))) return ['El costo va en pesos enteros, sin centavos', 'total_cost'];
+      if (f.taller_out && !f.taller_in) return ['Ingresá también el día que entró al taller', 'taller_in'];
+      if (f.taller_in && f.taller_out && f.taller_out < f.taller_in) return ['La salida no puede ser antes del ingreso', 'taller_out'];
+      if ((f.taller_in && f.taller_in > hoy()) || (f.taller_out && f.taller_out > hoy())) return ['Las fechas del taller no pueden ser futuras', f.taller_in > hoy() ? 'taller_in' : 'taller_out'];
       if (f.status === 'resuelto' && !f.workshop_id) return ['Elegí el taller para marcarlo resuelto', 'workshop_id'];
       if (f.status === 'resuelto' && (f.total_cost === '' || f.total_cost == null)) return ['Ingresá el costo final para marcarlo resuelto', 'total_cost'];
       if (f.file && f.file.size > MAX_FILE) return ['El comprobante pesa más de 10 MB', 'file'];
@@ -961,6 +983,7 @@
         hours: f.hours === '' || f.hours == null ? null : Number(f.hours), kind: f.kind, status: f.status,
         workshop_id: f.workshop_id ? Number(f.workshop_id) : null, total_cost: f.total_cost === '' || f.total_cost == null ? null : Number(f.total_cost),
         invoice_number: f.invoice_number || null, receipt_path: receipt, notes: f.notes || null,
+        taller_in: f.taller_in || null, taller_out: f.taller_out || null,
         jobs: f.jobs.map(function (j) {
           return { system_id: Number(j.system_id), job_id: j.job_id && j.job_id !== 'otro' ? Number(j.job_id) : null,
             other_text: j.job_id === 'otro' ? String(j.other_text || '').trim() : null, position: j.position || null, part: j.part || null };
@@ -1085,8 +1108,12 @@
       if (!resuelto) workshops = workshops.concat([['', 'Todavía no sé']]);
       function clear(k) { if (W.field === k) setW({ error: '', field: '' }); }
       return html`<div className="mtto-wsteps">
-        <${Field} label="¿En qué está? *"><${Choices} list label="Estado" field="status" invalid=${bad('status')} value=${f.status} options=${statuses} onPick=${function (v) { clear('status'); setForm({ status: v }); }}/><//>
+        <${Field} label="¿En qué está? *"><${Choices} list label="Estado" field="status" invalid=${bad('status')} value=${f.status} options=${statuses} onPick=${function (v) { clear('status'); setForm(v === 'en_taller' && !f.taller_in ? { status: v, taller_in: f.performed_on } : { status: v }); }}/><//>
         <${Field} label=${'Taller' + (resuelto ? ' *' : '')} help=${isAdmin() ? '' : 'Si el taller no está, avisá a Administración para que lo agregue.'}><${Choices} label="Taller" field="workshop_id" invalid=${bad('workshop_id')} value=${f.workshop_id} options=${workshops} onPick=${function (v) { clear('workshop_id'); setForm({ workshop_id: v }); }}/><//>
+        ${f.status === 'en_taller' || f.status === 'resuelto' ? html`<div className="mtto-wgrid">
+          <${Field} label="Entró al taller" opt help="Para medir los días parado"><input className=${'ax-input' + (bad('taller_in') ? ' is-invalid' : '')} type="date" data-field="taller_in" max=${hoy()} value=${f.taller_in} onChange=${function (e) { clear('taller_in'); setForm({ taller_in: e.target.value }); }}/><//>
+          <${Field} label="Salió del taller" opt help=${f.status === 'en_taller' ? 'Vacío si sigue adentro' : ''}><input className=${'ax-input' + (bad('taller_out') ? ' is-invalid' : '')} type="date" data-field="taller_out" min=${f.taller_in || ''} max=${hoy()} value=${f.taller_out} onChange=${function (e) { clear('taller_out'); setForm({ taller_out: e.target.value }); }}/><//>
+        </div>` : null}
         <div className="mtto-wgrid">
           <${Field} label=${'Costo final' + (resuelto ? ' *' : '')} opt=${!resuelto}><div className="mtto-money"><i>$</i><input className=${'ax-input mtto-mono' + (bad('total_cost') ? ' is-invalid' : '')} data-field="total_cost" type="number" inputMode="numeric" min="0" step="1" value=${f.total_cost} placeholder="Con IVA" onChange=${function (e) { clear('total_cost'); setForm({ total_cost: e.target.value }); }}/></div><//>
           <${Field} label="N° de factura" opt><input className="ax-input" maxLength="40" value=${f.invoice_number} onChange=${function (e) { setForm({ invoice_number: e.target.value }); }}/><//>
@@ -1107,6 +1134,7 @@
           return html`<li key=${i}><span className="mtto-sys">${s ? s.name : ''}</span> ${j.job_id === 'otro' ? 'Otro: ' + j.other_text : jb ? jb.name : ''}${j.position ? ' (' + label(POSITIONS, j.position).toLowerCase() + ')' : ''}${j.part ? ' · ' + j.part : ''}</li>`;
         })}</ul><//>
         <${Block} title="Estado y costo" step=${2}><p><b>${label(STATUSES, f.status)}</b>${w ? ' · ' + w.name : ''}${f.total_cost !== '' && f.total_cost != null ? ' · ' + money(f.total_cost) : ''}${f.invoice_number ? ' · Factura ' + f.invoice_number : ''}</p>
+          ${f.taller_in ? html`<p className="mtto-dim">En el taller desde ${fecha(f.taller_in, true)}${f.taller_out ? ' hasta ' + fecha(f.taller_out, true) : ' (sigue adentro)'}</p>` : null}
           ${f.file || f.receipt_path ? html`<p className="mtto-dim">Con comprobante adjunto</p>` : null}${f.notes ? html`<p className="mtto-notes">${f.notes}</p>` : null}<//>
         ${f.status === 'resuelto' && f.jobs.some(function (j) { var jb = jobById(j.job_id); return jb && jb.plan_id; }) ? html`<p className="mtto-hint"><${Icon} n="refresh-cw"/>Al guardar se reinicia el plan de service de este camión.</p>` : null}
       </div>`;
