@@ -251,6 +251,7 @@ async function loadSecondaryAuxiliosModules() {
   // Mantenimiento: arreglos de la flota con la ficha estándar (pantalla, chofer y listas).
   loadAuxiliosStyle('auxilios-maintenance-v2-css', '/maintenance-v2.css');
   loadAuxiliosStyle('auxilios-maintenance-resumen-v3-css', '/maintenance-resumen-v3.css');
+  loadAuxiliosStyle('auxilios-maintenance-flota-v3-css', '/maintenance-flota-v3.css');
   await Promise.all([
     loadAuxiliosModule('auxilios-empresas-v2', '/empresas-v2.js'),
     loadAuxiliosModule('auxilios-service-types-catalog-v2', '/service-types-catalog-v2.js'),
