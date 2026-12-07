@@ -49,3 +49,22 @@
     position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; border-radius: 16px; z-index: 1200;
   }
 }
+
+/* Selector lateral de secciones (mismo lenguaje que Configuración): punto, borde ámbar y fondo en la activa. */
+#dash-view-analitica.has-rail { display: grid; grid-template-columns: 190px minmax(0, 1fr); column-gap: 18px; align-items: start; }
+#dash-view-analitica.has-rail > * { grid-column: 2; min-width: 0; }
+#dash-view-analitica.has-rail > .dashx-barra-secciones { grid-column: 1; grid-row: 1 / span 40; position: sticky; top: 12px; margin: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--card); padding: 6px 0; overflow: hidden; }
+#screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs { display: flex; flex-direction: column; gap: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab { display: flex; align-items: center; gap: 9px; width: 100%; height: auto; padding: 10px 16px; border: 0; border-left: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; font-size: 13px; font-weight: 500; text-align: left; color: var(--muted2); }
+#screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .5; flex: none; }
+#screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab:hover { background: color-mix(in srgb, var(--text) 4%, transparent); color: var(--text); }
+#screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab.active { background: var(--amber-lo); color: var(--amber); border-left-color: var(--amber); font-weight: 600; box-shadow: none; }
+#screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab[hidden] { display: none; }
+@media (max-width: 900px) {
+  #dash-view-analitica.has-rail { display: block; }
+  #dash-view-analitica.has-rail > .dashx-barra-secciones { position: static; padding: 0; border: 0; background: none; overflow-x: auto; margin-bottom: 10px; }
+  #screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs { flex-direction: row; gap: 4px; }
+  #screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab { width: auto; flex: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+  #screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab::before { display: none; }
+  #screen-dashboard .has-rail .dashx-barra-secciones .dashx-tabs .ftab.active { border-color: var(--amber); }
+}
