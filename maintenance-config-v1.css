@@ -1,11 +1,11 @@
 /* AuxiliOS · Mantenimiento > Configuración (v1). Sólo tokens --ax-*; todo neutro: el color es para lo inusual. */
 .mtto-top-acc { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex: none; }
 .mtto-top-acc .mtto-new { margin: 0; }
-.mtto-gear { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: var(--ax-fs-sm); cursor: pointer;
+.mtto-gear, .mtto-panel-link { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: var(--ax-fs-sm); cursor: pointer;
   color: var(--ax-text-2); background: transparent; border: 1px solid var(--ax-border); transition: color var(--ax-dur) var(--ax-ease), border-color var(--ax-dur) var(--ax-ease), background var(--ax-dur) var(--ax-ease); }
-.mtto-gear:hover, .mtto-gear.on { color: var(--ax-text); border-color: var(--ax-border-strong); background: color-mix(in srgb, var(--ax-text) 6%, transparent); }
-.mtto-gear:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: 2px; }
-.mtto-gear .ax-icon { width: 16px; height: 16px; }
+.mtto-gear:hover, .mtto-gear.on, .mtto-panel-link:hover { color: var(--ax-text); border-color: var(--ax-border-strong); background: color-mix(in srgb, var(--ax-text) 6%, transparent); }
+.mtto-gear:focus-visible, .mtto-panel-link:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: 2px; }
+.mtto-gear .ax-icon, .mtto-panel-link .ax-icon { width: 16px; height: 16px; }
 /* El botón principal de Mantenimiento es neutro: el ámbar queda reservado para "atención". */
 .mtto-new.ax-btn { background: var(--ax-text); color: var(--ax-bg); border-color: var(--ax-text); }
 .mtto-new.ax-btn:hover { background: color-mix(in srgb, var(--ax-text) 86%, var(--ax-bg)); }
@@ -104,8 +104,8 @@
 
 @media (max-width: 900px) {
   .mcf-grid { grid-template-columns: 1fr; }
-  .mtto-gear span { display: none; }
-  .mtto-gear { padding: 0 10px; }
+  .mtto-gear span, .mtto-panel-link span { display: none; }
+  .mtto-gear, .mtto-panel-link { padding: 0 10px; }
 }
 @media (max-width: 560px) {
   .mcf-tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -188,3 +188,7 @@
 .mcf-ib:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: 1px; }
 .mcf-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--ax-border-strong); }
 .mcf-sysh .mcf-acts { margin-left: 4px; }
+
+/* Resumen dentro del Panel: sin el marco de la pantalla de Mantenimiento. */
+.mtto-panel { min-width: 0; }
+.mtto-panel .mtto-empty { padding: 24px 0; }

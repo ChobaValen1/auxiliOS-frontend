@@ -852,6 +852,7 @@
             <button type="button" class="ftab" data-sec="tendencia" onclick="dashxSeccion('tendencia',this)">Tendencia</button>
             <button type="button" class="ftab" data-sec="operaciones" onclick="dashxSeccion('operaciones',this)">Operaciones</button>
             <button type="button" class="ftab" data-sec="flota" onclick="dashxSeccion('flota',this)">Salud de la flota</button>
+            <button type="button" class="ftab" id="dashx-tab-mantenimiento" data-sec="mantenimiento" onclick="dashxSeccion('mantenimiento',this)" hidden>Mantenimiento</button>
           </div>
         </div>
 
@@ -1046,6 +1047,11 @@
               <div id="dashx-flota-tabla"></div>
             </div>
           </div>
+        </div>
+        <!-- SECCIÓN 4 · MANTENIMIENTO (Resumen de gasto y rendimiento; lo monta maintenance-v2.js) -->
+        <div class="dashx-body" id="dashx-sec-mantenimiento" hidden>
+          <div class="dashx-loading" id="dashx-loading-mantenimiento"><div class="dashx-loading-inner">Cargando mantenimiento…</div></div>
+          <div id="dashx-mtto-host" class="mtto-panel"></div>
         </div>
 
       </div>

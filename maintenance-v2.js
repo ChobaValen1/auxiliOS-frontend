@@ -325,6 +325,8 @@
   function applyRole() {
     var nav = document.getElementById('nav-mantenimiento');
     if (nav) nav.style.display = (role() === 'administracion' || role() === 'supervision') ? '' : 'none';
+    var ptab = document.getElementById('dashx-tab-mantenimiento');
+    if (ptab) ptab.hidden = !(role() === 'administracion' || role() === 'supervision');
   }
 
   async function loadPlanCatalog() {
@@ -410,7 +412,8 @@
     loadFuel(from);
     try { S.km = await rpc('maint_fleet_km_v1', { p_from: from, p_to: t }); S.kmError = ''; }
     catch (e) { S.km = { trucks: [], km: [] }; S.kmError = errMsg(e); }
-    if (S.view === 'resumen' || S.view === 'camiones') renderScreen();
+    if (S.view === 'camiones') renderScreen();
+    panelRender();
   }
 
   function inPeriod(r) {
@@ -463,7 +466,7 @@
     var list = annotate(fleet(), null);
     S._fres = flotaRes(list); annotate(list, S._fres); S._flist = list;
     var conAlertas = list.filter(function (s) { return s.rank < 2; }).length;
-    var tabs = [['camiones', 'Por camión', conAlertas], ['resumen', 'Resumen', 0], ['arreglos', 'Arreglos', 0]];
+    var tabs = [['camiones', 'Por camión', conAlertas], ['arreglos', 'Arreglos', 0]];
     if (S.view === 'planes') S.view = 'config';
     if (S.view !== 'config' && tabs.every(function (x) { return x[0] !== S.view; })) S.view = 'camiones';
     /* Una sola cabecera: el título ya está arriba (barra de la app); acá sólo pestañas y el botón. */
@@ -471,11 +474,10 @@
       '<div class="mtto-top"><div class="mtto-tabs" role="tablist" aria-label="Secciones de Mantenimiento">' + tabs.map(function (x) {
         return '<button type="button" role="tab" class="mtto-tab' + (S.view === x[0] ? ' on' : '') + '" aria-selected="' + (S.view === x[0]) + '" data-mtto-view="' + x[0] + '">' + x[1] + (x[2] ? '<i aria-label="' + x[2] + ' con alertas">' + x[2] + '</i>' : '') + '</button>';
       }).join('') + '</div>' +
-      '<div class="mtto-top-acc"><button type="button" class="mtto-gear' + (S.view === 'config' ? ' on' : '') + '" data-mtto-view="config" aria-label="Configuración de Mantenimiento" title="Planes, talleres y listas">' + ico('settings') + '<span>Configuración</span></button>' +
+      '<div class="mtto-top-acc"><button type="button" class="mtto-panel-link" data-mtto="panel" title="Gasto, costo por km y comparativo de la flota">' + ico('chart-column') + '<span>Ver análisis en el Panel</span></button><button type="button" class="mtto-gear' + (S.view === 'config' ? ' on' : '') + '" data-mtto-view="config" aria-label="Configuración de Mantenimiento" title="Planes, talleres y listas">' + ico('settings') + '<span>Configuración</span></button>' +
       (isAdmin() ? '<button type="button" class="ax-btn mtto-new" data-mtto="nuevo">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div></div>' +
-      '<div role="tabpanel">' + (S.view === 'config' ? '<div id="mcf-host"></div>' : S.view === 'arreglos' ? repairsView() : S.view === 'resumen' ? summaryView(list) : fleetView(list)) + '</div>';
+      '<div role="tabpanel">' + (S.view === 'config' ? '<div id="mcf-host"></div>' : S.view === 'arreglos' ? repairsView() : fleetView(list)) + '</div>';
     if (S.view === 'config') { var host = document.getElementById('mcf-host'); if (host && global.AuxMttoConfig) { S.cfgStandalone = true; global.AuxMttoConfig.show(host, true); } }
-    if (S.view === 'resumen' && global.AuxMttoResumen && S._res) global.AuxMttoResumen.bind(root, S._res, S.res, renderScreen);
     if (S.view === 'camiones' && S.selTruck != null) {
       bindCar(root);
       if (S.drFresh) { S.drFresh = false; var h3 = root.querySelector('#mfl-title'); if (h3) h3.focus({ preventScroll: true }); }
@@ -609,7 +611,7 @@
       kp('Camiones con alertas', String(crit + warn), 'de ' + list.length, (crit ? '<span class="c">' + crit + (crit === 1 ? ' crítico' : ' críticos') + '</span>' : '<span>ninguno crítico</span>') + ' · ' + (warn ? '<span class="w">' + warn + ' en atención</span>' : '<span>ninguno en atención</span>'), seg, fa('alertas')) +
       kp('Planes al día', pp == null ? '—' : Math.round(pp) + '%', '', plans.length ? (venc ? '<span class="c">' + venc + (venc === 1 ? ' vencido' : ' vencidos') + '</span>' : '<span>ninguno vencido</span>') + ' · ' + (prox ? '<span class="w">' + prox + ' por vencer</span>' : '<span>ninguno por vencer</span>') : 'sin planes asignados', pp == null ? '' : pbar(pp, pp < 60), fa('vencidos')) +
       kp('En taller ahora', String(taller.length), '', t0 ? '<span class="c">' + tsub + '</span>' : tsub, '', fa('taller'), t0 ? imgOf(t0) : '') +
-      kp('Gasto del mes', money(gm), '', dl == null ? (gm ? 'sin gasto el mes anterior' : 'todavía sin gasto este mes' + (gp ? ' · ' + money(gp) + ' el anterior' : '')) : '<span class="' + (dl > 25 ? 'w' : '') + '">' + (dl > 0 ? UP : DN) + (dl > 0 ? '+' : '') + dl + '% vs mes anterior</span>', res ? spark(res.mes) : '', ' data-mtto-view="resumen"') +
+      kp('Gasto del mes', money(gm), '', dl == null ? (gm ? 'sin gasto el mes anterior' : 'todavía sin gasto este mes' + (gp ? ' · ' + money(gp) + ' el anterior' : '')) : '<span class="' + (dl > 25 ? 'w' : '') + '">' + (dl > 0 ? UP : DN) + (dl > 0 ? '+' : '') + dl + '% vs mes anterior</span>', res ? spark(res.mes) : '', ' data-mtto="panel"') +
       kp('Disponibilidad de flota', disp == null ? '—' : pct1(disp) + '%', '', disp == null ? 'cargá ingreso y salida del taller en los arreglos' : res.dias + (res.dias === 1 ? ' día parado' : ' días parados') + ' en 12 meses', disp == null ? '' : pbar(disp, false)) +
       '</div>';
   }
@@ -1513,6 +1515,7 @@
 
   /* Abre Mantenimiento en una pestaña; con camión, en su ficha. */
   function ver(view, truckId) {
+    if (view === 'resumen') { irAlPanel(); return true; }
     if (view) S.view = view === 'planes' ? 'config' : view;
     if (truckId != null) { S.view = 'camiones'; S.selTruck = Number(truckId); S.fchip = 'todos'; S.fq = ''; S.dtab = 'resumen'; S.drFresh = true; }
     var screen = document.getElementById('screen-mantenimiento');
@@ -1608,6 +1611,7 @@
     if (a === 'dr-ir') { if (b.dataset.truck) carGo(b.dataset.truck); return; }
     if (a === 'car-ir') { carStep(Number(b.dataset.d) || 1); return; }
     if (a === 'abrir-camion') { Object.assign(S, { view: 'camiones', fchip: 'todos', fq: '' }); openTruck(b.dataset.truck, true); return; }
+    if (a === 'panel') { irAlPanel(); return; }
     if (a === 'ir-flota') { Object.assign(S, { view: 'camiones', fchip: b.dataset.chip || 'todos', selTruck: null }); renderScreen(); return; }
     if (a === 'ver-arreglo') { Object.assign(S, { view: 'arreglos', selected: Number(b.dataset.id), period: '12m', chip: 'todos', selTruck: null }); renderScreen(); return; }
     if (a === 'ver-mas') { S.limit = (S.limit || PAGE) + PAGE; renderScreen(); return; }
@@ -1652,6 +1656,54 @@
     }
     var n = 0, timer = setInterval(function () { applyRole(); if (role() || ++n > 40) clearInterval(timer); }, 250);
   }
+
+
+  // ── Panel > Mantenimiento: el Resumen de la flota vive en el Panel ─────────
+  /* El Resumen (gasto, costo/km, matriz, comparativo) es análisis para gerencia,
+     así que se muestra en el Panel; Mantenimiento queda para operar. Los datos y
+     el dibujo son los mismos de siempre (AuxMttoResumen). */
+  var panelBusy = false;
+  function panelHost() { return document.getElementById('dashx-mtto-host'); }
+  function panelRender() {
+    var host = panelHost();
+    if (!host) return;
+    if (S.error) { host.innerHTML = '<div class="mtto-empty mtto-error">' + esc(S.error) + '</div>'; return; }
+    if (!S.catalog || !S.km) { host.innerHTML = '<div class="mtto-empty">Cargando mantenimiento…</div>'; return; }
+    host.innerHTML = summaryView([]);
+    if (global.AuxMttoResumen && S._res) global.AuxMttoResumen.bind(host, S._res, S.res, panelRender);
+  }
+  async function panelCargar() {
+    if (panelBusy || ['administracion', 'supervision'].indexOf(role()) < 0) return;
+    panelBusy = true;
+    try {
+      await loadCatalog();
+      var r = periodRange('12m');
+      var data = await rpc('maint_repairs_list_v1', { p_from: r.from, p_to: r.to, p_truck_id: null, p_include_open: true, p_limit: 3000 });
+      S.repairs = Array.isArray(data) ? data : [];
+      S.error = '';
+      await loadKm();
+    } catch (e) { S.error = errMsg(e); }
+    finally { panelBusy = false; panelRender(); }
+  }
+  function panelRegistrar() {
+    var tab = document.getElementById('dashx-tab-mantenimiento');
+    if (tab) tab.hidden = ['administracion', 'supervision'].indexOf(role()) < 0;
+    if (global.AuxDash && typeof global.AuxDash.registrarSeccion === 'function') {
+      // Sin período: el Resumen mira los últimos 12 meses y la foto de hoy.
+      global.AuxDash.registrarSeccion({ id: 'mantenimiento', cargar: panelCargar, periodo: false });
+      return true;
+    }
+    return false;
+  }
+  function irAlPanel() {
+    if (typeof global.goTo === 'function') global.goTo('dashboard');
+    var n = 0, t = setInterval(function () {
+      var tab = document.getElementById('dashx-tab-mantenimiento');
+      if (tab && !tab.hidden && global.AuxDash && typeof global.dashxSeccion === 'function') { clearInterval(t); global.dashxSeccion('mantenimiento', tab); }
+      else if (++n > 30) clearInterval(t);
+    }, 150);
+  }
+  (function () { var n = 0, t = setInterval(function () { if (panelRegistrar() || ++n > 60) clearInterval(t); }, 250); })();
 
   function goView(v) { S.view = v; renderScreen(); }
   global.AuxMantenimiento = {
