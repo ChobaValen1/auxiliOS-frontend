@@ -52,9 +52,13 @@ test('sin la función en la base muestra un aviso en vez de romper el Resumen', 
   assert.match(js, /rpc\(RPC_CAM,[^\n]*\.catch\(/);
 });
 
-test('la tarjeta está en el Resumen, antes del detalle por prestadora', () => {
-  assert.ok(index.indexOf('id="dashx-fact-camiones"') > 0);
-  assert.ok(index.indexOf('id="rsm-truck-detail"') < index.indexOf('id="rsm-provider-detail"'));
+test('el detalle por camión vive en la misma tarjeta que el de prestadoras, con un selector', () => {
+  const card = index.slice(index.indexOf('id="rsm-provider-detail"'), index.indexOf('</section>', index.indexOf('id="rsm-provider-detail"')));
+  assert.match(card, /id="dashx-fact-empresas"/);
+  assert.match(card, /id="dashx-fact-camiones" hidden/);
+  assert.match(card, /data-detalle-vista="prestadora" aria-pressed="true">Prestadora</);
+  assert.match(card, /data-detalle-vista="camion" aria-pressed="false">Camión</);
+  assert.doesNotMatch(index, /rsm-truck-detail/);
 });
 
 test('la función reparte el relevo por km y toma el camión del historial de asignaciones', () => {

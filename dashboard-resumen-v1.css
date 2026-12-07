@@ -634,7 +634,9 @@
 @media (max-width: 600px) { #screen-dashboard .rsm-mapa-card .rsm-mapa-leyenda { display: none; } }
 
 /* Facturación por camión en celular: Móvil, Facturado, Servicios y $/km, sin scroll lateral */
-#screen-dashboard #rsm-truck-detail { min-width: 0; }
+#screen-dashboard #rsm-provider-detail { min-width: 0; }
+#screen-dashboard .rsm-detalle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#screen-dashboard .rsm-detalle-vista { flex: 0 0 auto; }
 @media (max-width: 640px) {
   #screen-dashboard .rsm-tabla-cam { min-width: 0; font-size: 11px; }
   #screen-dashboard .rsm-tabla-cam th:nth-child(2), #screen-dashboard .rsm-tabla-cam td:nth-child(2),

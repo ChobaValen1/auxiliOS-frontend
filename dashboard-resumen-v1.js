@@ -56,7 +56,8 @@
     rankSel: null,
     evolVista: 'diario',
     vista: 'puntos',      /* mapa: 'puntos' (agrupados al alejar) o 'calor' */
-    soloFuera: false
+    soloFuera: false,
+    detalle: 'prestadora'  /* detalle del pie: 'prestadora' o 'camion' */
   };
 
   var mapa = null;
@@ -1515,6 +1516,40 @@
       '<p class="rsm-nota">' + notas.map(esc).join(' ') + '</p>';
   }
 
+  var DETALLE = {
+    prestadora: { titulo: 'Detalle por prestadora y base',
+      sub: 'Importes, servicios y kilómetros · ordenado por facturación y participación sobre el total del período' },
+    camion: { titulo: 'Detalle por camión',
+      sub: '¿Cuánto factura cada móvil? Importe sin peajes, servicios y kilómetros del período' }
+  };
+
+  function aplicarVistaDetalle() {
+    var v = DETALLE[estado.detalle] ? estado.detalle : 'prestadora';
+    var emp = el(ID_TABLA), cam = el(ID_CAM);
+    if (emp) emp.hidden = v !== 'prestadora';
+    if (cam) cam.hidden = v !== 'camion';
+    if (el('rsm-prov-title')) el('rsm-prov-title').textContent = DETALLE[v].titulo;
+    if (el('rsm-prov-sub')) el('rsm-prov-sub').textContent = DETALLE[v].sub;
+    Array.prototype.forEach.call(document.querySelectorAll ? document.querySelectorAll('[data-detalle-vista]') : [], function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-detalle-vista') === v ? 'true' : 'false');
+    });
+  }
+
+  function montarVistaDetalle() {
+    var g = document.querySelector('.rsm-detalle-vista');
+    if (!g || g.dataset.bound === '1') return;
+    g.dataset.bound = '1';
+    try { var guardada = global.localStorage && global.localStorage.getItem('auxResumenDetalle'); if (DETALLE[guardada]) estado.detalle = guardada; } catch (e) {}
+    g.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-detalle-vista]');
+      if (!b) return;
+      estado.detalle = b.getAttribute('data-detalle-vista');
+      try { global.localStorage && global.localStorage.setItem('auxResumenDetalle', estado.detalle); } catch (e) {}
+      aplicarVistaDetalle();
+    });
+    aplicarVistaDetalle();
+  }
+
   function engancharTabla(id) {
     var n = el(id || ID_TABLA);
     if (!n || n.dataset.enganchado === '1') return;
@@ -1634,10 +1669,11 @@
     montarFiltros();
     montarControlesMapa();
     montarVistasEvol();
-    var providers=el('rsm-open-providers');if(providers&&!providers.dataset.bound){providers.dataset.bound='1';providers.addEventListener('click',function(){var detail=el('rsm-provider-detail');if(detail)detail.scrollIntoView({block:'start',behavior:global.matchMedia&&global.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});}
+    var providers=el('rsm-open-providers');if(providers&&!providers.dataset.bound){providers.dataset.bound='1';providers.addEventListener('click',function(){estado.detalle='prestadora';aplicarVistaDetalle();var detail=el('rsm-provider-detail');if(detail)detail.scrollIntoView({block:'start',behavior:global.matchMedia&&global.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});}
 
     engancharTabla();
     engancharTabla(ID_CAM);
+    montarVistaDetalle();
     pintarKpis(normalizar(null, null));
   }
 
@@ -1660,6 +1696,7 @@
   global.AuxDashResumen = {
     normalizarCamiones: normalizarCamiones,
     pintarCamiones: pintarCamiones,
+    aplicarVistaDetalle: aplicarVistaDetalle,
     pintarFrase: pintarFrase,
     normalizar: normalizar,
     rankingRows: rankingRows,
