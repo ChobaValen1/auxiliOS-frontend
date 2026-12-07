@@ -325,6 +325,15 @@
 #screen-dashboard .rsm-tabla tfoot td { border-bottom: 0; padding-top: 14px; }
 #screen-dashboard .rsm-nota { margin: 10px 18px 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
 
+/* Facturación por camión */
+#screen-dashboard .rsm-cam-txt { display: grid; gap: 2px; }
+#screen-dashboard .rsm-cam-txt small { color: var(--muted2); font-size: 10px; font-weight: 500; }
+#screen-dashboard .rsm-cam-txt b, #screen-dashboard .rsm-cam-txt small { white-space: nowrap; }
+#screen-dashboard .rsm-cam-relevo { white-space: nowrap; padding: 1px 7px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted2); font-size: 10px; }
+#screen-dashboard .rsm-cam.is-aparte td { color: var(--muted2); }
+#screen-dashboard .rsm-cam.is-aparte b { font-weight: 600; }
+#screen-dashboard .rsm-tabla-cam tr.rsm-cam.is-aparte td { border-top: 1px dashed var(--border); }
+
 /* ── Responsive ── */
 @media (max-width: 1200px) {
   #screen-dashboard .rsm-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -623,3 +632,21 @@
 #screen-dashboard .rsm-mapa-stats > .rsm-stat-fuera { gap: 3px; min-width: 72px; padding: 7px 10px; border: 1px solid var(--border2); border-radius: 8px; background: rgba(12,14,18,.86); pointer-events: auto; }
 @media (max-width: 600px) { #screen-dashboard .rsm-mapa-stats > .rsm-stat-fuera { min-width: 0; padding: 5px 7px; } }
 @media (max-width: 600px) { #screen-dashboard .rsm-mapa-card .rsm-mapa-leyenda { display: none; } }
+
+/* Facturación por camión en celular: Móvil, Facturado, Servicios y $/km, sin scroll lateral */
+#screen-dashboard #rsm-provider-detail { min-width: 0; }
+#screen-dashboard .rsm-detalle-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+#screen-dashboard .rsm-detalle-vista { flex: 0 0 auto; }
+@media (max-width: 640px) {
+  #screen-dashboard .rsm-tabla-cam { min-width: 0; font-size: 11px; }
+  #screen-dashboard .rsm-tabla-cam th:nth-child(2), #screen-dashboard .rsm-tabla-cam td:nth-child(2),
+  #screen-dashboard .rsm-tabla-cam th:nth-child(5), #screen-dashboard .rsm-tabla-cam td:nth-child(5),
+  #screen-dashboard .rsm-tabla-cam th:nth-child(6), #screen-dashboard .rsm-tabla-cam td:nth-child(6) { display: none; }
+  #screen-dashboard .rsm-tabla-cam th, #screen-dashboard .rsm-tabla-cam td { padding-left: 6px; padding-right: 6px; }
+  #screen-dashboard .rsm-tabla-cam th:last-child, #screen-dashboard .rsm-tabla-cam td:last-child { padding-right: 14px; }
+  #screen-dashboard .rsm-tabla-cam th:first-child, #screen-dashboard .rsm-tabla-cam td:first-child { padding-left: 16px; }
+  #screen-dashboard .rsm-tabla-cam td:first-child { white-space: normal; }
+  #screen-dashboard .rsm-tabla-cam .rsm-cam-nombre { flex-wrap: wrap; gap: 4px 8px; }
+  #screen-dashboard .rsm-tabla-cam .rsm-caret { display: none; }
+  #screen-dashboard .rsm-tabla-cam .rsm-sangria { padding-left: 26px !important; }
+}
