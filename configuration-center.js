@@ -267,7 +267,6 @@
     if (canUseManagementTools()) {
       if (typeof window === 'undefined' || window.AUXILIOS_EDITION !== 'monogruero') addAction(management, '👤', 'Personal / Choferes', 'Alta y gestión del personal', () => openLegacySettingsTab('tab-usuarios'));
       addAction(management, '🚛', 'Camiones', 'Alta y administración de vehículos', () => openLegacySettingsTab('tab-flota'));
-      addAction(management, '🔧', 'Planes y talleres', 'Planes de service, talleres y trabajos', () => (window.AuxMantenimiento?.ver ? window.AuxMantenimiento.ver('planes') : openLegacySettingsTab('tab-mantenimiento')));
       moveTo(administration, document.getElementById('nav-documentos'));
       moveTo(administration, document.getElementById('nav-grilla'));
 
@@ -386,14 +385,11 @@
       <div class="aux-center-tool-grid"><button class="aux-center-tool" onclick="CompanyDocuments.open()"><span>▤</span><b>Empresa y documentos</b><small>Datos fiscales y firma institucional.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-usuarios')"><span>👤</span><b>Personal / Choferes</b><small>Alta y gestión del personal.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-flota')"><span>🚛</span><b>Camiones</b><small>Alta y administración de vehículos.</small></button>
-        <button class="aux-center-tool" onclick="window.AuxMantenimiento?.ver ? window.AuxMantenimiento.ver('planes') : abrirHerramientaConfiguracion('tab-mantenimiento')"><span>🔧</span><b>Planes y talleres</b><small>Planes de service, talleres y trabajos (en Mantenimiento).</small></button>
       </div>
     </section>
     <section class="aux-center-tools">
       <div class="aux-center-tools-head"><div><h3>Administración interna</h3><p>Herramientas periódicas que no forman parte del seguimiento diario principal.</p></div></div>
       <div class="aux-center-tool-grid">
-        <button class="aux-center-tool" onclick="irModuloConfiguracion('documentos')"><span>📄</span><b>Documentación</b><small>Legajos y vencimientos.</small></button>
-        <button class="aux-center-tool" onclick="irModuloConfiguracion('grilla')"><span>🗓</span><b>Grilla</b><small>Asignaciones y francos.</small></button>
         <button class="aux-center-tool" onclick="abrirHerramientaConfiguracion('tab-mi-cuenta')"><span>👤</span><b>Mi cuenta</b><small>Datos de la cuenta actual.</small></button>
       </div>
     </section>`;
@@ -434,11 +430,10 @@
     const area = (title, subtitle, icon, links) => '<details class="aux-area"><summary><span class="aux-area-icon" aria-hidden="true">'+icon+'</span><h3>'+title+'</h3><p>'+subtitle+'</p><span class="aux-area-open">Ver opciones <span aria-hidden="true">↓</span></span></summary><div class="aux-area-links">'+links+'</div></details>';
     screen.innerHTML = '<div class="aux-center-page"><div class="aux-center-head"><div><div class="aux-center-eyebrow">Configuración</div><h2>Configuración por áreas</h2><p>Elegí un área para ver sus herramientas y parámetros.</p></div></div><div class="aux-areas-grid">'
       + area('Empresa y documentos','Identidad de la empresa y documentos emitidos.','▤',
-          (admin ? link('Datos de empresa y firma','Razón social, CUIT, contacto y firma institucional.','CompanyDocuments.open()') : '<p class="aux-area-note">Los datos de empresa los configura Administración.</p>')
-          + (manage ? route('Documentación','Legajos y vencimientos.','documentos') : ''))
+          (admin ? link('Datos de empresa y firma','Razón social, CUIT, contacto y firma institucional.','CompanyDocuments.open()') : '<p class="aux-area-note">Los datos de empresa los configura Administración.</p>'))
       + area('Operación','Formularios, flujo y recursos de trabajo.','⚙',
           route('Servicios','Columnas, formulario y flujo operativo.','config-services')
-          + (manage ? legacy('Camiones','Alta, edición y baja de vehículos. Los planes de service están en Camión › Planes.','tab-flota')+legacy('Mantenimiento','Seguimiento y asignaciones.','tab-mantenimiento')+route('Grilla','Asignaciones y francos.','grilla') : ''))
+          + (manage ? legacy('Camiones','Alta, edición y baja de vehículos. Los planes de service están en Camión › Planes.','tab-flota') : ''))
       + area('Catálogos','Conceptos compartidos por toda la operación.','▦',
           route('Tipos de servicio','Alta y definición de servicios.','config-service-types')+route('Tipos de tarifa','Modalidades de cálculo.','config-tariff-types')+route('Peajes','Catálogo e importes vigentes.','peajes')+route('Bases geográficas','Ubicaciones operativas.','bases-geograficas'))
       + area('Prestadoras y tarifas','Servicios habilitados, precios y vigencias.','▥',
