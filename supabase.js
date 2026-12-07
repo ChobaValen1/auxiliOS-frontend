@@ -2437,6 +2437,7 @@ async function cargarMantenimientoFlota() {
             numero_interno: t.numero_interno,
             current_km: t.current_km,
             current_hours: p.current_hours,
+            plan_id: p.plan_id,
             plan_name: p.name,
             next_due_km: p.next_due_km,
             next_due_hours: p.next_due_hours,

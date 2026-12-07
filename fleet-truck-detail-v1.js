@@ -288,6 +288,12 @@
             '<td class="ftd-r ftd-n">' + (s.cost != null ? money(s.cost) : '—') + '</td>' + (admin() ? '<td><div class="ftd-service-actions">' + boton('editar-service', 'Editar', ' data-id="' + esc(s.maintenance_id) + '"') + boton('eliminar-service', 'Eliminar', ' data-id="' + esc(s.maintenance_id) + '"') + '</div></td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>'
       : '<p class="ftd-vacio">Todavía no hay services registrados.</p>';
+    // Mantenimiento v2: los arreglos (services anteriores incluidos) salen de maintenance-v2.js.
+    if (global.AuxMantenimiento && global.AuxMantenimiento.renderTruckList) {
+      tabla = '<h4>Arreglos del camión</h4><div id="ftd-arreglos-list"><p class="ftd-vacio">Cargando arreglos…</p></div>';
+      var ir = global.AuxMantenimiento.verCamion ? '<div class="ftd-mtto-ir"><div><b>Alertas, sugerencias y todo el mantenimiento de este camión</b><small>Están en Mantenimiento › Por camión, junto con los planes y los arreglos.</small></div><button type="button" class="ftd-btn" data-ftd="ir-mtto">' + ico('wrench') + 'Abrir en Mantenimiento</button></div>' : '';
+      return ir + '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Arreglos', [boton('service', ico('plus') + 'Cargar arreglo')], tabla) + '</div>';
+    }
     return '<div class="ftd-maintenance-grid">' + seccion('planes', 'Planes de service', [boton('plan', ico('plus') + 'Asignar plan')], '<h3>Planes de service</h3>' + filas) + seccion('mantenimiento', 'Services realizados', [boton('service', ico('plus') + 'Registrar service')], tabla) + '</div>';
   }
 
@@ -423,7 +429,7 @@
   function cabecera(t) {
     var titulo = F().titulo ? F().titulo(t) : (t.numero_interno || t.plate);
     var e = F().estado ? F().estado(t) : { label: '', key: '' };
-    var tipo = t.tipo_equipo ? (TIPO[t.tipo_equipo] || t.tipo_equipo) : '';
+    var tipo = t.tipo_equipo ? (global.AuxTiposMovil ? global.AuxTiposMovil.label(t.tipo_equipo) : (TIPO[t.tipo_equipo] || t.tipo_equipo)) : '';
     var sub = [t.plate, [t.brand, t.model].filter(Boolean).join(' '), t.year].filter(Boolean).join(' · ');
     var estadoTxt = e.label + (e.key === 'servicio' && e.det ? ' · ' + e.det : '') + (e.key === 'taller' && t.workshop_detail ? ': ' + t.workshop_detail : '');
     var jornada = (st.logs || []).find(function (l) { return t.log_id && Number(l.log_id) === Number(t.log_id); });
@@ -472,6 +478,8 @@
         }).join('') + '</div>' +
         panel() +
       '</div>';
+    var arreglos = document.getElementById('ftd-arreglos-list');
+    if (arreglos && global.AuxMantenimiento) global.AuxMantenimiento.renderTruckList(arreglos, st.id, { limit: 50 });
   }
 
   async function datos(id) {
@@ -582,6 +590,7 @@
     if (!b || !st.id) return;
     var a = b.getAttribute('data-ftd');
     if (a === 'volver') return volver();
+    if (a === 'ir-mtto' && global.AuxMantenimiento && global.AuxMantenimiento.verCamion) return global.AuxMantenimiento.verCamion(st.id);
     if (a === 'ver-doc') return verDoc(b.getAttribute('data-path'));
     if (a === 'fuel-reset') { st.fuelFilters = {}; st.fuelPage = 1; return pintar(); }
     if (a === 'fuel-excel' || a === 'fuel-csv') return exportFuel(a === 'fuel-csv' ? 'csv' : 'xlsx');
@@ -589,6 +598,7 @@
     if (a === 'fuel-prev' || a === 'fuel-next') { st.fuelPage += a === 'fuel-prev' ? -1 : 1; return pintar(); }
     if (!admin()) return;
     if (a === 'anular-carga' || a === 'restaurar-carga') return global.cambiarEstadoCargaCombustibleAdmin(Number(b.getAttribute('data-id')), a === 'restaurar-carga', st.id);
+    if (a === 'service' && global.AuxMantenimiento) return global.AuxMantenimiento.nuevo({ truck_id: st.id, kind: 'service', lockTruck: true });
     if (a === 'service' && typeof openServiceModal === 'function') return openServiceModal();
     if (a === 'editar-service' || a === 'eliminar-service') {
       var registro = st.services.find(function (s) { return String(s.maintenance_id) === b.getAttribute('data-id'); });
