@@ -2922,7 +2922,8 @@ const _DASHX_TITULOS = {
   facturacion: ['Resumen', 'Operación, facturación y cobertura de la flota'],
   operaciones: ['Operaciones', 'Kilómetros, combustible y rendimiento por camión y chofer'],
   tendencia: ['Tendencia', 'Evolución del período y comparación con el anterior'],
-  flota: ['Salud de la flota', 'Vencimientos, services y estado de cada camión hoy']
+  flota: ['Salud de la flota', 'Vencimientos, services y estado de cada camión hoy'],
+  mantenimiento: ['Mantenimiento', 'Gasto, costo por km y comparativo de la flota (últimos 12 meses)']
 };
 function dashxIrATendencia() {
   dashxSeccion('tendencia', document.querySelector('#dashx-tabs .ftab[data-sec="tendencia"]'));
@@ -3994,7 +3995,7 @@ function _renderCamionCards() {
   html += mkCard('⛽','Combustible', combStatus, combColor,'#3b82f6',
     '+ Cargar','#3b82f6','#fff','openFuelModal()','camion-sub-combustible');
   html += mkCard('🔩','Mantenimiento', mantStatus, mantColor,'#4ade80',
-    '+ Registrar','#4ade80','#000','openServiceModal()','camion-sub-mantenimiento');
+    '+ Registrar','#4ade80','#000','registrarArregloCamion()','camion-sub-mantenimiento');
   cont.innerHTML = html;
 }
 
@@ -4174,6 +4175,27 @@ function _renderSubNeumaticos() {
     </div>`;
 }
 
+// Mantenimiento v2 (maintenance-v2.js): el chofer carga cualquier arreglo del camión con la ficha estándar.
+function registrarArregloCamion() {
+  if (!_truckActual?.truck_id) { toast('No hay un camión activo para esta jornada', 'error'); return; }
+  if (window.AuxMantenimiento?.nuevo) return window.AuxMantenimiento.nuevo({ truck_id: _truckActual.truck_id, lockTruck: true });
+  return openServiceModal();
+}
+
+function _bloqueArreglosCamion() {
+  if (!window.AuxMantenimiento?.renderTruckList || !_truckActual?.truck_id) return '';
+  return `<div class="mtto-truck-block">
+      <div class="mtto-truck-block-head"><h4>Arreglos del camión</h4>
+        <button type="button" class="ax-btn ax-btn-sm ax-btn-primary" onclick="registrarArregloCamion()">+ Registrar arreglo</button></div>
+      <div id="camion-sub-arreglos-list"></div>
+    </div>`;
+}
+
+function _pintarArreglosCamion() {
+  const el = document.getElementById('camion-sub-arreglos-list');
+  if (el && window.AuxMantenimiento?.renderTruckList) window.AuxMantenimiento.renderTruckList(el, _truckActual.truck_id, { limit: 20 });
+}
+
 function _renderSubMantenimiento() {
   const body = document.getElementById('camion-sub-mantenimiento-body');
   if (!body) return;
@@ -4182,7 +4204,8 @@ function _renderSubMantenimiento() {
     body.innerHTML = `
       <div class="card" style="text-align:center;padding:30px;color:var(--muted)">
         Sin planes de service asignados a este camión
-      </div>`;
+      </div>` + _bloqueArreglosCamion();
+    _pintarArreglosCamion();
     return;
   }
 
@@ -4254,7 +4277,10 @@ function _renderSubMantenimiento() {
       </table>
     </div>` : '';
 
-  body.innerHTML = planesHtml + histHtml;
+  // Con Mantenimiento v2 el historial sale de los arreglos (los services anteriores ya están migrados).
+  const arreglos = _bloqueArreglosCamion();
+  body.innerHTML = planesHtml + (arreglos || histHtml);
+  if (arreglos) _pintarArreglosCamion();
 }
 
 function renderCombustible(data) {
@@ -5380,6 +5406,10 @@ let _serviceEditId = null;
 let _serviceSaving = false;
 
 async function openServiceModal(registro = null) {
+  // Un service nuevo se carga como arreglo (Mantenimiento v2); este modal queda para editar los anteriores.
+  if (!registro && window.AuxMantenimiento?.nuevo && _truckActual?.truck_id) {
+    return window.AuxMantenimiento.nuevo({ truck_id: _truckActual.truck_id, kind: 'service', lockTruck: true });
+  }
   _serviceEditId = registro?.maintenance_id || null;
   const title = document.querySelector("#modal-service-log .modal-head-title");
   if (title) title.textContent = registro ? "Editar service realizado" : "Registrar service";
@@ -7231,7 +7261,6 @@ function ajustarCanvasFirma() {
 
 let jornadaSeleccionada   = null; // camión seleccionado en modal
 let jornadaParaCerrar     = null; // jornada abierta seleccionada para cerrar
-let enTaller              = false;
 let _camionActual         = null; // camión elegido en pantalla post-login
 // ══════════════════════════════════════════════
 // MÓDULO DOCUMENTACIÓN (Camión y Chofer)
@@ -7859,7 +7888,6 @@ function abrirModalCerrarJornada(jornada) {
 
   // Setear variables de estado
   jornadaParaCerrar = jornada;
-  enTaller = false;
   fotoKmFinal = null;
   kmExcepcion = false;
   kmIaFinal = null; kmOrigenFinal = null;
@@ -7868,7 +7896,7 @@ function abrirModalCerrarJornada(jornada) {
   _cargarHorasInicioCierre(jornada);
 
   // Limpiar inputs viejos
-  ['cj-km-final', 'cj-workshop-detail'].forEach(id => {
+  ['cj-km-final'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
@@ -7916,19 +7944,7 @@ function abrirModalCerrarJornada(jornada) {
   const kmDisp = document.getElementById('cj-km-inicio-display');
   if (kmDisp) kmDisp.textContent = (jornada.km_inicio || 0).toLocaleString('es-AR') + ' km';
 
-  // Resetear toggle de taller
-  const tallerToggle  = document.getElementById('cj-taller-toggle');
-  const tallerKnob    = document.getElementById('cj-taller-knob');
-  const tallerDetalle = document.getElementById('cj-taller-detalle');
-  const tallerRow     = document.getElementById('cj-taller-toggle-row');
-  if (tallerDetalle)  { tallerDetalle.style.display = 'none'; }
-  if (tallerToggle)   { tallerToggle.style.background = 'var(--border)'; }
-  if (tallerKnob)     { tallerKnob.style.left = '3px'; }
-  const tallerTipo = document.getElementById('cj-taller-tipo'); if (tallerTipo) tallerTipo.value = '';
-  actualizarBotonesTaller();
-  const tallerDet  = document.getElementById('cj-workshop-detail'); if (tallerDet) { tallerDet.value = ''; tallerDet.placeholder = 'Detalle del trabajo realizado...'; }
   _modalError('cj-error', '');
-  if (tallerRow)      { tallerRow.style.borderColor = 'var(--border)'; tallerRow.style.background = 'var(--bg-darker)'; }
 
   // Y finalmente... ¡Tu función nativa hace la magia!
   openModal('modal-cerrar-jornada');
@@ -7956,54 +7972,6 @@ async function _cargarHorasInicioCierre(jornada) {
   if (necesita) {
     const fuente = document.getElementById('cj-horas-fuente');
     if (fuente && !document.getElementById('cj-horas')?.value) fuente.textContent = `Al iniciar: ${_fmtHoras(jornada.horas_inicio)} h. La IA las lee de la misma foto.`;
-  }
-}
-
-const _TALLER_EJ = {
-  'Mantenimiento': 'Ej: Service, Distribución, Correa de accesorios',
-  'Preventivo':    'Ej: Cambio de aceite, Filtros, Engrase',
-  'Repuestos':     'Ej: Frenos, Neumáticos, Batería',
-  'Reparación':    'Ej: Motor, Caja de cambios, Dirección',
-  'Eléctrico':     'Ej: Alternador, Arranque, Luces',
-  'Otro':          'Ej: Limpieza, Pintura, Carrocería',
-};
-function seleccionarTipoTaller(tipo) {
-  if (!['Mantenimiento','Preventivo','Repuestos'].includes(tipo)) return;
-  const input=document.getElementById('cj-taller-tipo');
-  if(!input) return;
-  input.value=input.value===tipo?'':tipo;
-  actualizarBotonesTaller();
-  onTallerTipoChange();
-}
-function actualizarBotonesTaller() {
-  const selected=document.getElementById('cj-taller-tipo')?.value || '';
-  document.querySelectorAll('#cj-taller-opciones button').forEach(button=>{
-    const active=button.dataset.workshopType===selected;
-    button.hidden=!!selected&&!active;
-    button.setAttribute('aria-pressed',String(active));
-    button.dataset.axExplica='';
-    button.title=active?'Tocá para cambiar el tipo de trabajo':'';
-  });
-}
-function onTallerTipoChange() {
-  const tipo = document.getElementById('cj-taller-tipo')?.value;
-  const det  = document.getElementById('cj-workshop-detail');
-  if (det) det.placeholder = _TALLER_EJ[tipo] || 'Detalle del trabajo realizado...';
-}
-
-function toggleTaller() {
-  enTaller = !enTaller;
-  const toggle  = document.getElementById('cj-taller-toggle');
-  const knob    = document.getElementById('cj-taller-knob');
-  const detalle = document.getElementById('cj-taller-detalle');
-  const row     = document.getElementById('cj-taller-toggle-row');
-
-  if (toggle) toggle.style.background = enTaller ? 'var(--amber)' : 'var(--border)';
-  if (knob)   knob.style.left = enTaller ? '23px' : '3px';
-  if (detalle) detalle.style.display = enTaller ? 'block' : 'none';
-  if (row) {
-    row.style.borderColor = enTaller ? 'rgba(245,166,35,0.4)' : 'var(--border)';
-    row.style.background  = enTaller ? 'rgba(245,166,35,0.05)' : 'var(--bg-darker)';
   }
 }
 
@@ -8179,9 +8147,6 @@ function calcularKmRecorridos() {
 
 async function confirmarCerrarJornada() {
   const kmFinal        = parseInt(document.getElementById('cj-km-final')?.value);
-  const workshopDetail = document.getElementById('cj-workshop-detail')?.value || null;
-
-  const tallerTipo = document.getElementById('cj-taller-tipo')?.value || null;
 
   // Guard Clauses
   if (!kmFinal || isNaN(kmFinal)) {
@@ -8208,12 +8173,6 @@ async function confirmarCerrarJornada() {
     }
     if (status) { status.textContent = '⚠ Asegurate de cargar la foto del odómetro.'; status.style.color = 'var(--red)'; }
     return;
-  }
-  if (enTaller && !tallerTipo) {
-    _modalError('cj-error', 'Seleccioná el tipo de trabajo en taller'); return;
-  }
-  if (enTaller && !workshopDetail) {
-    _modalError('cj-error', 'Ingresá el detalle del trabajo realizado en taller'); return;
   }
   const horasFin = _horasValidar('cj', 'cj-error');
   if (!horasFin.ok) return;
@@ -8253,8 +8212,9 @@ async function confirmarCerrarJornada() {
         horasFinal:       horasFin.horas,
         horasFinalIa:     horasFin.ia,
         horasFinalOrigen: horasFin.origen,
-        inWorkshop:     enTaller,
-        workshopDetail: tallerTipo && workshopDetail ? `${tallerTipo}: ${workshopDetail}` : (workshopDetail || null),
+        // El taller ya no se pregunta al cerrar: "En taller" sale de los arreglos de Mantenimiento.
+        inWorkshop:     false,
+        workshopDetail: null,
         kmExcepcion:    kmExcepcion,
         // Hora real del cierre — al sincronizar se guarda esta, no la del sync
         horaFin:        new Date().toTimeString().slice(0, 5),
@@ -8307,8 +8267,8 @@ async function confirmarCerrarJornada() {
     horasFinalIa:     horasFin.ia,
     horasFinalOrigen: horasFin.origen,
     fotoKmFinal:    fotoKmFinal,
-    inWorkshop:     enTaller,
-    workshopDetail: tallerTipo && workshopDetail ? `${tallerTipo}: ${workshopDetail}` : (workshopDetail || null),
+    inWorkshop:     false,
+    workshopDetail: null,
     kmExcepcion:    kmExcepcion,
   });
 
@@ -8924,7 +8884,7 @@ const _cfgTabMeta = {
   'tab-flota':       { title: 'Camiones', sub: 'Alta y administración de los vehículos de la flota.', action: 'openNuevoVehiculoModal()', importTipo: 'flota' },
   'tab-usuarios':    { title: 'Personal', sub: 'Alta y gestión de choferes, operadores y administración.', action: 'openNuevoUsuarioModal()', importTipo: 'usuarios' },
   'tab-planes':      { title: 'Planes de mantenimiento', sub: 'Catálogo de planes globales.', action: 'openAdminPlanModal()' },
-  'tab-mantenimiento':{ title: 'Mantenimiento', sub: 'Services vencidos y próximos de cada móvil.', action: null },
+  'tab-mantenimiento':{ title: 'Listas de mantenimiento', sub: 'Talleres, sistemas y trabajos que se eligen al cargar un arreglo.', action: null },
   'tab-mi-cuenta':   { title: 'Mi cuenta', sub: 'Datos de la cuenta actual.', action: null },
 };
 
@@ -8973,6 +8933,7 @@ function switchConfigTab(tabId) {
 // Ejemplo de cómo renderizar el catálogo de planes (la pestaña 3)
 async function cargarTablaAdminPlanes() {
   window.AuxiliosPlanesBase?.recargar?.();   // Camión › Planes de mantenimiento, si está abierto
+  window.AuxMantenimiento?.recargarPlanes?.(); // Mantenimiento › Planes y talleres
   const contenedor = document.getElementById('lista-admin-planes');
   if (!contenedor) return;
   contenedor.innerHTML = '⏳ Cargando catálogo...';
@@ -9553,6 +9514,15 @@ async function cargarMantenimientoTab() {
   const body = document.getElementById('cfg-mant-body');
   const stats = document.getElementById('cfg-mant-stats');
   if (!body) return;
+  // Mantenimiento v2: acá se editan las listas; los vencimientos se ven en la pantalla Mantenimiento.
+  if (window.AuxMantenimiento?.renderConfig) {
+    const filtros = document.querySelector('#tab-mantenimiento .cfg-rend-filtros');
+    if (filtros) filtros.style.display = 'none';
+    if (stats) stats.innerHTML = window.AuxMantenimiento.ver
+      ? '<p style="margin:0;color:var(--ax-text-3);font-size:13px">Los planes de service y estas listas están juntos en <button type="button" class="ax-btn ax-btn-sm" onclick="window.AuxMantenimiento.ver(\'planes\')">Mantenimiento › Planes y talleres</button></p>'
+      : '';
+    return window.AuxMantenimiento.renderConfig(body);
+  }
   body.innerHTML = '<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px">Cargando…</div>';
   if (stats) stats.innerHTML = '';
   try {
@@ -9699,13 +9669,16 @@ function openNuevoVehiculoModal() {
   if (warnEl) { warnEl.textContent = ''; warnEl.className = 'rem-warn-patente'; }
   _nvPrepararModal({
     titulo: 'Nuevo camión', sub: 'Cargá los datos del móvil para sumarlo a la flota.', boton: 'Registrar camión',
-    km: 'Kilometraje inicial *', horas: 'Horas de motor iniciales', ayudaKm: false, tipo: 'plancha'
+    km: 'Kilometraje inicial *', horas: 'Horas de motor iniciales', ayudaKm: false, tipo: 'grua'
   });
   openModal('modal-nuevo-vehiculo');
 }
 
 // Tipo de equipo: tarjetas que escriben en el input oculto #nv-tipo.
 function _nvElegirTipo(tipo) {
+  tipo = (window.AuxTiposMovil && AuxTiposMovil.code(tipo)) || tipo;
+  const cont = document.getElementById('nv-tipos');
+  if (cont && !cont.children.length && window.AuxTiposMovil) cont.innerHTML = AuxTiposMovil.tarjetas('_nvElegirTipo');
   const inp = document.getElementById('nv-tipo');
   if (inp) inp.value = tipo;
   document.querySelectorAll('#modal-nuevo-vehiculo [data-nv-tipo]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.nvTipo === tipo)));
@@ -9717,7 +9690,7 @@ function _nvPrepararModal({ titulo, sub, boton, km, horas, ayudaKm, tipo }) {
   set('nv-km-label', km); set('nv-horas-label', horas);
   const ayuda = document.getElementById('nv-km-help'); if (ayuda) ayuda.hidden = !ayudaKm;
   const errEl = document.getElementById('nv-modal-error'); if (errEl) errEl.style.display = 'none';
-  _nvElegirTipo(tipo || 'plancha');
+  _nvElegirTipo(tipo || 'grua');
   const modal = document.getElementById('modal-nuevo-vehiculo');
   if (modal) { document.body.appendChild(modal); modal.style.zIndex = '10000000'; }
 }
@@ -9795,20 +9768,8 @@ async function cargarTablaAdminFlota() {
     if (error) { contenedor.innerHTML = `<div style="color: var(--red);">Error al cargar: ${error.message}</div>`; return; }
     if (!vehiculos || vehiculos.length === 0) { contenedor.innerHTML = `<div style="padding: 30px; text-align: center;">No hay vehículos registrados.</div>`; return; }
 
-    const tipoBadgeClass = (t) => {
-      if (t === 'plancha')    return 'cfg-badge-plancha';
-      if (t === 'percha')     return 'cfg-badge-percha';
-      if (t === 'asistencia') return 'cfg-badge-asistencia';
-      if (t === 'pesado')     return 'cfg-badge-pesado';
-      return 'cfg-badge-tipo';
-    };
-    const tipoLabel = (t) => {
-      if (t === 'plancha')    return 'Plancha';
-      if (t === 'percha')     return 'Percha';
-      if (t === 'asistencia') return 'Asistencia';
-      if (t === 'pesado')     return 'Grúa pesada';
-      return t || 'Vehiculo';
-    };
+    const tipoBadgeClass = (t) => (window.AuxTiposMovil ? AuxTiposMovil.badge(t) : 'cfg-badge-tipo');
+    const tipoLabel = (t) => (window.AuxTiposMovil ? AuxTiposMovil.label(t) : (t || 'Vehiculo'));
     window._flotaCache = vehiculos;
     const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const activos = vehiculos.filter(v => v.status === 'active').length;
@@ -12467,7 +12428,7 @@ document.addEventListener('click', e => {
 const _CSV_SCHEMA = {
   flota: {
     title: '📥 Importar Flota desde CSV',
-    help: 'Subí un .csv o .xlsx con: <b>plate</b>, numero_interno, brand, model, year, <b>current_km</b>, current_hours, tipo_equipo.',
+    help: 'Subí un .csv o .xlsx con: <b>plate</b>, numero_interno, brand, model, year, <b>current_km</b>, current_hours, tipo_equipo (grua, pickup, pesado o uml).',
     required: ['plate', 'current_km'],
     columns: ['plate','numero_interno','brand','model','year','current_km','current_hours','tipo_equipo'],
     template: [
@@ -12700,7 +12661,7 @@ async function _csvImportarConfirm() {
       plate: o.plate, brand: o.brand || '', model: o.model || '',
       year: o.year, numero_interno: o.numero_interno || '',
       current_km: o.current_km, current_hours: o.current_hours || 0,
-      tipo_equipo: o.tipo_equipo || 'tractor', status: 'active'
+      tipo_equipo: (window.AuxTiposMovil && AuxTiposMovil.code(o.tipo_equipo)) || o.tipo_equipo || 'grua', status: 'active'
     }));
     const CHUNK = 50;
     for (let i = 0; i < payload.length; i += CHUNK) {
@@ -17286,6 +17247,8 @@ function alxIrRendiciones() {
 }
 
 function alxIrMantenimiento() {
+  // Los services vencidos se ven arriba de la pantalla Mantenimiento.
+  if (document.getElementById('screen-mantenimiento')) return goTo('mantenimiento');
   openSettingsHub('tab-mantenimiento'); // dispara cargarMantenimientoTab()
 }
 

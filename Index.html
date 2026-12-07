@@ -85,6 +85,7 @@
 <script id="auxilios-remito-addons-v2" src="/remito-addons-v2.js?v=camiones-v729-20261207" defer></script>
 <link rel="stylesheet" href="/remito-delivery-feedback.css?v=camiones-v729-20261207">
 <script src="/remito-delivery-feedback.js?v=camiones-v729-20261207" defer></script>
+<script src="ui/truck-types-v1.js?v=camiones-v729-20261207" defer></script>
 <script src="sigma.js?v=camiones-v729-20261207" defer></script>
 <link rel="stylesheet" href="driver-navigation.css?v=driver-nav-v560">
 <script src="driver-navigation.js?v=driver-nav-v560" defer></script>
@@ -477,27 +478,7 @@
 
       </div>
 
-      <!-- Toggle taller -->
-      <div id="cj-taller-toggle-row" onclick="toggleTaller()" style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--bg-darker);border:1px solid var(--border);border-radius:10px;cursor:pointer;transition:all 0.2s">
-        <div>
-          <div style="font-size:13px;font-weight:600">🔧 ¿Ingresó al taller hoy?</div>
-          <div style="font-size:11px;color:var(--muted);margin-top:1px">Activá si el móvil tuvo servicio técnico</div>
-        </div>
-        <div id="cj-taller-toggle" style="width:44px;height:24px;border-radius:12px;background:var(--border);position:relative;transition:background 0.2s;flex-shrink:0">
-          <div id="cj-taller-knob" style="position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left 0.2s"></div>
-        </div>
-      </div>
-
-      <!-- Detalle taller (expandible) -->
-      <div id="cj-taller-detalle" style="display:none">
-        <input type="hidden" id="cj-taller-tipo" value="">
-        <div id="cj-taller-opciones" class="workshop-options" role="group" aria-label="Tipo de trabajo en taller">
-          <button type="button" data-workshop-type="Mantenimiento" aria-pressed="false" onclick="seleccionarTipoTaller('Mantenimiento')">Mantenimiento</button>
-          <button type="button" data-workshop-type="Preventivo" aria-pressed="false" onclick="seleccionarTipoTaller('Preventivo')">Preventivo</button>
-          <button type="button" data-workshop-type="Repuestos" aria-pressed="false" onclick="seleccionarTipoTaller('Repuestos')">Repuestos</button>
-        </div>
-        <textarea class="form-input" id="cj-workshop-detail" placeholder="Detalle del trabajo realizado..." rows="2"></textarea>
-      </div>
+      <!-- La pregunta del taller se sacó: los arreglos se cargan en Mantenimiento (maintenance-v2.js). -->
 
     </div>
 
@@ -871,6 +852,7 @@
             <button type="button" class="ftab" data-sec="tendencia" onclick="dashxSeccion('tendencia',this)">Tendencia</button>
             <button type="button" class="ftab" data-sec="operaciones" onclick="dashxSeccion('operaciones',this)">Operaciones</button>
             <button type="button" class="ftab" data-sec="flota" onclick="dashxSeccion('flota',this)">Salud de la flota</button>
+            <button type="button" class="ftab" id="dashx-tab-mantenimiento" data-sec="mantenimiento" onclick="dashxSeccion('mantenimiento',this)" hidden>Mantenimiento</button>
           </div>
         </div>
 
@@ -1069,6 +1051,11 @@
               <div id="dashx-flota-tabla"></div>
             </div>
           </div>
+        </div>
+        <!-- SECCIÓN 4 · MANTENIMIENTO (Resumen de gasto y rendimiento; lo monta maintenance-v2.js) -->
+        <div class="dashx-body" id="dashx-sec-mantenimiento" hidden>
+          <div class="dashx-loading" id="dashx-loading-mantenimiento"><div class="dashx-loading-inner">Cargando mantenimiento…</div></div>
+          <div id="dashx-mtto-host" class="mtto-panel"></div>
         </div>
 
       </div>
@@ -2887,7 +2874,7 @@
         <button class="cfg-nav-item active" data-tab="tab-flota" onclick="switchConfigTab('tab-flota')"><span class="cfg-nav-dot"></span>Flota</button>
         <button class="cfg-nav-item" data-tab="tab-usuarios" onclick="switchConfigTab('tab-usuarios')"><span class="cfg-nav-dot"></span>Personal</button>
         <button class="cfg-nav-item" data-tab="tab-planes" onclick="switchConfigTab('tab-planes')"><span class="cfg-nav-dot"></span>Catálogo de Planes</button>
-        <button class="cfg-nav-item" data-tab="tab-mantenimiento" onclick="switchConfigTab('tab-mantenimiento')"><span class="cfg-nav-dot"></span>Mantenimiento</button>
+        <button class="cfg-nav-item" data-tab="tab-mantenimiento" onclick="switchConfigTab('tab-mantenimiento')"><span class="cfg-nav-dot"></span>Listas de mantenimiento</button>
         <button class="cfg-nav-item" data-tab="tab-mi-cuenta" onclick="switchConfigTab('tab-mi-cuenta')"><span class="cfg-nav-dot"></span>Mi cuenta</button>
       </nav>
     </div>
@@ -2959,13 +2946,8 @@
       </section>
       <section class="nv-section">
         <h4>Tipo de equipo *</h4>
-        <input type="hidden" id="nv-tipo" value="plancha">
-        <div class="nv-tipos" role="group" aria-label="Tipo de equipo">
-          <button type="button" data-nv-tipo="plancha" aria-pressed="true" onclick="_nvElegirTipo('plancha')"><b>Plancha</b><small>Cama hidráulica</small></button>
-          <button type="button" data-nv-tipo="percha" aria-pressed="false" onclick="_nvElegirTipo('percha')"><b>Percha</b><small>Pescante o tenedor</small></button>
-          <button type="button" data-nv-tipo="asistencia" aria-pressed="false" onclick="_nvElegirTipo('asistencia')"><b>Asistencia</b><small>Ligera o taller móvil</small></button>
-          <button type="button" data-nv-tipo="pesado" aria-pressed="false" onclick="_nvElegirTipo('pesado')"><b>Grúa pesada</b><small>Rotativa o de izaje</small></button>
-        </div>
+        <input type="hidden" id="nv-tipo" value="grua">
+        <div class="nv-tipos" id="nv-tipos" role="group" aria-label="Tipo de equipo"></div>
       </section>
       <section class="nv-section">
         <h4>Vehículo</h4>

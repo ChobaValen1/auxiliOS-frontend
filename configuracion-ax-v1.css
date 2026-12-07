@@ -299,7 +299,8 @@
 #modal-nuevo-vehiculo .form-input:focus { outline: none; border-color: var(--ax-accent); box-shadow: var(--ax-focus); }
 #modal-nuevo-vehiculo .rem-warn-patente:empty { display: none; }
 #modal-nuevo-vehiculo .nv-tipos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-#modal-nuevo-vehiculo .nv-tipos button { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-bg); color: var(--ax-text); font-family: var(--ax-font); text-align: left; cursor: pointer; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease); }
+#modal-nuevo-vehiculo .nv-tipos img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--ax-surface-2); margin-bottom: 6px; pointer-events: none; }
+#modal-nuevo-vehiculo .nv-tipos button { display: grid; align-content: start; gap: 2px; padding: 10px 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-bg); color: var(--ax-text); font-family: var(--ax-font); text-align: left; cursor: pointer; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease); }
 #modal-nuevo-vehiculo .nv-tipos button:hover { border-color: var(--ax-text-3); }
 #modal-nuevo-vehiculo .nv-tipos button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 #modal-nuevo-vehiculo .nv-tipos b { font-size: var(--ax-fs-md); font-weight: var(--ax-fw-semibold); }
