@@ -5,7 +5,7 @@ const ctx={exports:{}};vm.runInNewContext(ts.transpileModule(source,{compilerOpt
 test('overview has a single floating register action; submodules keep their canonical buttons',()=>{
  const ui=fs.readFileSync('motion-ui/src/driver-truck.tsx','utf8'),html=fs.readFileSync('Index.html','utf8');
  assert.equal((ui.match(/className="dtr-fab"/g)||[]).length,1);assert.doesNotMatch(ui,/className="dtr-card-actions"/);
- for(const [module,action] of [['combustible','openFuelModal'],['neumaticos','openNeumaticosModal'],['mantenimiento','openServiceModal']]){
+ for(const [module,action] of [['combustible','openFuelModal'],['mantenimiento','openServiceModal']]){
   const section=html.slice(html.indexOf('id="camion-sub-'+module+'"'));assert.ok(section.indexOf('onclick="'+action+'()"')>=0);
  }
  assert.match(ui,/createPortal/);assert.match(ui,/observer.disconnect/);assert.match(ui,/classList.contains\("active"\)/);
@@ -39,7 +39,7 @@ test('green requires confirmed healthy data and an unknown plan cannot hide behi
 test('canonical UI is driver-only, existing forms and admin fallback are preserved',()=>{
  const s=fs.readFileSync('sigma.js','utf8'),ui=fs.readFileSync('motion-ui/src/driver-truck.tsx','utf8');
  assert.match(s,/PERFIL_USUARIO\?\.roles\?\.name === 'chofer' && _truckActual\?\.truck_id && window.AuxiliosTruckUI/);
- assert.match(ui,/app.openFuelModal/);assert.match(ui,/app.openNeumaticosModal/);assert.match(ui,/app.openServiceModal/);assert.match(ui,/app\._abrirSubCamion/);
+ assert.match(ui,/app.openFuelModal/);assert.match(ui,/app.openServiceModal/);assert.match(ui,/app\._abrirSubCamion/);
  assert.match(s,/eq\('driver_id',driverId\)\.eq\('log_id',logId\)/);
  assert.match(s,/window\.AuxiliosTruckUI\?\.clear\(\)/);
  assert.doesNotMatch(ui,/En revisión|Resuelta|Operaciones recibió|nivel del tanque/i);

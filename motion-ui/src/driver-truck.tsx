@@ -2,9 +2,9 @@ import * as React from "react";
 import {createRoot,type Root} from "react-dom/client";
 import {createPortal} from "react-dom";
 import {motion,MotionConfig,useReducedMotion,useDragControls} from "motion/react";
-import {maintenance,controlSummary,latestFuel,number,type TruckModel,type Report} from "./driver-truck-model";
+import {maintenance,latestFuel,number,type TruckModel,type Report} from "./driver-truck-model";
 import "./driver-truck.css";
-type App=Window&{AuxiliosTruckUI?:{render:(node:HTMLElement,data:TruckModel)=>void;clear:()=>void};_renderCamionCards?:()=>void;openFuelModal?:()=>void;openNeumaticosModal?:()=>void;openServiceModal?:()=>Promise<void>;abrirModalIncidente?:()=>void;_abrirSubCamion?:(id:string)=>void;cargarScreenCamion?:()=>Promise<void>};
+type App=Window&{AuxiliosTruckUI?:{render:(node:HTMLElement,data:TruckModel)=>void;clear:()=>void};_renderCamionCards?:()=>void;openFuelModal?:()=>void;openServiceModal?:()=>Promise<void>;abrirModalIncidente?:()=>void;_abrirSubCamion?:(id:string)=>void;cargarScreenCamion?:()=>Promise<void>};
 const app=window as App;
 function Icon({name}:{name:string}){return <svg className="ax-icon" aria-hidden="true"><use href={"/ui/icons.svg#"+name}/></svg>}
 const date=(v?:string)=>{if(!v)return "Sin fecha";const d=new Date(v.length===10?v+"T12:00:00":v);return Number.isFinite(d.getTime())?d.toLocaleDateString("es-AR",{day:"numeric",month:"short"}):"Sin fecha"};
@@ -50,7 +50,6 @@ function QuickActions({onClose}:{onClose:()=>void}){
    <motion.div className="dtr-sheet" initial={{y:reduce?0:30,opacity:0}} animate={{y:0,opacity:1}} transition={{type:"spring",duration:reduce?0:.32,bounce:.08}}>
      <header><h3 id="dtr-quick-title">Acciones rápidas</h3><button type="button" aria-label="Cerrar acciones rápidas" onClick={onClose}><Icon name="x"/></button></header>
      <div className="dtr-quick-options">
-       <button type="button" onClick={()=>choose(()=>app.openNeumaticosModal?.())}><span className="dtr-icon"><Icon name="clipboard-check"/></span><strong>Registrar chequeo</strong><Icon name="chevron-right"/></button>
        <button type="button" onClick={()=>choose(()=>app.openFuelModal?.())}><span className="dtr-icon"><Icon name="fuel"/></span><strong>Cargar combustible</strong><Icon name="chevron-right"/></button>
        <button type="button" onClick={()=>choose(()=>{void app.openServiceModal?.()})}><span className="dtr-icon"><Icon name="wrench"/></span><strong>Registrar mantenimiento</strong><Icon name="chevron-right"/></button>
      </div>
@@ -72,7 +71,7 @@ function Reports({data,onClose}:{data:TruckModel;onClose:()=>void}){
 }
 function Truck({data}:{data:TruckModel}){
  const [reports,showReports]=React.useState(false),[quick,showQuick]=React.useState(false),[refreshing,refresh]=React.useState(false),[error,setError]=React.useState(false),[reportsVersion,bumpReports]=React.useState(0);
- const reduce=useReducedMotion(),truck=data.truck,mant=maintenance(data.plans),control=controlSummary(data.control),fuel=latestFuel(data.fuel);
+ const reduce=useReducedMotion(),truck=data.truck,mant=maintenance(data.plans),fuel=latestFuel(data.fuel);
  React.useEffect(()=>{showReports(false);showQuick(false)},[data.identity]);
  React.useEffect(()=>{const update=()=>bumpReports(n=>n+1);window.addEventListener("auxilios:truck-report-saved",update);return()=>window.removeEventListener("auxilios:truck-report-saved",update)},[]);
  const open=(id:string)=>app._abrirSubCamion?.("camion-sub-"+id);
@@ -86,7 +85,6 @@ function Truck({data}:{data:TruckModel}){
    </motion.section>
    <div className="dtr-section-title"><h3>Estado de la unidad</h3><small>Jornada · {date(data.logDate)}</small></div>
    <div className="dtr-cards">
-     <Card icon="disc" title="Neumáticos y frenos" detail={control.detail} status={control.status} tone={control.tone} onOpen={()=>open("neumaticos")}/>
      <Card icon="wrench" title="Mantenimiento" detail={mant.title} meta={mant.detail} status={mant.status} tone={mant.tone} progress={mant.progress} onOpen={()=>open("mantenimiento")}/>
      <Card icon="fuel" title="Combustible" detail={fuel?number(fuel.liters)+" L · "+date(fuel.fuel_date):"Sin cargas en esta jornada"} status={fuel?"Con registro":"Sin cargas"} onOpen={()=>open("combustible")}/>
    </div>

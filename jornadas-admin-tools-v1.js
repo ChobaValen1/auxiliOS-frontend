@@ -213,7 +213,6 @@
       body:`${alertBox('warn','triangle-alert','<b>Esta acción cambia el estado a Cerrada.</b> KM final y hora fin pasan a ser datos de cierre, se actualiza el odómetro del móvil y se recalculan los derivados correspondientes.')}
         <section class="jat-section"><h3>Antes de cerrar</h3><ul class="jat-checks">
           ${row(nTrips>0?true:null,nTrips>0?'circle-check':'info','Servicios',nTrips>0?`${nTrips} ${nTrips===1?'remito':'remitos'}`:'Sin remitos en la jornada')}
-          ${row(det?.tire_check?true:false,det?.tire_check?'circle-check':'triangle-alert','Control de neumáticos y frenos',det?.tire_check?'Cargado':'El chofer no lo cargó')}
           ${row(det?.rendicion?true:false,det?.rendicion?'circle-check':'triangle-alert','Rendición',esc(renditionMessage))}
           ${row(null,'fuel','Combustible',nFuel?`${nFuel} ${nFuel===1?'carga':'cargas'}`:'Sin cargas')}
           ${row(null,'triangle-alert','Incidentes',nInc?`${nInc} registrado${nInc===1?'':'s'}`:'Sin incidentes')}
@@ -407,7 +406,6 @@
     state.current=det;installFooterActions();
     const serviceItems=[...(cardByTitle('servicios')?.querySelectorAll('.jd-item')||[])];serviceItems.forEach((el,i)=>{if(det.trips?.[i])makeClickable(el,()=>openRemitoCanonical(det.trips[i]),det.trips[i].no_remito?'Abrir servicio →':'Abrir Remito admin →');});
     const fuelItems=[...(cardByTitle('combustible')?.querySelectorAll('.jd-item')||[])];fuelItems.forEach((el,i)=>{if(det.fuel_records?.[i])makeClickable(el,()=>openFleetCanonical('combustible',det.log?.truck_id,det.fuel_records[i].fuel_id),'Abrir →');});
-    const tireCard=cardByTitle('neumáticos');if(det.tire_check&&tireCard)makeClickable(tireCard,()=>openFleetCanonical('neumaticos',det.log?.truck_id),'Abrir Checklist →');
     const rendCard=cardByTitle('rendición');if(det.rendicion&&rendCard)makeClickable(rendCard,()=>openRenditionCanonical(det.rendicion),'Abrir Rendición →');
   }
   function install(){

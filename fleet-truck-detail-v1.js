@@ -3,7 +3,7 @@
    Administración y Supervisión ven el camión en una sola pantalla: arriba los
    datos del móvil (tipo, chofer y jornada, km actuales y del mes), cuatro
    tarjetas de resumen con el mismo lenguaje corto de la flota (Service,
-   Documentación, Neumáticos y frenos, Combustible) y debajo una pestaña por
+   Documentación, Combustible) y debajo una pestaña por
    tema, más Historial (todo en una línea de tiempo). Tocar una tarjeta abre su
    pestaña. Mantenimiento estima la fecha de cada service con los km por día;
    Combustible muestra cuánto rinde cada carga (km/l). La documentación obligatoria que el
@@ -15,10 +15,9 @@
   'use strict';
 
   var st = { id: null, t: null, planes: [], services: [], fuel: [], fuelAll: [], fuelView: 'active', fuelPage: 1, fuelFilters: {}, tires: [], docs: [], logs: [], tab: 'mantenimiento', cargando: false, error: '', cerradoAt: 0 };
-  var TABS = [['mantenimiento', 'Mantenimiento'], ['documentacion', 'Documentación'], ['neumaticos', 'Neumáticos y frenos'], ['combustible', 'Combustible'], ['historial', 'Historial']];
+  var TABS = [['mantenimiento', 'Mantenimiento'], ['documentacion', 'Documentación'], ['combustible', 'Combustible'], ['historial', 'Historial']];
   var TIPO = { plancha: 'Plancha', asistencia: 'Asistencia', pesado: 'Pesado' };
-  var MODALES = ['modal-combustible', 'modal-neumaticos', 'modal-service-log', 'modal-asignar-plan', 'modal-upload-truck-doc', 'fuel-edit-admin'];
-  var COND = { bueno: 'Bueno', regular: 'Regular', malo: 'Malo' };
+  var MODALES = ['modal-combustible', 'modal-service-log', 'modal-asignar-plan', 'modal-upload-truck-doc', 'fuel-edit-admin'];
   var PAGO = { efectivo: 'Efectivo', transferencia: 'Transferencia', app: 'App', tarjeta: 'Tarjeta' };
 
   function ico(name) { return '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#' + name + '"/></svg>'; }
@@ -111,13 +110,6 @@
     return Object.assign(f, { txt: 'Vigente hasta ' + fecha(d.expiry_date), tono: '' });
   }
 
-  function neumaticosEstado(t, ultimo, today) {
-    if (!ultimo) return { txt: 'Sin controles registrados', tono: t && t.log_id ? 'alerta' : '' };
-    var malo = ultimo.tire_condition === 'malo' || ultimo.brake_condition === 'malo';
-    if (malo) return { txt: 'Neumáticos ' + (COND[ultimo.tire_condition] || '—') + ' · Frenos ' + (COND[ultimo.brake_condition] || '—'), tono: 'critico' };
-    if (t && t.log_id && ultimo.check_date !== today) return { txt: 'Falta el control de hoy', tono: 'alerta' };
-    return { txt: 'Neumáticos ' + (COND[ultimo.tire_condition] || '—') + ' · Frenos ' + (COND[ultimo.brake_condition] || '—'), tono: '' };
-  }
 
   /* Tarjetas de resumen: el mismo lenguaje corto que la tabla de flota. */
   function resumenService(planes) {
@@ -137,12 +129,6 @@
     if (falta.length) return { txt: txt, tono: 'alerta', sub: 'Falta ' + corto(falta) };
     if (otros.length) return { txt: txt, tono: 'alerta', sub: otros.map(function (f) { return (obligatorios()[f.code] || f.nombre) + ' ' + f.txt.toLowerCase(); }).join(', ') };
     return { txt: txt, tono: '' };
-  }
-  function resumenNeumaticos(t, tires) {
-    var u = (tires || [])[0];
-    var fila = { log_id: t && t.log_id, tire_date: u && u.check_date, tire_condition: u && u.tire_condition, brake_condition: u && u.brake_condition };
-    if (F().neumaticos) return F().neumaticos(fila);
-    return { txt: u ? 'Control del ' + fecha(u.check_date) : 'Sin controles', tono: '' };
   }
   function resumenCombustible(fuel, today) {
     var u = (fuel || [])[0];
@@ -393,21 +379,6 @@
     } catch (e) { if (typeof toast === 'function') toast(e.message || 'No se pudo exportar combustible', 'error'); }
   }
 
-  function neumaticos() {
-    var ult = (st.tires || [])[0];
-    var e = neumaticosEstado(st.t, ult, hoy());
-    var cab = '<div class="ftd-estado">' + val(e.txt, e.tono) + (ult ? '<small>Último control: ' + fecha(ult.check_date) + (ult.pressure_psi ? ' · ' + esc(ult.pressure_psi) + ' PSI' : '') + '</small>' : '') + '</div>';
-    var lista = (st.tires || []).slice(0, 6);
-    var tabla = lista.length
-      ? '<table class="ftd-table"><thead><tr><th>Fecha</th><th>Neumáticos</th><th>Frenos</th><th>Notas</th></tr></thead><tbody>' +
-        lista.map(function (c) {
-          var m = function (v) { return v === 'malo' ? val(COND[v], 'critico') : esc(COND[v] || '—'); };
-          return '<tr><td>' + fecha(c.check_date) + '</td><td>' + m(c.tire_condition) + '</td><td>' + m(c.brake_condition) + '</td><td class="ftd-notas">' + esc(c.notes || '') + '</td></tr>';
-        }).join('') + '</tbody></table>'
-      : '';
-    return seccion('neumaticos', 'Neumáticos y frenos', [boton('neumaticos', ico('plus') + 'Control')], cab + tabla);
-  }
-
   function historialPanel() {
     var ev = historial({ fuel: st.fuel, tires: st.tires, services: st.services, docs: st.docs, logs: st.logs });
     var lista = ev.slice(0, 40), ultimo = null;
@@ -461,15 +432,14 @@
     var res = {
       mantenimiento: resumenService(st.planes),
       documentacion: resumenDocs(st.docs, today),
-      neumaticos: resumenNeumaticos(t, st.tires),
       combustible: resumenCombustible(st.fuel, today)
     };
-    var panel = { mantenimiento: mantenimiento, documentacion: documentacion, combustible: combustible, neumaticos: neumaticos, historial: historialPanel }[st.tab] || mantenimiento;
+    var panel = { mantenimiento: mantenimiento, documentacion: documentacion, combustible: combustible, historial: historialPanel }[st.tab] || mantenimiento;
     cont.innerHTML =
       '<div class="ftd">' + cab +
         '<div class="ftd-cards">' +
           tarjeta('mantenimiento', 'Service', res.mantenimiento) + tarjeta('documentacion', 'Documentación', res.documentacion) +
-          tarjeta('neumaticos', 'Neumáticos y frenos', res.neumaticos) + tarjeta('combustible', 'Combustible', res.combustible) +
+          tarjeta('combustible', 'Combustible', res.combustible) +
         '</div>' +
         '<div class="ftd-tabs" role="tablist">' + TABS.map(function (x) {
           var r = res[x[0]];
@@ -507,7 +477,7 @@
     try { return (_flotaAdmin || []).find(function (x) { return Number(x.truck_id) === Number(id); }) || null; } catch (e) { return null; }
   }
 
-  /* opts.seccion ('combustible', 'neumaticos', …) lleva a esa sección; opts.carga resalta esa carga. */
+  /* opts.seccion ('combustible', 'historial', …) lleva a esa sección; opts.carga resalta esa carga. */
   async function abrir(id, opts) {
     opts = opts || {};
     var t = buscar(id);
@@ -529,7 +499,7 @@
       var d = await datos(t.truck_id);
       if (st.id !== Number(id)) return;
       Object.assign(st, d);
-      try { _camionPlanes = d.planes; _camionHistorial = d.services; _camionCombustible = d.fuel; _camionNeumaticos = d.tires[0] || null; } catch (e) { /* sin globales */ }
+      try { _camionPlanes = d.planes; _camionHistorial = d.services; _camionCombustible = d.fuel; } catch (e) { /* sin globales */ }
     } catch (e) {
       st.error = 'No se pudo cargar el camión: ' + ((e && e.message) || e);
     }
@@ -617,7 +587,6 @@
     }
     if (a === 'plan' && typeof openPlanModal === 'function') return openPlanModal();
     if (a === 'carga' && typeof openFuelModal === 'function') return openFuelModal();
-    if (a === 'neumaticos' && typeof openNeumaticosModal === 'function') return openNeumaticosModal();
     if (a === 'editar-carga' && typeof global.editarCargaCombustibleAdmin === 'function') return global.editarCargaCombustibleAdmin(Number(b.getAttribute('data-id')));
     if (a === 'doc') return subirDoc(b.getAttribute('data-code'));
     if (a === 'quitar-plan' && typeof desactivarPlanUI === 'function') return desactivarPlanUI(Number(b.getAttribute('data-id')));
@@ -666,8 +635,8 @@
     abierto: function () { return st.id; },
     _test: {
       set: function (s) { st = Object.assign(st, s); },
-      planEstado: planEstado, planAvance: planAvance, planCadencia: planCadencia, docsLista: docsLista, neumaticosEstado: neumaticosEstado,
-      resumenService: resumenService, resumenDocs: resumenDocs, resumenNeumaticos: resumenNeumaticos, resumenCombustible: resumenCombustible,
+      planEstado: planEstado, planAvance: planAvance, planCadencia: planCadencia, docsLista: docsLista, 
+      resumenService: resumenService, resumenDocs: resumenDocs, resumenCombustible: resumenCombustible,
       kmMes: kmMes, kmPorDia: kmPorDia, estimarService: estimarService, rendimientos: rendimientos, consumoAlto: consumoAlto, historial: historial,
       combustibleMes: combustibleMes, gastoMantenimiento: gastoMantenimiento, fuelTotales: fuelTotales, fuelAnulado: fuelAnulado, fuelFiltradas: fuelFiltradas, exportFuel: exportFuel, combustible: combustible, mantenimiento: mantenimiento
     }

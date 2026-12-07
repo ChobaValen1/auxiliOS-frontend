@@ -3358,7 +3358,6 @@ function openModal(id) {
   const hora = now.toTimeString().slice(0,5);
 
   const autoDateFields = {
-    'modal-neumaticos':   ['neu-fecha'],
     'modal-service-log':  ['sl-fecha'],
     'modal-plan':         [],
     'modal-combustible':  [],
@@ -3492,8 +3491,7 @@ function wireButtons() {
     '+ Nuevo plan':        () => openPlanModal(),
     '+ Registrar service': () => openServiceModal(),
     '+ Agregar service':   () => openServiceModal(),
-    '+ Nuevo registro':    () => openModal('modal-nuevo-registro'),
-    '+ Registrar':         () => openNeumaticosModal()
+    '+ Nuevo registro':    () => openModal('modal-nuevo-registro')
   };
 
   // 3. Recorremos los botones una sola vez
@@ -3687,7 +3685,6 @@ if (_avCargaTipo) _avCargaTipo.addEventListener('change', function(e) {
 // ── MÓDULO CAMIÓN ─────────────────────────────
 let _truckActual        = null;
 let _camionCombustible  = [];
-let _camionNeumaticos   = null;
 let _camionPlanes       = [];
 let _camionHistorial    = [];
 let _camionLogDate      = null;
@@ -3751,7 +3748,6 @@ async function cargarScreenCamion() {
   if (esAdmin) {
     _truckActual       = null;
     _camionCombustible = [];
-    _camionNeumaticos  = null;
     _camionPlanes      = [];
     _camionHistorial   = [];
     _camionLogDate     = null;
@@ -3780,7 +3776,6 @@ async function cargarScreenCamion() {
     }
     _truckActual       = null;
     _camionCombustible = [];
-    _camionNeumaticos  = null;
     _camionPlanes      = [];
     _camionHistorial   = [];
     _renderCamionSinJornada();
@@ -3789,9 +3784,8 @@ async function cargarScreenCamion() {
 
   const jActiva = _jornadasAbiertasCache?.[0] || {};
   const fnOnline = async () => {
-    const [combustible, ultimoControl, services, planes] = await Promise.all([
+    const [combustible, services, planes] = await Promise.all([
       cargarCombustible(truckId),
-      cargarUltimoControlNeumaticos(truckId),
       cargarHistorialServices(truckId),
       cargarPlanesDetalleOptimizados(truckId),
     ]);
@@ -3801,7 +3795,6 @@ async function cargarScreenCamion() {
       logDate:       _camionLogDate,
       jActiva:       { km_inicio: jActiva.km_inicio ?? null, km_final: jActiva.km_final ?? null },
       combustible:   combustible || [],
-      ultimoControl: ultimoControl || null,
       services:      services || [],
       planes:        planes || [],
     };
@@ -3847,7 +3840,6 @@ function _renderCamionChoferDatos(d) {
   _camionCombustible = _camionLogDate
     ? (d.combustible || []).filter(r => r.fuel_date >= _camionLogDate)
     : (d.combustible || []);
-  _camionNeumaticos  = (!_camionLogDate || d.ultimoControl?.check_date >= _camionLogDate) ? d.ultimoControl : null;
   _camionPlanes      = d.planes || [];
   _camionHistorial   = d.services || [];
 
@@ -3918,7 +3910,6 @@ function _renderCamionCards() {
       identity: String(driverId || '') + ':' + String(logId || '') + ':' + String(_truckActual.truck_id),
       truck: {..._truckActual, current_km: _truckActual.current_km ?? journey?.km_inicio ?? null},
       logDate: _camionLogDate,
-      control: _camionNeumaticos,
       fuel: _camionCombustible,
       plans: _camionPlanes,
       loadReports: async () => {
@@ -3936,18 +3927,6 @@ function _renderCamionCards() {
   }
 
   const esChofer = PERFIL_USUARIO?.roles?.name === 'chofer';
-
-  // ── Estado Neumáticos ──
-  const neuOk    = !!_camionNeumaticos;
-  const neuLabel = { bueno: 'Bueno', regular: 'Regular', malo: 'Malo' };
-  const neuColor = neuOk
-    ? (_camionNeumaticos.tire_condition === 'bueno' ? '#4ade80'
-      : _camionNeumaticos.tire_condition === 'regular' ? '#f59e0b' : '#ef4444')
-    : '#ef4444';
-  const neuStatus = neuOk
-    ? `${neuLabel[_camionNeumaticos.tire_condition] || '—'} · ${neuLabel[_camionNeumaticos.brake_condition] || '—'} frenos`
-    : '⚠ Sin control hoy';
-  const neuBorder = neuOk ? '#f59e0b' : (esChofer ? '#ef4444' : '#f59e0b');
 
   // ── Estado Combustible ──
   const totalLitros = _camionCombustible.reduce((s, r) => s + (r.liters || 0), 0);
@@ -3990,8 +3969,6 @@ function _renderCamionCards() {
 
   // Sólo el chofer ve estas tarjetas: Administración y Supervisión usan el detalle nuevo.
   let html = '';
-  html += mkCard('🔧','Neumáticos & Frenos', neuStatus, neuColor, neuBorder,
-    '+ Registrar','#ef4444','#fff','openNeumaticosModal()','camion-sub-neumaticos');
   html += mkCard('⛽','Combustible', combStatus, combColor,'#3b82f6',
     '+ Cargar','#3b82f6','#fff','openFuelModal()','camion-sub-combustible');
   html += mkCard('🔩','Mantenimiento', mantStatus, mantColor,'#4ade80',
@@ -4001,7 +3978,6 @@ function _renderCamionCards() {
 
 const _CAMION_SUBS = [
   'camion-sub-combustible',
-  'camion-sub-neumaticos',
   'camion-sub-mantenimiento',
 ];
 
@@ -4025,7 +4001,6 @@ function _abrirSubCamion(subId) {
   if (target) target.style.display = '';
 
   if (subId === 'camion-sub-combustible')   _renderSubCombustible();
-  if (subId === 'camion-sub-neumaticos')    _renderSubNeumaticos();
   if (subId === 'camion-sub-mantenimiento') _renderSubMantenimiento();
 }
 
@@ -4119,60 +4094,6 @@ function _renderCombustibleList(data, esChofer) {
       }).join('')}
     </tbody>
   </table>`;
-}
-
-function _renderSubNeumaticos() {
-  const body = document.getElementById('camion-sub-neumaticos-body');
-  if (!body) return;
-
-  if (!_camionNeumaticos) {
-    body.innerHTML = `
-      <div class="card" style="text-align:center;padding:30px">
-        <div style="font-size:32px;margin-bottom:8px">🔧</div>
-        <div style="color:var(--muted);font-size:13px">Sin control registrado en esta jornada</div>
-        <div style="color:var(--muted);font-size:11px;margin-top:6px">
-          Registrá el estado antes de arrancar
-        </div>
-      </div>`;
-    return;
-  }
-
-  const d          = _camionNeumaticos;
-  const pillClass  = { bueno: 'pill-green', regular: 'pill-amber', malo: 'pill-red' };
-  const pillLabel  = { bueno: 'Bueno', regular: 'Regular', malo: 'Malo' };
-  const fecha      = new Date(d.check_date + 'T12:00:00')
-    .toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' });
-
-  body.innerHTML = `
-    <div class="card">
-      <div class="card-label" style="margin-bottom:12px">Control de esta jornada</div>
-      <div style="display:flex;flex-direction:column;gap:10px">
-        <div style="display:flex;align-items:center;justify-content:space-between;
-          padding:10px 12px;background:var(--bg);border-radius:7px;border:1px solid var(--border)">
-          <div style="font-size:12px">Neumáticos</div>
-          <div style="display:flex;align-items:center;gap:8px">
-            ${d.pressure_psi
-              ? `<span style="font-family:'DM Mono';font-size:11px;color:var(--muted)">${d.pressure_psi} PSI</span>`
-              : ''}
-            <span class="pill ${pillClass[d.tire_condition] || 'pill-muted'}">
-              ${pillLabel[d.tire_condition] || '—'}
-            </span>
-          </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;
-          padding:10px 12px;background:var(--bg);border-radius:7px;border:1px solid var(--border)">
-          <div style="font-size:12px">Frenos</div>
-          <span class="pill ${pillClass[d.brake_condition] || 'pill-muted'}">
-            ${pillLabel[d.brake_condition] || '—'}
-          </span>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;
-          padding:10px 12px;background:var(--bg);border-radius:7px;border:1px solid var(--border)">
-          <div style="font-size:12px">Fecha</div>
-          <span style="font-size:12px;font-family:'DM Mono';color:var(--muted)">${fecha}</span>
-        </div>
-      </div>
-    </div>`;
 }
 
 // Mantenimiento v2 (maintenance-v2.js): el chofer carga cualquier arreglo del camión con la ficha estándar.
@@ -4589,7 +4510,8 @@ if (typeof obRegistrarHandler === 'function') {
     return {};
   });
 
-  // Control de neumáticos: reusa registrarControlNeumaticos() (supabase.js).
+  // Control de neumáticos: ya no se pide (2026-12-07), pero este handler queda para que se
+  // sincronicen los controles que hayan quedado en la cola de un teléfono. Reusa registrarControlNeumaticos().
   // El log_id TMP-* ya llega remapeado por obSync (dependeDe).
   // Idempotencia: tire_checks NO tiene created_at_device. Clave elegida:
   //   - con jornada → log_id + check_date (hay a lo sumo un control por jornada
@@ -5166,149 +5088,6 @@ async function guardarCombustible() {
   } finally { _setFuelBusy(''); }
 }
 
-// ── NEUMÁTICOS & FRENOS ───────────────────────
-function seleccionarCondicion(id, value) {
-  if (!['neu-cond','neu-frenos'].includes(id) || !['','bueno','regular','malo'].includes(value)) return;
-  document.getElementById(id).value = value;
-  document.querySelectorAll('[data-condition="'+id+'"]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.value === value)));
-}
-function openNeumaticosModal() {
-  if (!_truckActual?.truck_id) { toast('No hay un camión activo para esta jornada', 'error'); return; }
-  const info = document.getElementById('neu-camion-info');
-  if (info) info.textContent = `${_truckActual.plate || '—'} · ${_truckActual.brand || ''} ${_truckActual.model || ''}`;
-  const fecha = document.getElementById('neu-fecha');
-  if (fecha) fecha.value = new Date().toISOString().slice(0, 10);
-  ['neu-cond','neu-frenos'].forEach(id => seleccionarCondicion(id, ''));
-  ['neu-notas'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
-  _modalError('neu-error', '');
-  openModal('modal-neumaticos');
-}
-
-function renderUltimoControlNeumaticos(data) {
-  const pillClass = { bueno:'pill-green', regular:'pill-amber', malo:'pill-red' };
-  const pillLabel = { bueno:'Bueno', regular:'Regular', malo:'Malo' };
-
-  const condEl   = document.getElementById('neu-display-cond');
-  const frenosEl = document.getElementById('neu-display-frenos');
-  const psiEl    = document.getElementById('neu-display-psi');
-  const fechaEl  = document.getElementById('neu-display-fecha');
-  const tireStatus = document.getElementById('camion-tire-status');
-
-  if (!data) {
-    if (condEl)   { condEl.className = 'pill pill-muted'; condEl.textContent = '—'; }
-    if (frenosEl) { frenosEl.className = 'pill pill-muted'; frenosEl.textContent = '—'; }
-    if (psiEl)    psiEl.textContent = '—';
-    if (fechaEl)  fechaEl.textContent = 'Sin registros';
-    if (tireStatus) tireStatus.textContent = '—';
-    return;
-  }
-
-  if (condEl)   { condEl.className = `pill ${pillClass[data.tire_condition] || 'pill-muted'}`; condEl.textContent = pillLabel[data.tire_condition] || '—'; }
-  if (frenosEl) { frenosEl.className = `pill ${pillClass[data.brake_condition] || 'pill-muted'}`; frenosEl.textContent = pillLabel[data.brake_condition] || '—'; }
-  if (psiEl)    psiEl.textContent = data.pressure_psi ? `${data.pressure_psi} PSI` : '—';
-  if (fechaEl)  fechaEl.textContent = new Date(data.check_date + 'T12:00:00').toLocaleDateString('es-AR', { day:'2-digit', month:'short', year:'numeric' });
-  if (tireStatus) {
-    tireStatus.textContent = pillLabel[data.tire_condition] || '—';
-    tireStatus.style.color = data.tire_condition === 'bueno' ? 'var(--green)' : data.tire_condition === 'regular' ? 'var(--amber)' : 'var(--red)';
-  }
-}
-
-let _guardandoNeumaticos = false;
-async function guardarNeumaticos() {
-  if (_guardandoNeumaticos) return;
-  _guardandoNeumaticos = true;
-  const button = document.getElementById('btn-guardar-neumaticos');
-  if (button) { button.disabled = true; button.setAttribute('aria-busy','true'); }
-  try { await _guardarNeumaticos(); }
-  catch (error) { console.error('Control neumáticos:', error); _modalError('neu-error','No se pudo guardar el control. Reintentá.'); }
-  finally {
-    _guardandoNeumaticos = false;
-    if (button) { button.disabled = false; button.removeAttribute('aria-busy'); button.textContent = '🔩 Guardar control'; button.style.pointerEvents = 'auto'; }
-  }
-}
-async function _guardarNeumaticos() {
-  const cond   = document.getElementById('neu-cond')?.value;
-  const frenos = document.getElementById('neu-frenos')?.value;
-  const fecha  = document.getElementById('neu-fecha')?.value;
-  const notas  = document.getElementById('neu-notas')?.value || null;
-
-  if (!cond)                        { _modalError('neu-error', 'Seleccioná el estado de los neumáticos'); return; }
-  if (!frenos)                      { _modalError('neu-error', 'Seleccioná el estado de los frenos'); return; }
-  _modalError('neu-error', '');
-
-  const btn = document.getElementById('btn-guardar-neumaticos');
-  if (btn) { btn.textContent = 'Guardando...'; btn.style.pointerEvents = 'none'; }
-
-  const fechaCheck = fecha || new Date().toISOString().slice(0, 10);
-
-  // Regla: UN control por día, por móvil y por chofer (online; offline lo cubre
-  // la idempotencia del outbox al sincronizar)
-  if (navigator.onLine) {
-    const { data: yaHecho } = await _db.from('tire_checks')
-      .select('check_id')
-      .eq('truck_id', _truckActual.truck_id)
-      .eq('check_date', fechaCheck)
-      .eq('driver_id', USUARIO_ACTUAL?.id)
-      .limit(1);
-    if (yaHecho && yaHecho.length) {
-      if (btn) { btn.textContent = '🔩 Guardar control'; btn.style.pointerEvents = 'auto'; }
-      _modalError('neu-error', 'Ya registraste el control de hoy para este móvil. Se hace una sola vez por día.');
-      return;
-    }
-  }
-
-  // Si la jornada se abrió offline el log_id es TMP-*: intentar resolverlo al real
-  let _logIdNeu = _jornadasAbiertasCache?.[0]?.log_id || _jornadaActivaLocal?.log_id || null;
-  _logIdNeu = await _resolverLogIdLocal(_logIdNeu);
-
-  const datos = {
-    truck_id:        _truckActual.truck_id,
-    log_id:          _logIdNeu,
-    driver_id:       USUARIO_ACTUAL?.id || null,
-    check_date:      fechaCheck,
-    tire_condition:  cond,
-    brake_condition: frenos,
-    notes:           notas,
-  };
-
-  // Sin señal, o jornada abierta offline aún sin sincronizar (log_id TMP-*):
-  // encolar en el outbox unificado en lugar de perder el vínculo a la jornada
-  if ((!navigator.onLine || _logIdEsTemporal(_logIdNeu)) && typeof obAdd === 'function') {
-    try {
-      await obAdd({
-        tipo:      'tire_check',
-        payload:   datos,
-        dependeDe: _logIdEsTemporal(_logIdNeu) ? _logIdNeu : null,
-      });
-      if (btn) { btn.textContent = '🔩 Guardar control'; btn.style.pointerEvents = 'auto'; }
-      toast('Control guardado — se sincroniza cuando haya señal 📴', 'success');
-      closeModal('modal-neumaticos');
-      return;
-    } catch (err) {
-      console.error('[offline] No se pudo encolar el control de neumáticos:', err);
-      if (btn) { btn.textContent = '🔩 Guardar control'; btn.style.pointerEvents = 'auto'; }
-      _modalError('neu-error', 'No se pudo guardar el control en el teléfono. Reintentá.');
-      return;
-    }
-  }
-
-  // Online pero sin outbox disponible y log_id aún provisorio: guardar el
-  // control sin vínculo a la jornada (un TMP-* rompería el insert).
-  if (_logIdEsTemporal(datos.log_id)) datos.log_id = null;
-
-  const exito = await registrarControlNeumaticos(datos);
-
-  if (btn) { btn.textContent = '🔩 Guardar control'; btn.style.pointerEvents = 'auto'; }
-
-  if (exito) {
-    toast(`Control registrado · Neumáticos: ${cond} · Frenos: ${frenos}`, 'success');
-    closeModal('modal-neumaticos');
-    cargarScreenCamion();
-  } else {
-    toast('Error al guardar el control', 'error');
-  }
-}
-
 // ── PLANES DE SERVICE ─────────────────────────
 let selectedTrigger = '';
 
@@ -5677,7 +5456,6 @@ function continueReg() {
   if (!selectedRegTipo) return;
   closeModal('modal-nuevo-registro');
   if (selectedRegTipo === 'combustible') openFuelModal();
-  if (selectedRegTipo === 'neumaticos')  openNeumaticosModal();
   if (selectedRegTipo === 'service')     openServiceModal();
   selectedRegTipo = '';
 }

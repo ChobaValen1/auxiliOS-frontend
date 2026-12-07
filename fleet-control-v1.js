@@ -52,21 +52,6 @@
     return { key: 'sin_jornada', label: 'Sin jornada', tono: 'muted' };
   }
 
-  /* Corto: "Bien" si el último control está todo bien; si no, qué marcó mal. */
-  function neumaticos(t) {
-    if (!t.tire_date) return { txt: 'Sin controles', tono: t.log_id ? 'alerta' : '', alerta: !!t.log_id };
-    var d = diasDesde(t.tire_date, hoy());
-    var partes = function (cond) {
-      return [t.tire_condition === cond ? 'neumáticos' : '', t.brake_condition === cond ? 'frenos' : ''].filter(Boolean).join(' y ');
-    };
-    var cuando = 'Control del ' + fechaCorta(t.tire_date);
-    var mal = partes('malo'), regular = partes('regular');
-    if (mal) return { txt: 'Mal: ' + mal, tono: 'critico', alerta: true, sub: cuando };
-    if (t.log_id && d !== 0) return { txt: 'Sin control hoy', tono: 'alerta', alerta: true, sub: regular ? 'Último: regular ' + regular : '' };
-    if (regular) return { txt: 'Regular: ' + regular, tono: 'alerta', alerta: true, sub: cuando };
-    return { txt: 'Bien', tono: '' };
-  }
-
   /* Por defecto, el service con el vencimiento más cercano. */
   function service(t) {
     var planes = st.planes[t.truck_id];
@@ -107,7 +92,7 @@
   }
 
   function alertas(t) {
-    return [neumaticos(t), service(t), documentos(t)].filter(function (x) { return x.alerta; }).length +
+    return [service(t), documentos(t)].filter(function (x) { return x.alerta; }).length +
       (estado(t).key === 'taller' ? 1 : 0);
   }
 
@@ -153,7 +138,7 @@
           (esAdmin() ? '<button type="button" class="fcv-refresh" data-fcv="ir-mantenimiento">' + ico('wrench') + 'Mantenimiento y planes</button>' : '') + '</div>' +
         (filas.length
           ? '<div class="fcv-table-wrap"><table class="fcv-table"><thead><tr>' +
-              '<th>Móvil</th><th>Estado</th><th>Km</th><th>Neumáticos y frenos</th><th>Service</th><th>Documentación</th><th></th>' +
+              '<th>Móvil</th><th>Estado</th><th>Km</th><th>Service</th><th>Documentación</th><th></th>' +
             '</tr></thead><tbody>' + filas.map(function (t) {
               var e = estado(t);
               return '<tr data-fcv-truck="' + esc(t.truck_id) + '" tabindex="0">' +
@@ -161,7 +146,6 @@
                 '<td data-label="Estado"><span class="fcv-estado fcv-e-' + e.tono + '">' + esc(e.label) + '</span><small>' +
                   esc(e.key === 'servicio' ? e.det + (t.driver_name ? ' · ' + t.driver_name : '') : e.key === 'taller' ? (t.workshop_detail || t.driver_name || '') : (t.driver_name || '')) + '</small></td>' +
                 '<td data-label="Km" class="fcv-num">' + (t.current_km != null ? esc(num(t.current_km).toLocaleString('es-AR')) : '—') + '</td>' +
-                celda('Neumáticos y frenos', neumaticos(t)) +
                 celda('Service', service(t)) + celda('Documentación', documentos(t)) +
                 '<td class="fcv-go" aria-hidden="true">' + ico('chevron-right') + '</td></tr>';
             }).join('') + '</tbody></table></div>'
@@ -240,12 +224,11 @@
     titulo: titulo,
     estado: estado,
     servicioDe: servicioDe,
-    neumaticos: neumaticos,
     hoy: hoy,
     DOC_OBLIGATORIOS: DOC_OBLIGATORIOS,
     _test: {
       set: function (s) { st = Object.assign(st, s); },
-      estado: estado, neumaticos: neumaticos, service: service, documentos: documentos, alertas: alertas
+      estado: estado, service: service, documentos: documentos, alertas: alertas
     }
   };
 })(window);
