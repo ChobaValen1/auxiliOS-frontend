@@ -59,3 +59,8 @@ test('si nada cambió, el menú no se vuelve a armar', () => {
   assert.match(js, /if \(key === lastKey\) return;/);
   assert.match(css, /max-height: calc\(var\(--ax-nav-n, 3\) \* 34px\)/);
 });
+
+test('menú contraído: un ícono por grupo; al pasar el mouse se ve igual que abierto', () => {
+  assert.match(css, /body\.nav-collapsed \.sidenav:not\(\.ax-nav-peek\) \.ax-nav-group:not\(\.is-flat\):not\(\.ax-nav-group--foot\) > \.ax-nav-group-items \{ display: none; \}/);
+  assert.doesNotMatch(css, /body\.nav-collapsed \.ax-nav-group > \.ax-nav-group-head \{ display: none; \}/);
+});
