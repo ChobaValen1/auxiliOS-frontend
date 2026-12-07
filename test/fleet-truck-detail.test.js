@@ -49,8 +49,6 @@ test('tarjetas de resumen: mismo lenguaje corto que la flota', () => {
   assert.equal(venc.tono, 'critico'); assert.equal(venc.sub, 'Vencido: VTV');
   assert.equal(D.resumenService([{ name: 'Aceite', plan_estado: 'al_dia', km_restantes: 3000 }, { name: 'Frenos', plan_estado: 'al_dia', km_restantes: 9000 }]).txt, 'Aceite · en 3.000 km');
   assert.equal(D.resumenService([]).txt, 'Sin service informado');
-  assert.equal(D.resumenNeumaticos({ log_id: 1 }, [{ check_date: HOY, tire_condition: 'bueno', brake_condition: 'bueno' }]).txt, 'Bien');
-  assert.equal(D.resumenNeumaticos({ log_id: 1 }, [{ check_date: '2026-09-27', tire_condition: 'bueno', brake_condition: 'malo' }]).txt, 'Mal: frenos');
   const comb = D.resumenCombustible([{ fuel_date: '2026-09-28', liters: 60, total_cost: 78000 }, { fuel_date: '2026-09-20', liters: 50, total_cost: 60000 }], HOY);
   assert.equal(comb.txt, '28/09 · 60 L'); assert.equal(comb.sub, 'Este mes: 2 cargas · $ 138.000');
   assert.equal(D.resumenCombustible([], HOY).txt, 'Sin cargas');
@@ -63,21 +61,20 @@ test('km del mes a partir de las jornadas, sin las anuladas', () => {
 });
 
 test('una pestaña por tema; tocar una tarjeta abre su pestaña', () => {
-  assert.match(js, /var TABS = \[\['mantenimiento', 'Mantenimiento'\], \['documentacion', 'Documentación'\], \['neumaticos', 'Neumáticos y frenos'\], \['combustible', 'Combustible'\], \['historial', 'Historial'\]\]/);
+  assert.match(js, /var TABS = \[\['mantenimiento', 'Mantenimiento'\], \['documentacion', 'Documentación'\], \['combustible', 'Combustible'\], \['historial', 'Historial'\]\]/);
   assert.match(js, /data-ftd-tab="' \+ tab \+ '"/);
   assert.match(js, /if \(tab && st\.id\) \{ st\.tab = tab\.getAttribute\('data-ftd-tab'\); return pintar\(\); \}/);
   assert.match(js, /if \(opts\.seccion && TABS\.some/);
   assert.doesNotMatch(js, /Para resolver/);
 });
 
-test('mantenimiento, combustible y neumáticos', () => {
+test('mantenimiento y combustible', () => {
   const { D } = load();
   assert.equal(D.planEstado({ plan_estado: 'vencido', km_restantes: -200 }).txt, 'Vencido por 200 km');
   assert.equal(D.planEstado({ plan_estado: 'al_dia', km_restantes: 4200 }).tono, '');
   assert.equal(D.planAvance({ interval_km: 10000, km_restantes: 2500 }), 75);
   assert.deepEqual(JSON.parse(JSON.stringify(D.combustibleMes([{ fuel_date: '2026-09-02', liters: 50, total_cost: 60000 }, { fuel_date: '2026-08-30', liters: 40, total_cost: 50000 }], HOY))), { cargas: 1, litros: 50, total: 60000 });
   assert.equal(D.gastoMantenimiento([{ performed_at: '2026-08-10', cost: 100 }, { performed_at: '2025-01-10', cost: 999 }], HOY), 100);
-  assert.equal(D.neumaticosEstado({ log_id: 1 }, { check_date: HOY, tire_condition: 'malo', brake_condition: 'bueno' }, HOY).tono, 'critico');
 });
 
 test('flota: la columna Documentación detecta los obligatorios sin cargar', () => {
