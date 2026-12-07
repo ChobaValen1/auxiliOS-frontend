@@ -216,6 +216,13 @@
     doc.addEventListener('click', function (e) {
       if (sheetOpen && e.target.closest && e.target.closest('.ax-nav-group-items .nav-item')) setSheet(null);
     });
+    // La píldora del ítem activo (ui/motion) se mide con el menú ya acomodado: al terminar de
+    // abrir o cerrar un grupo se le avisa para que vuelva a medir.
+    doc.addEventListener('transitionend', function (e) {
+      if (e.propertyName === 'max-height' && e.target.classList && e.target.classList.contains('ax-nav-group-items')) {
+        global.dispatchEvent(new global.Event('resize'));
+      }
+    });
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheetOpen) setSheet(null); });
     if (global.matchMedia) {
       var mq = global.matchMedia(MOBILE);

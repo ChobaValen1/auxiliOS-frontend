@@ -64,3 +64,7 @@ test('menú contraído: un ícono por grupo; al pasar el mouse se ve igual que a
   assert.match(css, /body\.nav-collapsed \.sidenav:not\(\.ax-nav-peek\) \.ax-nav-group:not\(\.is-flat\):not\(\.ax-nav-group--foot\) > \.ax-nav-group-items \{ display: none; \}/);
   assert.doesNotMatch(css, /body\.nav-collapsed \.ax-nav-group > \.ax-nav-group-head \{ display: none; \}/);
 });
+
+test('al terminar de abrir o cerrar un grupo se avisa a la píldora del ítem activo', () => {
+  assert.match(js, /e\.propertyName === 'max-height'[\s\S]*?dispatchEvent\(new global\.Event\('resize'\)\)/);
+});
