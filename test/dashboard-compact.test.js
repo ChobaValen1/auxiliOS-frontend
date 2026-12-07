@@ -23,7 +23,7 @@ test('Panel compacto: los filtros activos se muestran como chips con su nombre y
 });
 
 test('Panel compacto: pestañas, período y «Filtros» en una barra; registrado en la app', () => {
-  assert.match(src, /vista\.insertBefore\(barra, head\)/);
+  assert.match(src, /head\.insertBefore\(barra, head\.firstChild\)/);
   assert.match(src, /dashx-filtros-btn/);
   assert.match(src, /new MutationObserver\(pintar\)/);
   const css = fs.readFileSync('dashboard-compact-v1.css', 'utf8');

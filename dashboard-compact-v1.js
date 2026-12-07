@@ -55,9 +55,7 @@
     if (head.dataset.compacto === '1') return true;
     head.dataset.compacto = '1';
     head.classList.add('is-compact');
-    /* Las secciones se eligen desde un selector lateral, como en Configuración. */
-    vista.classList.add('has-rail');
-    vista.insertBefore(barra, head);
+    head.insertBefore(barra, head.firstChild);
 
     var btn = document.createElement('button');
     btn.type = 'button'; btn.id = 'dashx-filtros-btn'; btn.className = 'dashx-filtros-btn';
