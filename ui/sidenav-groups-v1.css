@@ -1,0 +1,131 @@
+/* AuxiliOS · Menú lateral con grupos desplegables (v1). Va con ui/sidenav-groups-v1.js.
+   Se carga después de shell-ax-v1.css: el prefijo "body" le da prioridad. */
+
+body .ax-nav-group { display: flex; flex-direction: column; gap: 2px; width: 100%; }
+body .ax-nav-group[hidden] { display: none !important; }
+body.ax-nav-grouped .nav-bottom { margin-top: 0; }
+body .ax-nav-group-items > #nav-documentos:not(.aux-top-nav),
+body .ax-nav-group-items > #nav-grilla:not(.aux-top-nav) { display: none !important; }
+
+/* Encabezado del grupo: tocarlo lo abre o lo cierra. */
+body .ax-nav-group-head {
+  all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px;
+  width: 100%; height: 40px; padding: 0 12px; border-radius: var(--ax-radius); cursor: pointer;
+  color: var(--ax-text-2); font: 500 13px/1.2 var(--ax-font); transition: background .15s, color .15s;
+}
+body .ax-nav-group-head:hover { background: var(--ax-surface-3); color: var(--ax-text); }
+body .ax-nav-group-head:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
+body .ax-nav-group-head .nav-icon { flex: 0 0 24px; display: inline-flex; align-items: center; justify-content: center; color: var(--ax-text-3); }
+body .ax-nav-group-head .nav-icon svg { width: 19px; height: 19px; display: block; }
+body .ax-nav-group-head:hover .nav-icon { color: var(--ax-text); }
+body .ax-nav-group-head .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body .ax-nav-group-chev { width: 12px; height: 12px; margin-left: auto; flex: none; color: var(--ax-text-3); opacity: .55; transition: transform .2s ease, opacity .15s; }
+body .ax-nav-group-head:hover .ax-nav-group-chev { opacity: 1; }
+body .ax-nav-group.is-open > .ax-nav-group-head .ax-nav-group-chev { transform: rotate(90deg); }
+/* La pantalla actual está adentro de este grupo. */
+body .ax-nav-group.has-active > .ax-nav-group-head { color: var(--ax-text); font-weight: 600; }
+body .ax-nav-group.has-active > .ax-nav-group-head .nav-icon { color: var(--ax-accent); }
+
+/* Pantallas del grupo: solo texto, alineadas con el nombre del grupo. */
+/* Se abre con una transición corta: la altura sale de la cantidad de pantallas visibles. */
+body .ax-nav-group-items {
+  display: flex; flex-direction: column; gap: 2px; margin: 0; overflow: hidden;
+  max-height: 0; opacity: 0; visibility: hidden;
+  transition: max-height .2s ease, opacity .15s ease, margin .2s ease, visibility 0s linear .2s;
+}
+body .ax-nav-group.is-open > .ax-nav-group-items {
+  max-height: calc(var(--ax-nav-n, 3) * 34px); opacity: 1; visibility: visible; margin: 0 0 4px;
+  transition: max-height .2s ease, opacity .15s ease, margin .2s ease, visibility 0s;
+}
+body .ax-nav-group-items > .nav-item { height: 32px; padding-left: 48px; }
+body .ax-nav-group-items > .nav-item .nav-icon { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  body .ax-nav-group-items, body .ax-nav-group-chev { transition: none !important; }
+}
+
+/* Un solo ítem visible (o Historial y Configuración abajo): sin encabezado ni sangría. */
+body .ax-nav-group.is-flat > .ax-nav-group-head,
+body .ax-nav-group--foot > .ax-nav-group-head { display: none; }
+body .ax-nav-group.is-flat > .ax-nav-group-items,
+body .ax-nav-group--foot > .ax-nav-group-items { display: flex; margin: 0; padding: 0; border: 0; max-height: none; opacity: 1; visibility: visible; overflow: visible; transition: none; }
+body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item,
+body .ax-nav-group--foot > .ax-nav-group-items > .nav-item { height: 40px; padding-left: 12px; }
+body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item .nav-icon,
+body .ax-nav-group--foot > .ax-nav-group-items > .nav-item .nav-icon { display: inline-flex; }
+body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item.active::before,
+body .ax-nav-group--foot > .ax-nav-group-items > .nav-item.active::before { left: -10px; }
+body .ax-nav-group--foot:not([hidden]) { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--ax-border); }
+
+/* Menú contraído: un ícono por grupo (no se despliega todo). El grupo de la pantalla actual
+   queda marcado. Al pasar el mouse (.ax-nav-peek) el menú se ve como abierto, con sus grupos. */
+@media (min-width: 768px) {
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group:not(.is-flat):not(.ax-nav-group--foot) > .ax-nav-group-items { display: none; }
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group-head { justify-content: center; padding: 0; }
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group-head .nav-label,
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group-chev { display: none; }
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group.has-active > .ax-nav-group-head {
+    background: var(--ax-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ax-accent) 28%, transparent);
+  }
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item,
+  body.nav-collapsed .sidenav:not(.ax-nav-peek) .ax-nav-group--foot > .ax-nav-group-items > .nav-item { padding-left: 0; }
+}
+
+/* Pantallas bajas: el menú se desplaza en vez de cortarse. */
+@media (min-width: 768px) and (max-height: 820px) {
+  body.ax-nav-grouped .sidenav { overflow-y: auto; scrollbar-width: thin; }
+}
+
+.ax-nav-sheet-backdrop { display: none; }
+
+/* ── Celular: cada grupo es un botón de la barra y abre una hoja con sus pantallas ── */
+@media (max-width: 767px) {
+  body .ax-nav-group { display: contents; }
+  body .ax-nav-group-head {
+    flex: 1 1 0; min-width: 56px; height: 62px; padding: 8px 1px 6px; border-radius: 0;
+    flex-direction: column; justify-content: center; gap: 4px; scroll-snap-align: center;
+  }
+  body .ax-nav-group-head:hover { background: transparent; }
+  body .ax-nav-group-head .nav-icon { flex: 0 0 auto; }
+  body .ax-nav-group-head .nav-icon svg { width: 20px; height: 20px; }
+  body .ax-nav-group-head .nav-label { max-width: 100%; font-size: 9.5px; letter-spacing: -.2px; font-weight: 500; text-align: center; }
+  body .ax-nav-group-chev { display: none; }
+  body .ax-nav-group.is-open > .ax-nav-group-head { background: transparent; }
+  body .ax-nav-group.has-active > .ax-nav-group-head { color: var(--ax-text); font-weight: 600; }
+  body .ax-nav-group.has-active > .ax-nav-group-head .nav-icon { color: var(--ax-accent); }
+  body .ax-nav-group.has-active > .ax-nav-group-head::before { content: ""; position: absolute; left: 18%; right: 18%; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--ax-accent); }
+  body .ax-nav-group.is-sheet > .ax-nav-group-head { color: var(--ax-text); }
+  body.ax-nav-grouped .sidenav > .nav-item { flex: 1 1 0; min-width: 56px; padding-left: 1px; padding-right: 1px; }
+  body.ax-nav-grouped .sidenav > .nav-item .nav-label { font-size: 9.5px; letter-spacing: -.2px; }
+
+  /* Un solo ítem: queda como ítem de la barra. «Más» abre la hoja si tiene Historial y Configuración. */
+  body .ax-nav-group.is-flat > .ax-nav-group-head { display: none; }
+  body .ax-nav-group--foot:not(.is-flat) > .ax-nav-group-head { display: flex; }
+  body .ax-nav-group.is-flat > .ax-nav-group-items { display: contents; max-height: none; opacity: 1; visibility: visible; }
+  body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item { flex: 1 1 0; min-width: 56px; height: 62px; }
+
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items {
+    display: none; position: fixed; left: 0; right: 0; bottom: calc(62px + env(safe-area-inset-bottom, 0px)); z-index: 2;
+    margin: 0; padding: 10px 14px 12px; border: 0; border-top: 1px solid var(--ax-border); border-radius: 18px 18px 0 0;
+    background: var(--ax-surface); box-shadow: 0 -12px 32px rgba(0, 0, 0, .3); flex-direction: column; gap: 2px;
+    max-height: none; opacity: 1; visibility: visible; overflow: visible; transition: none;
+  }
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items::before {
+    content: attr(aria-label); display: block; padding: 6px 12px 8px; color: var(--ax-text-3);
+    font: 600 11px/1.2 var(--ax-font); letter-spacing: .7px; text-transform: uppercase;
+  }
+  body .ax-nav-group.is-sheet:not(.is-flat) > .ax-nav-group-items { display: flex; }
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items > .nav-item {
+    flex: none; width: 100%; min-width: 0; height: 50px; padding: 0 14px; gap: 12px;
+    flex-direction: row; justify-content: flex-start; border-radius: var(--ax-radius);
+  }
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items > .nav-item .nav-icon { display: inline-flex; }
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items > .nav-item .nav-label { font-size: 15px; text-align: left; }
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items > .nav-item.active { background: var(--ax-accent-soft); }
+  body .ax-nav-group:not(.is-flat) > .ax-nav-group-items > .nav-item.active::before { left: -4px; right: auto; top: 12px; bottom: 12px; width: 3px; height: auto; border-radius: 0 3px 3px 0; }
+  .ax-nav-sheet-backdrop:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 199; background: rgba(0, 0, 0, .4); }
+}
+
+/* Menú contraído abierto al pasar el mouse: mismas sangrías que el menú abierto. */
+@media (min-width: 768px) {
+  body.nav-collapsed .sidenav.ax-nav-peek .ax-nav-group:not(.is-flat):not(.ax-nav-group--foot) > .ax-nav-group-items > .nav-item { padding-left: 48px; }
+}
