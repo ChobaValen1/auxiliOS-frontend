@@ -80,7 +80,7 @@ test('texto en formato argentino para mostrar lo leído', () => {
 
 test('modal de combustible: usa el lector nuevo, pide ticket y lo encola sin señal', () => {
   const sigma = fs.readFileSync('sigma.js', 'utf8'), index = fs.readFileSync('Index.html', 'utf8'), sw = fs.readFileSync('sw.js', 'utf8'), pkg = fs.readFileSync('package.json', 'utf8');
-  const guardar = sigma.slice(sigma.indexOf('async function guardarCombustible'), sigma.indexOf('// ── NEUMÁTICOS'));
+  const guardar = sigma.slice(sigma.indexOf('async function guardarCombustible'), sigma.indexOf('// ── PLANES DE SERVICE'));
   assert.doesNotMatch(guardar, /parseFloat|parseInt/, 'parseFloat("1.234,5") da 1.234');
   assert.match(guardar, /const N = window\.AuxFuelNumbers;/);
   assert.match(guardar, /N\.decimal\(document\.getElementById\('cb-litros'\)\?\.value, 'litros'\)/);
