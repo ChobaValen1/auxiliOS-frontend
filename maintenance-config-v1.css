@@ -136,3 +136,43 @@
   .mfl-kp:not(.mfl-kp4) .mfl-k:nth-child(-n+3) { border-top: 1px solid var(--ax-border); }
   .mfl-kp:not(.mfl-kp4) .mfl-k:nth-child(-n+2) { border-top: 0; }
 }
+
+/* Pestañas en cascada: secciones apiladas, una abierta a la vez; el alto se anima y las filas entran escalonadas. */
+.mcf { animation: mcf-in .35s var(--ax-ease-out) both; }
+@keyframes mcf-in { from { opacity: 0; transform: translateY(8px); } }
+.mcf-stack { display: flex; flex-direction: column; gap: 10px; }
+.mcf-acc { border-radius: 22px; border: 1px solid var(--ax-border); overflow: hidden;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ax-text) 6%, var(--ax-surface-2)), var(--ax-surface-2) 60%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ax-text) 8%, transparent), 0 24px 44px -32px rgba(0, 0, 0, .7);
+  transition: border-color .3s var(--ax-ease), box-shadow .3s var(--ax-ease); }
+.mcf-acc.open { border-color: var(--ax-border-strong); }
+.mcf-acc > header { display: flex; align-items: center; gap: 10px; padding: 0 14px 0 0; margin: 0; }
+.mcf-acc-h { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 12px 16px 18px; border: 0; background: none; color: var(--ax-text); font: inherit; cursor: pointer; text-align: left; }
+.mcf-acc-h:hover { background: color-mix(in srgb, var(--ax-text) 3%, transparent); }
+.mcf-acc-h:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: -2px; }
+.mcf-acc-t { font-size: var(--ax-fs-md, 15px); font-weight: var(--ax-fw-semibold, 600); }
+.mcf-acc-t em { font-style: normal; font-weight: 400; color: var(--ax-text-3); margin-left: 6px; font-size: var(--ax-fs-sm); }
+.mcf-acc-h .ax-icon { width: 18px; height: 18px; color: var(--ax-text-3); transition: transform .35s var(--ax-ease-out); }
+.mcf-acc.open .mcf-acc-h .ax-icon { transform: rotate(180deg); color: var(--ax-text); }
+.mcf-acc-a { opacity: 0; transform: translateX(6px); transition: opacity .25s var(--ax-ease), transform .3s var(--ax-ease-out); }
+.mcf-acc.open .mcf-acc-a { opacity: 1; transform: none; transition-delay: .12s; }
+.mcf-acc-b { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .4s var(--ax-ease-out); }
+.mcf-acc.open .mcf-acc-b { grid-template-rows: 1fr; }
+.mcf-acc-i { min-height: 0; overflow: hidden; padding: 0 18px; opacity: 0; transition: opacity .3s var(--ax-ease), padding .4s var(--ax-ease-out); }
+.mcf-acc.open .mcf-acc-i { padding: 0 18px 12px; opacity: 1; transition-delay: .08s; }
+.mcf-acc.open .mcf-list li, .mcf-acc.open .mcf-tipo, .mcf-acc.open .mcf-chips, .mcf-acc.open .mcf-sysh { animation: mcf-row .4s var(--ax-ease-out) both; animation-delay: calc(var(--i, 0) * 35ms + 120ms); }
+.mcf-acc.open .mcf-tipo:nth-child(1) { --i: 1; } .mcf-acc.open .mcf-tipo:nth-child(2) { --i: 2; } .mcf-acc.open .mcf-tipo:nth-child(3) { --i: 3; } .mcf-acc.open .mcf-tipo:nth-child(4) { --i: 4; }
+@keyframes mcf-row { from { opacity: 0; transform: translateY(10px); } }
+.mcf-acc-b .mcf-list li:first-child { border-top: 0; }
+@media (prefers-reduced-motion: reduce) { .mcf, .mcf-acc-b, .mcf-acc-i, .mcf-acc-a, .mcf-acc.open .mcf-list li, .mcf-acc.open .mcf-tipo { animation: none; transition: none; } }
+/* El chevron queda fijo a la derecha; el botón de agregar flota a su izquierda sin empujarlo. */
+.mcf-acc > header { position: relative; padding: 0; }
+.mcf-acc-h { width: 100%; transition: padding-right .35s var(--ax-ease-out); }
+.mcf-acc-a { position: absolute; right: 50px; top: 50%; margin-top: -15px; }
+.mcf-acc.open .mcf-acc-h { padding-right: 210px; }
+.mcf-acc-h .ax-icon { margin-right: 6px; flex: none; }
+@media (max-width: 560px) { .mcf-acc.open .mcf-acc-h { padding-right: 200px; } .mcf-acc-a { right: 46px; } }
+.mcf-acc.open .mcf-acc-h, .mcf-acc-h { padding-right: 52px; }
+.mcf-acc-h .ax-icon { position: absolute; right: 20px; top: 50%; margin: -9px 0 0; }
+.mcf-acc.open .mcf-acc-h .ax-icon { transform: rotate(180deg); }
+@media (max-width: 560px) { .mcf-acc.open .mcf-acc-h { padding-right: 52px; } .mcf-acc-h .ax-icon { right: 16px; } .mcf-acc-a { right: 44px; } }

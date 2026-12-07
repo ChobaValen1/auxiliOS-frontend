@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  var C = { uso: null, sys: null, modal: null, busy: false, err: '' };
+  var C = { uso: null, sys: null, modal: null, busy: false, err: '', open: 'planes' };
 
   function A() { return global.AuxMantenimiento && global.AuxMantenimiento._api; }
   function esc(v) { return A().esc(v); }
@@ -56,12 +56,16 @@
 
   // ── Pantalla ────────────────────────────────────────────────────────────
   function row(kind, id, name, meta, active) {
-    return '<li class="' + (active ? '' : 'off') + '"><div class="mcf-n"><b>' + esc(name) + '</b><small>' + esc(meta) + '</small></div>' +
+    return '<li class="' + (active ? '' : 'off') + '" style="--i:' + (C.i = (C.i || 0) + 1) + '"><div class="mcf-n"><b>' + esc(name) + '</b><small>' + esc(meta) + '</small></div>' +
       (active ? '' : '<span class="mcf-off">Inactivo</span>') +
       '<button type="button" class="mcf-btn" data-mcf="editar" data-kind="' + kind + '" data-id="' + id + '">' + (admin() ? 'Editar' : 'Ver') + '</button></li>';
   }
-  function card(title, count, acc, body, cls) {
-    return '<section class="mcf-card ' + (cls || '') + '"><header><h3>' + title + (count != null ? ' <em>' + count + '</em>' : '') + '</h3>' + (acc || '') + '</header>' + body + '</section>';
+  var CHEV = '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-down"/></svg>';
+  function card(title, count, acc, body, cls, key) {
+    var on = C.open === key;
+    return '<section class="mcf-acc ' + (cls || '') + (on ? ' open' : '') + '"><header><button type="button" class="mcf-acc-h" data-mcf="abrir" data-key="' + key + '" aria-expanded="' + on + '" aria-controls="mcf-p-' + key + '">' +
+      '<span class="mcf-acc-t">' + title + (count != null ? ' <em>' + count + '</em>' : '') + '</span>' + CHEV + '</button>' + '<div class="mcf-acc-a"' + (on ? '' : ' inert') + '>' + (acc || '') + '</div>' + '</header>' +
+      '<div class="mcf-acc-b" id="mcf-p-' + key + '" role="region"' + (on ? '' : ' inert') + '><div class="mcf-acc-i">' + body + '</div></div></section>';
   }
   function addBtn(kind, txt) { return admin() ? '<button type="button" class="mcf-add" data-mcf="nuevo" data-kind="' + kind + '">' + ico('plus') + txt + '</button>' : ''; }
 
@@ -71,10 +75,11 @@
       return '<div class="mcf-tipo"><img src="' + esc(T.imagen(t.code)) + '" alt=""><b>' + esc(t.short || t.label) + '</b><small>' + esc(t.hint || '') + '</small></div>';
     }).join('') + '</div>' +
       '<p class="mcf-help">Cada tipo de móvil lleva su lista de planes base. Un móvil nuevo recibe los de su tipo.</p>';
-    return card('Planes por tipo de móvil', null, admin() ? '<button type="button" class="mcf-add" data-fcv="planes-base">' + ico('truck') + 'Editar planes base</button>' : '', body, 'mcf-c-tipos');
+    return card('Tipos de móvil', null, admin() ? '<button type="button" class="mcf-add" data-fcv="planes-base">' + ico('truck') + 'Editar planes base</button>' : '', body, 'mcf-c-tipos', 'tipos');
   }
 
   function html() {
+    C.i = 0;
     var a = A(), c = a.cat();
     var pl = plans(), ws = c.workshops, ss = c.systems;
     if (!C.sys && ss[0]) C.sys = String(ss[0].system_id);
@@ -97,10 +102,10 @@
     return '<div class="mcf"><header class="mcf-head"><button type="button" class="mcf-back" data-mcf="volver">' + ico('arrow-left') + 'Mantenimiento</button>' +
       '<div><h2>Configuración</h2><p>Planes, talleres y listas que aparecen al cargar un arreglo, en la app y después en el bot.</p></div>' +
       (admin() ? '' : '<span class="mcf-ro">Sólo lectura · edita Administración</span>') + '</header>' +
-      '<div class="mcf-grid">' +
-        card('Planes de service', pl.length, addBtn('plan', 'Nuevo plan'), planesBody, 'mcf-c-planes') +
-        card('Talleres', ws.length, addBtn('workshop', 'Nuevo taller'), talleresBody, 'mcf-c-tall') +
-        card('Sistemas y trabajos', ss.length, addBtn('system', 'Nuevo sistema'), sisBody, 'mcf-c-sis') +
+      '<div class="mcf-stack">' +
+        card('Planes de service', pl.length, addBtn('plan', 'Nuevo plan'), planesBody, 'mcf-c-planes', 'planes') +
+        card('Talleres', ws.length, addBtn('workshop', 'Nuevo taller'), talleresBody, 'mcf-c-tall', 'talleres') +
+        card('Sistemas y trabajos', ss.length, addBtn('system', 'Nuevo sistema'), sisBody, 'mcf-c-sis', 'sistemas') +
         tiposCard() +
       '</div></div>';
   }
@@ -295,6 +300,18 @@
     var b = t.closest('[data-mcf]'); if (!b) return;
     var a = b.dataset.mcf;
     if (a === 'volver') return A().goView('camiones');
+    if (a === 'abrir') {
+      var k = b.dataset.key, prev = C.open; C.open = prev === k ? null : k;
+      var host = document.getElementById('mcf-host') || document.getElementById('cfg-mant-body');
+      if (!host) return;
+      host.querySelectorAll('.mcf-acc').forEach(function (sec) {
+        var h = sec.querySelector('.mcf-acc-h'), on = h.dataset.key === C.open;
+        sec.classList.toggle('open', on); h.setAttribute('aria-expanded', on);
+        var body = sec.querySelector('.mcf-acc-b'); if (on) body.removeAttribute('inert'); else body.setAttribute('inert', '');
+        var acc = sec.querySelector('.mcf-acc-a'); if (on) acc.removeAttribute('inert'); else acc.setAttribute('inert', '');
+      });
+      return;
+    }
     if (a === 'sistema') { C.sys = b.dataset.id; return paint(); }
     if (a === 'nuevo') return openForm(b.dataset.kind, null);
     if (a === 'editar') return openForm(b.dataset.kind, b.dataset.id);
