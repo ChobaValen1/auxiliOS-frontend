@@ -20,7 +20,7 @@ test('los grupos son los que pidió Valentin, en su orden', () => {
   assert.deepEqual(groups, [
     ['facturacion', 'Facturación', ['nav-facturacion', 'nav-facturas']],
     ['servicios', 'Servicios', ['nav-operaciones', 'nav-remitos']],
-    ['mantenimiento', 'Mantenimiento', ['nav-mantenimiento', 'nav-camion', 'nav-documentos']],
+    ['camiones', 'Camiones', ['nav-camion', 'nav-mantenimiento', 'nav-documentos']],
     ['personal', 'Personal', ['nav-jornadas-admin', 'nav-sueldos', 'nav-grilla']],
     ['mas', 'Más', ['nav-historial-sistema', 'nav-configuracion']],
   ]);

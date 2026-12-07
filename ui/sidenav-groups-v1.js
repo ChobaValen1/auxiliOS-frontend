@@ -6,7 +6,7 @@
      Resumen
      Facturación   → Facturación, Facturas
      Servicios     → Servicios, Remitos
-     Mantenimiento → Mantenimiento, Camiones, Documentación
+     Camiones      → Camiones, Mantenimiento, Documentación
      Personal      → Jornadas, Sueldos, Grilla
      (abajo)       → Historial, Configuración
 
@@ -36,8 +36,8 @@
       icon: svg('<path d="M10 2v16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M14 5H8.2a2.8 2.8 0 0 0 0 5.6h3.6a2.8 2.8 0 0 1 0 5.6H5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>') },
     { id: 'servicios', label: 'Servicios', items: ['nav-operaciones', 'nav-remitos'],
       icon: svg('<circle cx="6.2" cy="13.8" r="1.6" fill="currentColor"/><path d="M6.2 10.4a3.4 3.4 0 0 1 3.4 3.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M6.2 7a6.8 6.8 0 0 1 6.8 6.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M6.2 3.6a10.2 10.2 0 0 1 10.2 10.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>') },
-    { id: 'mantenimiento', label: 'Mantenimiento', items: ['nav-mantenimiento', 'nav-camion', 'nav-documentos'],
-      icon: svg('<path d="M12.3 5.2a3.4 3.4 0 0 0-4.6 4.6L2.6 14.9l2.5 2.5 5.1-5.1a3.4 3.4 0 0 0 4.6-4.6l-2.2 2.2-2-.5-.5-2 2.2-2.2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>') },
+    { id: 'camiones', label: 'Camiones', items: ['nav-camion', 'nav-mantenimiento', 'nav-documentos'],
+      icon: svg('<path d="M2.5 5.5h9v8h-9z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M11.5 8h3.2l2.8 3v2.5h-6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="6" cy="14.5" r="1.6" fill="var(--ax-surface, #111)" stroke="currentColor" stroke-width="1.5"/><circle cx="14.2" cy="14.5" r="1.6" fill="var(--ax-surface, #111)" stroke="currentColor" stroke-width="1.5"/>') },
     { id: 'personal', label: 'Personal', items: ['nav-jornadas-admin', 'nav-sueldos', 'nav-grilla'],
       icon: svg('<circle cx="7.6" cy="6.4" r="3" stroke="currentColor" stroke-width="1.6"/><path d="M2.4 16.8v-.6a5.2 5.2 0 0 1 10.4 0v.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M13.2 3.6a3 3 0 0 1 0 5.6M17.6 16.8v-.6a4.6 4.6 0 0 0-2.8-4.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>') },
     { id: 'mas', label: 'Más', foot: true, items: ['nav-historial-sistema', 'nav-configuracion'],
