@@ -42,7 +42,13 @@ test('Documentación y Grilla siguen ocultas para quien no las tenía en el men�
   assert.match(css, /#nav-grilla:not\(\.aux-top-nav\)/);
 });
 
-test('el grupo de la pantalla abierta se abre solo y lo demás se recuerda', () => {
-  assert.match(js, /auxilios\.sidenav\.grupos\.v1/);
-  assert.match(js, /if \(active && el\.dataset\.wasActive !== '1'\) \{ open = true;/);
+test('solo está abierto el grupo de la pantalla actual y el encabezado lleva a su primera pantalla', () => {
+  assert.match(js, /setOpen\(el, active\);/);
+  assert.match(js, /\.nav-item\.ax-nav-first'\);\s*if \(first\) first\.click\(\);/);
+  assert.doesNotMatch(js, /localStorage/);
+});
+
+test('si la primera pantalla se llama como el grupo, el encabezado ocupa su lugar', () => {
+  assert.match(js, /headIsItem = !!label && label\.textContent\.trim\(\) === g\.label/);
+  assert.match(css, /> \.ax-nav-head-item \{ display: none; \}/);
 });

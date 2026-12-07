@@ -16,8 +16,12 @@
    (style.display = 'none') no cuenta: un grupo sin ítems visibles no se muestra y uno con
    un solo ítem visible se ve como ítem suelto.
 
-   El grupo de la pantalla abierta se abre solo, y lo que cada uno abre o cierra a mano se
-   recuerda en este navegador. El menú del chofer no se agrupa.
+   Como en los menús de administración de las tiendas en línea (el video que pasó Valentin
+   el 2026-12-07): el encabezado del grupo es una pantalla más. Tocarlo lleva a la primera
+   pantalla del grupo y lo abre; solo está abierto el grupo de la pantalla actual. Si la
+   primera pantalla se llama igual que el grupo (Facturación, Servicios, Mantenimiento), el
+   encabezado ocupa su lugar y abajo quedan las demás. Sin flechas. El menú del chofer no
+   se agrupa.
 
    En el celular cada grupo es un botón de la barra inferior que abre una hoja con sus
    pantallas; Historial y Configuración van juntos en «Más». */
@@ -26,7 +30,6 @@
   var doc = global.document;
   if (!doc) return;
 
-  var STORE = 'auxilios.sidenav.grupos.v1';
   var MOBILE = '(max-width: 767px)';
   var svg = function (d) {
     return '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + d + '</svg>';
@@ -45,15 +48,8 @@
   ];
   // Rótulos para Administración: el nodo llega con el del chofer («Docs», «Camión»).
   var LABELS = { 'nav-documentos': 'Documentación', 'nav-camion': 'Camiones' };
-  var CHEVRON = '<svg class="ax-nav-group-chev" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5.5 7.8 10 12.3l4.5-4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var observer = null, scheduled = false, sheetOpen = null, backdrop = null;
 
-  function saved() {
-    try { return JSON.parse(global.localStorage.getItem(STORE) || '{}') || {}; } catch (_) { return {}; }
-  }
-  function save(id, open) {
-    try { var s = saved(); s[id] = !!open; global.localStorage.setItem(STORE, JSON.stringify(s)); } catch (_) { /* sin almacenamiento */ }
-  }
   function isMobile() { return !!(global.matchMedia && global.matchMedia(MOBILE).matches); }
   // configuration-center.css oculta Documentación y Grilla del menú salvo que el rol las
   // tenga como ítem propio (.aux-top-nav); adentro de un grupo esa regla ya no alcanza.
@@ -72,14 +68,14 @@
     el.id = 'ax-nav-group-' + g.id;
     el.dataset.group = g.id;
     el.innerHTML = '<button type="button" class="ax-nav-group-head" aria-expanded="false" aria-controls="ax-nav-group-items-' + g.id + '" title="' + g.label + '">'
-      + '<span class="nav-icon">' + g.icon + '</span><span class="nav-label">' + g.label + '</span>' + CHEVRON + '</button>'
+      + '<span class="nav-icon">' + g.icon + '</span><span class="nav-label">' + g.label + '</span></button>'
       + '<div class="ax-nav-group-items" id="ax-nav-group-items-' + g.id + '" role="group" aria-label="' + g.label + '"></div>';
     el.querySelector('.ax-nav-group-head').addEventListener('click', function (e) {
       e.stopPropagation();
       if (isMobile()) { setSheet(sheetOpen === g.id ? null : g.id); return; }
-      var open = !el.classList.contains('is-open');
-      save(g.id, open);
-      setOpen(el, open);
+      // El encabezado lleva a la primera pantalla del grupo; el grupo se abre al entrar.
+      var first = el.querySelector('.ax-nav-group-items > .nav-item.ax-nav-first');
+      if (first) first.click();
     });
     return el;
   }
@@ -142,7 +138,6 @@
       if (!grouped()) { unwrap(nav); return; }
       doc.body.classList.add('ax-nav-grouped');
       var bottom = nav.querySelector('.nav-bottom');
-      var memory = saved();
       var anchor = doc.getElementById('nav-dashboard');
       var after = anchor && anchor.parentElement === nav ? anchor : null;
       GROUPS.forEach(function (g) {
@@ -159,11 +154,15 @@
         el.classList.toggle('is-flat', shown.length === 1);
         el.classList.toggle('has-active', active);
         el.dataset.count = String(shown.length);
-        var open = memory[g.id] == null ? active : !!memory[g.id];
-        // Se abre solo al entrar a una de sus pantallas; después vale lo que la persona elija.
-        if (active && el.dataset.wasActive !== '1') { open = true; if (memory[g.id] === false) save(g.id, true); }
-        el.dataset.wasActive = active ? '1' : '';
-        setOpen(el, open);
+        var first = shown[0] || null;
+        var label = first && first.querySelector('.nav-label');
+        var headIsItem = !!label && label.textContent.trim() === g.label;
+        nodes.forEach(function (n) {
+          n.classList.toggle('ax-nav-first', n === first);
+          n.classList.toggle('ax-nav-head-item', headIsItem && n === first);
+        });
+        el.classList.toggle('is-current', headIsItem && first.classList.contains('active'));
+        setOpen(el, active);
         var target = g.foot ? bottom : (after ? after.nextSibling : bottom);
         if (g.foot) { if (el.nextElementSibling !== bottom || el.parentElement !== nav) nav.insertBefore(el, bottom); }
         else if (el.parentElement !== nav || el.previousElementSibling !== after) nav.insertBefore(el, target);

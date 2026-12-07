@@ -7,7 +7,7 @@ body.ax-nav-grouped .nav-bottom { margin-top: 0; }
 body .ax-nav-group-items > #nav-documentos:not(.aux-top-nav),
 body .ax-nav-group-items > #nav-grilla:not(.aux-top-nav) { display: none !important; }
 
-/* Encabezado del grupo: se ve como un ítem más, con flecha. */
+/* Encabezado del grupo: un ítem más, sin flecha. Lleva a la primera pantalla del grupo. */
 body .ax-nav-group-head {
   all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px;
   width: 100%; height: 40px; padding: 0 12px; border-radius: var(--ax-radius); cursor: pointer;
@@ -19,18 +19,22 @@ body .ax-nav-group-head .nav-icon { flex: 0 0 24px; display: inline-flex; align-
 body .ax-nav-group-head .nav-icon svg { width: 19px; height: 19px; display: block; }
 body .ax-nav-group-head:hover .nav-icon { color: var(--ax-text); }
 body .ax-nav-group-head .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-body .ax-nav-group-chev { width: 16px; height: 16px; margin-left: auto; flex: none; color: var(--ax-text-3); transition: transform .18s ease; }
-body .ax-nav-group.is-open .ax-nav-group-chev { transform: rotate(180deg); }
-/* Cerrado con la pantalla abierta adentro: el grupo lo marca. */
-body .ax-nav-group.has-active:not(.is-open) .ax-nav-group-head { color: var(--ax-text); font-weight: 600; }
-body .ax-nav-group.has-active:not(.is-open) .ax-nav-group-head .nav-icon { color: var(--ax-accent); }
+/* Grupo abierto (la pantalla actual está adentro): el encabezado queda marcado. */
+body .ax-nav-group.is-open > .ax-nav-group-head { background: var(--ax-surface-3); color: var(--ax-text); font-weight: 600; }
+body .ax-nav-group.is-open > .ax-nav-group-head .nav-icon { color: var(--ax-text); }
+/* El encabezado es la pantalla actual (Facturación, Servicios, Mantenimiento). */
+body .ax-nav-group.is-current > .ax-nav-group-head { background: var(--ax-accent-soft); }
+body .ax-nav-group.is-current > .ax-nav-group-head .nav-icon { color: var(--ax-accent); }
+body .ax-nav-group.is-current > .ax-nav-group-head::before { content: ""; position: absolute; left: -10px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--ax-accent); }
 
-/* Pantallas del grupo: con sangría y una guía a la izquierda. */
-body .ax-nav-group-items { display: none; flex-direction: column; gap: 2px; margin: 0 0 4px 21px; padding-left: 10px; border-left: 1px solid var(--ax-border); }
+/* Pantallas del grupo: solo texto, alineadas con el nombre del grupo. */
+body .ax-nav-group-items { display: none; flex-direction: column; gap: 2px; margin: 0 0 4px; }
 body .ax-nav-group.is-open > .ax-nav-group-items { display: flex; }
-body .ax-nav-group-items > .nav-item { height: 34px; }
+body .ax-nav-group-items > .nav-item { height: 32px; padding-left: 48px; }
 body .ax-nav-group-items > .nav-item .nav-icon { display: none; }
-body .ax-nav-group-items > .nav-item.active::before { left: -11px; }
+@media (min-width: 768px) {
+  body:not(.nav-collapsed) .ax-nav-group:not(.is-flat) > .ax-nav-group-items > .ax-nav-head-item { display: none; }
+}
 
 /* Un solo ítem visible (o Historial y Configuración abajo): sin encabezado ni sangría. */
 body .ax-nav-group.is-flat > .ax-nav-group-head,
@@ -38,7 +42,7 @@ body .ax-nav-group--foot > .ax-nav-group-head { display: none; }
 body .ax-nav-group.is-flat > .ax-nav-group-items,
 body .ax-nav-group--foot > .ax-nav-group-items { display: flex; margin: 0; padding: 0; border: 0; }
 body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item,
-body .ax-nav-group--foot > .ax-nav-group-items > .nav-item { height: 40px; }
+body .ax-nav-group--foot > .ax-nav-group-items > .nav-item { height: 40px; padding-left: 12px; }
 body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item .nav-icon,
 body .ax-nav-group--foot > .ax-nav-group-items > .nav-item .nav-icon { display: inline-flex; }
 body .ax-nav-group.is-flat > .ax-nav-group-items > .nav-item.active::before,
@@ -48,7 +52,7 @@ body .ax-nav-group--foot:not([hidden]) { margin-top: auto; padding-top: 8px; bor
 /* Menú contraído: solo íconos, cada grupo separado por una línea. */
 body.nav-collapsed .ax-nav-group > .ax-nav-group-head { display: none; }
 body.nav-collapsed .ax-nav-group > .ax-nav-group-items { display: flex; margin: 0; padding: 0; border: 0; }
-body.nav-collapsed .ax-nav-group-items > .nav-item { height: 40px; }
+body.nav-collapsed .ax-nav-group-items > .nav-item { height: 40px; padding-left: 0; }
 body.nav-collapsed .ax-nav-group-items > .nav-item .nav-icon { display: inline-flex; }
 body.nav-collapsed .ax-nav-group-items > .nav-item.active::before { left: -9px; }
 body.nav-collapsed .ax-nav-group:not(.is-flat):not(.ax-nav-group--foot) { margin: 4px 0; padding-top: 6px; border-top: 1px solid var(--ax-border); }
@@ -71,7 +75,8 @@ body.nav-collapsed .ax-nav-group:not(.is-flat):not(.ax-nav-group--foot) { margin
   body .ax-nav-group-head .nav-icon { flex: 0 0 auto; }
   body .ax-nav-group-head .nav-icon svg { width: 20px; height: 20px; }
   body .ax-nav-group-head .nav-label { max-width: 100%; font-size: 9.5px; letter-spacing: -.2px; font-weight: 500; text-align: center; }
-  body .ax-nav-group-chev { display: none; }
+  body .ax-nav-group.is-open > .ax-nav-group-head, body .ax-nav-group.is-current > .ax-nav-group-head { background: transparent; }
+  body .ax-nav-group.is-current > .ax-nav-group-head::before { left: 18%; right: 18%; top: 0; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
   body .ax-nav-group.has-active > .ax-nav-group-head { color: var(--ax-text); font-weight: 600; }
   body .ax-nav-group.has-active > .ax-nav-group-head .nav-icon { color: var(--ax-accent); }
   body .ax-nav-group.has-active > .ax-nav-group-head::before { content: ""; position: absolute; left: 18%; right: 18%; top: 0; height: 3px; border-radius: 0 0 3px 3px; background: var(--ax-accent); }
