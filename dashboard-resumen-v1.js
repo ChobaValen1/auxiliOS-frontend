@@ -16,6 +16,7 @@
 
   var RPC_FACT = 'dashboard_facturacion_v1';
   var RPC_RES  = 'dashboard_resumen_v1';
+  var RPC_CAM  = 'dashboard_facturacion_camiones_v1';
   var COBERTURA_MIN = 0.9;   // remitos del período cargados como servicio para comparar con el odómetro
 
   var ID_KPIS  = 'dashx-fact-kpis';
@@ -23,6 +24,8 @@
   var ID_RANGO = 'dashx-fact-sub';
   var ID_MAPA  = 'dashx-fact-mapa';
   var ID_TABLA = 'dashx-fact-empresas';
+  var ID_CAM   = 'dashx-fact-camiones';
+  var COLOR_CAMION = '#7c8cff';
 
   /* Mapa de Google Maps (mismo SDK y clave de navegador que el mapa de Operaciones). */
   var VISTA_INICIAL = { center: { lat: -34.7, lng: -58.4 }, zoom: 8 };
@@ -1403,8 +1406,117 @@
       '<p class="rsm-nota">Tocá una prestadora para ver sus bases.</p>';
   }
 
-  function engancharTabla() {
-    var n = el(ID_TABLA);
+
+  /* ── facturación por camión ───────────────────────────────────────────
+     dashboard_facturacion_camiones_v1: mismo importe y filtros que la tabla
+     de prestadoras, agrupado por el móvil que hizo el servicio. En un relevo
+     el importe y los km ya vienen repartidos por los km de cada tramo; acá
+     sólo se arman cocientes ($/servicio, $/km) y la participación. */
+
+  var TIPOS_EQUIPO = { grua: 'Grúa', pickup: 'Pickup', pesado: 'Pesado', uml: 'UML' };
+
+  function nombreMovil(c) {
+    var interno = String(c.interno || '').trim().replace(/^m[oó]vil\s*/i, 'Móvil ');
+    return interno || c.patente || 'Móvil';
+  }
+
+  function normalizarCamiones(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var filas = lista(raw.por_camion).map(function (c) {
+      var tipo = c.tipo_fila === 'tercerizado' ? 'tercerizado' : (c.tipo_fila === 'sin_camion' || c.truck_id == null ? 'sin_camion' : 'camion');
+      return {
+        id: c.truck_id == null ? null : c.truck_id,
+        tipo: tipo,
+        nombre: tipo === 'tercerizado' ? 'Tercerizado' : tipo === 'sin_camion' ? 'Sin camión registrado' : nombreMovil(c),
+        patente: tipo === 'camion' && c.interno ? String(c.patente || '') : '',
+        equipo: TIPOS_EQUIPO[c.tipo_equipo] || '',
+        monto: num(c.monto), km: num(c.km), servicios: num(c.servicios), relevos: num(c.relevos),
+        prestadoras: lista(c.prestadoras).map(function (p) {
+          return { nombre: String(p.nombre || 'Sin prestadora'), monto: num(p.monto), km: num(p.km), servicios: num(p.servicios) };
+        })
+      };
+    });
+    var camiones = filas.filter(function (f) { return f.tipo === 'camion'; });
+    camiones.sort(function (a, b) { return b.monto - a.monto || b.servicios - a.servicios; });
+    var resto = filas.filter(function (f) { return f.tipo !== 'camion'; });
+    return {
+      filas: camiones.concat(resto),
+      camiones: camiones.length,
+      servicios: num(raw.servicios),
+      monto: num(raw.monto),
+      relevos: camiones.reduce(function (s, c) { return s + c.relevos; }, 0) / 2
+    };
+  }
+
+  function celdasCamion(f) {
+    return '<td class="rsm-num">' + pesos(f.monto) + '</td>' +
+      '<td class="rsm-num">' + miles(f.servicios) + '</td>' +
+      '<td class="rsm-num">' + (f.servicios ? pesos(f.monto / f.servicios) : GUION) + '</td>' +
+      '<td class="rsm-num">' + (f.km > 0 ? miles(f.km) + ' km' : GUION) + '</td>' +
+      '<td class="rsm-num">' + (f.km > 0 ? pesos(f.monto / f.km) : GUION) + '</td>';
+  }
+
+  function pintarCamiones(d, msg) {
+    var n = el(ID_CAM);
+    if (!n) return;
+    var c = d && d.camionesData;
+    if (msg || !c) {
+      n.innerHTML = '<div class="rsm-vacio' + (msg ? ' is-error' : '') + '">' + esc(msg || 'No se pudo cargar la facturación por camión.') + '</div>';
+      return;
+    }
+    if (!c.filas.length) {
+      n.innerHTML = '<div class="rsm-vacio">Todavía no hay servicios en este período. Acá va a verse cuánto factura cada móvil.</div>';
+      return;
+    }
+    var total = c.filas.reduce(function (s, f) { return s + f.monto; }, 0);
+    var max = c.filas.reduce(function (m, f) { return Math.max(m, f.monto); }, 0);
+    var tot = c.filas.reduce(function (s, f) { s.km += f.km; return s; }, { km: 0 });
+
+    var filas = c.filas.map(function (f, i) {
+      var part = total ? f.monto * 100 / total : 0;
+      var ancho = max ? f.monto * 100 / max : 0;
+      var abre = f.prestadoras.length > 0;
+      var ref = 'rsm-cam-' + i;
+      var aparte = f.tipo !== 'camion';
+      var html = '<tr class="rsm-emp rsm-cam' + (abre ? ' is-abre' : '') + (aparte ? ' is-aparte' : '') + '"' +
+          (abre ? ' data-ref="' + ref + '" tabindex="0" aria-expanded="false"' : '') + '>' +
+        '<td><span class="rsm-emp-nombre rsm-cam-nombre"><span class="rsm-cam-txt"><b>' + esc(f.nombre) + '</b>' +
+          ((f.patente || f.equipo) ? '<small>' + esc([f.patente, f.equipo].filter(Boolean).join(' · ')) + '</small>' : '') +
+          '</span>' +
+          (f.relevos ? '<span class="rsm-cam-relevo" title="Servicios con relevo: el importe se reparte por los km de cada tramo">🔁 ' + miles(f.relevos) + '</span>' : '') +
+          (abre ? '<span class="rsm-caret" aria-hidden="true">▸</span>' : '') + '</span></td>' +
+        '<td><span class="rsm-part"><span class="rsm-part-track"><i style="width:' + ancho.toFixed(1) + '%;background:' + (aparte ? COLOR_OTROS : COLOR_CAMION) + '"></i></span>' +
+          '<em>' + pct(part, 1) + '</em></span></td>' +
+        celdasCamion(f) + '</tr>';
+      html += f.prestadoras.map(function (p) {
+        var pp = total ? p.monto * 100 / total : 0;
+        return '<tr class="rsm-base" data-padre="' + ref + '" hidden>' +
+          '<td class="rsm-sangria">' + esc(p.nombre) + '</td>' +
+          '<td><span class="rsm-part"><em>' + pct(pp, 1) + '</em></span></td>' + celdasCamion(p) + '</tr>';
+      }).join('');
+      return html;
+    }).join('');
+
+    var notas = ['Tocá un móvil para ver con qué prestadoras facturó.',
+      'Cuenta el móvil que cerró el servicio (en los activados, el que salió).'];
+    if (c.relevos) notas.push('En los relevos (🔁) el importe y los km se reparten por los km de cada tramo.');
+
+    n.innerHTML = '<div class="rsm-tabla-wrap"><table class="rsm-tabla rsm-tabla-cam">' +
+      '<thead><tr><th>Móvil</th><th>Participación</th><th class="rsm-num">Facturado</th>' +
+      '<th class="rsm-num">Servicios</th><th class="rsm-num">$/servicio</th><th class="rsm-num">Km facturados</th><th class="rsm-num">$/km</th></tr></thead>' +
+      '<tbody>' + filas + '</tbody>' +
+      '<tfoot><tr><td><b>Total</b></td><td class="rsm-muted">' + c.camiones + (c.camiones === 1 ? ' móvil' : ' móviles') + '</td>' +
+        '<td class="rsm-num"><b>' + pesos(total) + '</b></td>' +
+        '<td class="rsm-num"><b>' + miles(c.servicios) + '</b></td>' +
+        '<td class="rsm-num"><b>' + (c.servicios ? pesos(total / c.servicios) : GUION) + '</b></td>' +
+        '<td class="rsm-num"><b>' + (tot.km > 0 ? miles(tot.km) + ' km' : GUION) + '</b></td>' +
+        '<td class="rsm-num"><b>' + (tot.km > 0 ? pesos(total / tot.km) : GUION) + '</b></td>' +
+      '</tr></tfoot></table></div>' +
+      '<p class="rsm-nota">' + notas.map(esc).join(' ') + '</p>';
+  }
+
+  function engancharTabla(id) {
+    var n = el(id || ID_TABLA);
     if (!n || n.dataset.enganchado === '1') return;
     n.dataset.enganchado = '1';
     function alternar(tr) {
@@ -1456,6 +1568,7 @@
     aplicarVistaEvol();
     pintarEficiencia(d);
     pintarTabla(d);
+    pintarCamiones(d, d.camionesError);
   }
 
   var eficienciaRequest = 0;
@@ -1474,11 +1587,18 @@
       rpc(RPC_FACT, Object.assign({ p_conceptos: paramArray(f.conceptos) }, base)),
       rpc(RPC_RES, base),
       Z ? Z.historia(f) : null,
-      rpc('dashboard_efficiency_v1', Object.assign({ p_conceptos: paramArray(f.conceptos) }, base)).catch(function () { return null; })
+      rpc('dashboard_efficiency_v1', Object.assign({ p_conceptos: paramArray(f.conceptos) }, base)).catch(function () { return null; }),
+      rpc(RPC_CAM, Object.assign({ p_conceptos: paramArray(f.conceptos) }, base)).catch(function (e) { return { __error: e }; })
     ]);
     if (request !== eficienciaRequest) return;
     var d = normalizar(r[0], r[1]);
     d.eficiencia = r[3];
+    if (r[4] && r[4].__error) {
+      if (global.console) console.warn('[resumen] facturación por camión', r[4].__error);
+      d.camionesError = /PGRST202|Could not find the function/i.test(String((r[4].__error.code || '') + ' ' + (r[4].__error.message || '')))
+        ? 'La facturación por camión todavía no está disponible en la base.'
+        : 'No se pudo cargar la facturación por camión. Actualizá el Resumen para reintentar.';
+    } else d.camionesData = normalizarCamiones(r[4]);
     evol.hist = Z && d.desde ? (r[2] || Z.historiaDePeriodo(d.desde, { facturado: d.porDia.anterior }, { facturado: d.porDia.actual })) : null;
     evol.per = evol.hist ? [Z.diasEntre(evol.hist.desde, d.desde), Z.diasEntre(evol.hist.desde, d.hasta || d.desde)] : null;
     estado.res = d;
@@ -1507,6 +1627,7 @@
     mensajeMapa(msg, true);
     var t = el(ID_TABLA);
     if (t) t.innerHTML = '<div class="rsm-vacio is-error">' + esc(msg) + '</div>';
+    pintarCamiones(null, msg);
   }
 
   function montar() {
@@ -1516,6 +1637,7 @@
     var providers=el('rsm-open-providers');if(providers&&!providers.dataset.bound){providers.dataset.bound='1';providers.addEventListener('click',function(){var detail=el('rsm-provider-detail');if(detail)detail.scrollIntoView({block:'start',behavior:global.matchMedia&&global.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});}
 
     engancharTabla();
+    engancharTabla(ID_CAM);
     pintarKpis(normalizar(null, null));
   }
 
@@ -1536,6 +1658,8 @@
   if (!registrar()) document.addEventListener('DOMContentLoaded', registrar, { once: true });
 
   global.AuxDashResumen = {
+    normalizarCamiones: normalizarCamiones,
+    pintarCamiones: pintarCamiones,
     pintarFrase: pintarFrase,
     normalizar: normalizar,
     rankingRows: rankingRows,
