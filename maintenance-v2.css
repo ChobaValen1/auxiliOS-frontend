@@ -92,10 +92,9 @@
 .mtto-cards { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .mtto-card { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--ax-border); border-left: 3px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-surface); font-size: var(--ax-fs-sm); }
 .mtto-card > b { font-weight: var(--ax-fw-semibold); line-height: 1.35; }
-.mtto-card-ok { border-left-color: var(--ax-ok); }
 .mtto-card-warn { border-left-color: var(--ax-warn); }
-.mtto-card-info { border-left-color: var(--ax-info); }
-.mtto-card-muted { border-left-color: var(--ax-border-strong); opacity: .75; }
+.mtto-card-danger { border-left-color: var(--ax-danger); }
+.mtto-card-muted { border-left-color: var(--ax-border-strong); }
 .mtto-card-top, .mtto-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .mtto-card-top .mtto-mono { color: var(--ax-text-3); }
 .mtto-card-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--ax-text-3); }
@@ -569,4 +568,52 @@ button.mtto-mrow:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(
 }
 @media (prefers-reduced-motion: reduce) {
   .mtto *, .mtto-modal * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* ── Ficha sin scroll: cada paso entra en el modal (trabajos de a uno, estado en fila, camiones en grilla) ── */
+#modal-mtto-arreglo .mtto-wsteps { gap: 14px; }
+#modal-mtto-arreglo .mtto-wmain { padding: 10px 26px 14px; }
+.mtto-choices-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mtto-choices-cols .mtto-choice { justify-content: center; text-align: center; }
+.mtto-choices-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mtto-choices-grid .mtto-choice { display: flex; justify-content: space-between; min-height: 44px; }
+.mtto-choices-grid .mtto-choice > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.mtto-more { margin: 0; font-size: var(--ax-fs-xs); }
+.mtto-jobs { display: grid; gap: 8px; }
+.mtto-jobrow { display: flex; align-items: stretch; gap: 6px; }
+.mtto-jobrow-b { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: var(--ax-surface-2); color: var(--ax-text); font: inherit; font-size: var(--ax-fs-sm); text-align: left; cursor: pointer; }
+.mtto-jobrow-b:hover { border-color: var(--ax-border-strong); }
+.mtto-jobrow-b:focus-visible, .mtto-jobrow-x:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+.mtto-jobrow-n { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--ax-text) 10%, transparent); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-bold); }
+.mtto-jobrow-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ax-text-2); }
+.mtto-jobrow-t b { color: var(--ax-text); font-weight: var(--ax-fw-semibold); }
+.mtto-jobrow-b .ax-icon { flex: none; width: 14px; height: 14px; color: var(--ax-text-3); }
+.mtto-jobrow-x { flex: none; width: 40px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text-3); cursor: pointer; display: grid; place-items: center; }
+.mtto-jobrow-x:hover { color: var(--ax-danger); border-color: var(--ax-danger); }
+.mtto-jobrow-x .ax-icon { width: 14px; height: 14px; }
+#modal-mtto-arreglo .mtto-wjob { gap: 10px; padding: 12px 14px; }
+#modal-mtto-arreglo .mtto-wjob-h { min-height: 24px; }
+.mtto-wgrid-end { align-items: start; }
+#modal-mtto-arreglo .mtto-wfile { min-height: 42px; }
+#modal-mtto-arreglo .ax-textarea { min-height: 42px; height: 42px; }
+#modal-mtto-arreglo .mtto-wf { gap: 6px; }
+
+/* Neutro: el color es para lo inusual. Ámbar queda para atención, verde/rojo para estados. */
+.mtto-choice.on { border-color: color-mix(in srgb, var(--ax-text) 55%, transparent); background: color-mix(in srgb, var(--ax-text) 9%, transparent); box-shadow: none; }
+.mtto-choice.on .mtto-radio { border-color: var(--ax-text); }
+.mtto-wrail li.done .mtto-wn { border-color: var(--ax-text-2); background: var(--ax-text-2); color: var(--ax-bg); }
+.mtto-wrail li.cur .mtto-wn { border-color: var(--ax-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ax-text) 14%, transparent); }
+#modal-mtto-arreglo .ax-btn-primary { background: var(--ax-text); border-color: var(--ax-text); color: var(--ax-bg); }
+#modal-mtto-arreglo .ax-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ax-text) 86%, var(--ax-bg)); }
+.mtto-check input { accent-color: var(--ax-text); }
+.mtto-hint { color: var(--ax-text-3); }
+@media (max-width: 560px) {
+  .mtto-choices-cols .mtto-choice { padding: 8px 6px; }
+  .mtto-choices-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  #modal-mtto-arreglo .mtto-wsteps { gap: 10px; }
+  #modal-mtto-arreglo .mtto-wmain { padding: 8px 18px 10px; }
+  #modal-mtto-arreglo .mtto-wgrid { gap: 8px; }
+  #modal-mtto-arreglo .mtto-wgrid-end { grid-template-columns: minmax(0, 1fr); }
 }

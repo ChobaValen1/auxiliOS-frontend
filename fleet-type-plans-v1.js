@@ -173,6 +173,8 @@
     if (!b) return;
     if (b.getAttribute('data-ftp') === 'cerrar') return cerrar();
     if (b.getAttribute('data-ftp') === 'guardar') return guardar();
+    if (b.getAttribute('data-ftp') === 'nuevo-plan' && global.AuxMttoConfig) return global.AuxMttoConfig.planModal(null);
+    if (b.getAttribute('data-ftp') === 'editar-plan' && global.AuxMttoConfig) return global.AuxMttoConfig.planModal(b.getAttribute('data-id'));
     if (b.getAttribute('data-ftp') === 'nuevo-plan' && typeof global.openAdminPlanModal === 'function') return global.openAdminPlanModal();
     if (b.getAttribute('data-ftp') === 'editar-plan' && typeof global.abrirEditarPlan === 'function') return global.abrirEditarPlan(b.getAttribute('data-id'));
     if (b.getAttribute('data-ftp') === 'estado-plan' && typeof global.toggleEstadoPlan === 'function') return global.toggleEstadoPlan(b.getAttribute('data-id'), b.getAttribute('data-activo') === 'true');

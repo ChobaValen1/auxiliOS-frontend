@@ -121,7 +121,7 @@
       .map(function (j) { return j.system_name; });
   }
   function isOpen(r) { return r.status === 'reportado' || r.status === 'en_taller'; }
-  function statusTone(s) { return { reportado: 'warn', en_taller: 'info', resuelto: 'ok', cancelado: 'muted' }[s] || 'muted'; }
+  function statusTone(s) { return { reportado: 'warn', en_taller: 'danger', resuelto: 'muted', cancelado: 'muted' }[s] || 'muted'; }
   function statusPill(r) {
     return '<span class="ax-status ax-status-' + statusTone(r.status) + '">' + esc(label(STATUSES, r.status)) + '</span>' +
       (r.needs_review ? ' <span class="mtto-review" title="Tiene algo que no está en las listas o vino del cierre de jornada">Para revisar</span>' : '');
@@ -463,16 +463,18 @@
     var list = annotate(fleet(), null);
     S._fres = flotaRes(list); annotate(list, S._fres); S._flist = list;
     var conAlertas = list.filter(function (s) { return s.rank < 2; }).length;
-    var tabs = [['camiones', 'Por camión', conAlertas], ['resumen', 'Resumen', 0], ['arreglos', 'Arreglos', 0], ['planes', 'Planes y talleres', 0]];
-    if (tabs.every(function (x) { return x[0] !== S.view; })) S.view = 'camiones';
+    var tabs = [['camiones', 'Por camión', conAlertas], ['resumen', 'Resumen', 0], ['arreglos', 'Arreglos', 0]];
+    if (S.view === 'planes') S.view = 'config';
+    if (S.view !== 'config' && tabs.every(function (x) { return x[0] !== S.view; })) S.view = 'camiones';
     /* Una sola cabecera: el título ya está arriba (barra de la app); acá sólo pestañas y el botón. */
     root.innerHTML =
       '<div class="mtto-top"><div class="mtto-tabs" role="tablist" aria-label="Secciones de Mantenimiento">' + tabs.map(function (x) {
         return '<button type="button" role="tab" class="mtto-tab' + (S.view === x[0] ? ' on' : '') + '" aria-selected="' + (S.view === x[0]) + '" data-mtto-view="' + x[0] + '">' + x[1] + (x[2] ? '<i aria-label="' + x[2] + ' con alertas">' + x[2] + '</i>' : '') + '</button>';
       }).join('') + '</div>' +
-      (isAdmin() ? '<button type="button" class="ax-btn ax-btn-primary mtto-new" data-mtto="nuevo">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div>' +
-      '<div role="tabpanel">' + (S.view === 'arreglos' ? repairsView() : S.view === 'planes' ? plansView() : S.view === 'resumen' ? summaryView(list) : fleetView(list)) + '</div>';
-    if (S.view === 'planes') { var host = document.getElementById('mtto-cfg-inline'); if (host) { host.classList.add('mtto-cfg-host'); if (S.catalog) paintConfig(host); } }
+      '<div class="mtto-top-acc"><button type="button" class="mtto-gear' + (S.view === 'config' ? ' on' : '') + '" data-mtto-view="config" aria-label="Configuración de Mantenimiento" title="Planes, talleres y listas">' + ico('settings') + '<span>Configuración</span></button>' +
+      (isAdmin() ? '<button type="button" class="ax-btn mtto-new" data-mtto="nuevo">' + ico('plus') + 'Cargar arreglo</button>' : '') + '</div></div>' +
+      '<div role="tabpanel">' + (S.view === 'config' ? '<div id="mcf-host"></div>' : S.view === 'arreglos' ? repairsView() : S.view === 'resumen' ? summaryView(list) : fleetView(list)) + '</div>';
+    if (S.view === 'config') { var host = document.getElementById('mcf-host'); if (host && global.AuxMttoConfig) { S.cfgStandalone = true; global.AuxMttoConfig.show(host, true); } }
     if (S.view === 'resumen' && global.AuxMttoResumen && S._res) global.AuxMttoResumen.bind(root, S._res, S.res, renderScreen);
     if (S.view === 'camiones' && S.selTruck != null) {
       bindCar(root);
@@ -537,8 +539,9 @@
     if (s.row && s.row.img) return s.row.img;
     return global.AuxTiposMovil ? global.AuxTiposMovil.imagen(null, null) : '';
   }
-  function tipoTxt(s) {
-    var l = s.row && s.row.tipo ? s.row.tipoLabel : '';
+  function tipoTxt(s, corto) {
+    var T = global.AuxTiposMovil, g = corto && s.row && s.row.tipo && T && T.get ? T.get(s.row.tipo) : null;
+    var l = g ? g.short : s.row && s.row.tipo ? s.row.tipoLabel : '';
     return l || [s.truck.brand, s.truck.model].filter(Boolean).join(' ');
   }
   function planesPct(s) {
@@ -614,10 +617,10 @@
     var t = s.truck, pp = planesPct(s);
     return '<button type="button" class="mfl-gc' + (s.rank === 0 ? ' cr' : s.rank === 1 ? ' al' : '') + '" data-mtto-truck="' + t.truck_id + '">' +
       '<span class="mfl-im"><img src="' + esc(imgOf(s)) + '" alt="" loading="lazy" draggable="false"></span>' +
-      '<span class="mfl-hd"><b>' + esc(t.plate) + '</b><small>' + esc(tipoTxt(s)) + '</small></span>' + estadoHtml(s) +
-      '<span class="mfl-ms"><span>Planes al día<b>' + (pp == null ? '—' : pp + '%') + '</b></span>' +
-        '<span' + (s.gastoAlto ? ' class="u"' : '') + '>Gasto del mes<b>' + (s.gastoMes ? money(s.gastoMes) : '—') + '</b></span>' +
-        '<span>Último arreglo<b>' + (s.last ? fecha(s.last.performed_on) : '—') + '</b></span></span></button>';
+      '<span class="mfl-hd"><b>' + esc(t.plate) + '</b><small>' + esc(tipoTxt(s, true)) + '</small></span>' + estadoHtml(s) +
+      '<span class="mfl-ms"><span>Al día<b>' + (pp == null ? '—' : pp + '%') + '</b></span>' +
+        '<span' + (s.gastoAlto ? ' class="u"' : '') + '>Gasto mes<b>' + (s.gastoMes ? money(s.gastoMes) : '—') + '</b></span>' +
+        '<span>Último<b>' + (s.last ? fecha(s.last.performed_on) : '—') + '</b></span></span></button>';
   }
 
   /* Vista ampliada: carrusel a la izquierda y tiles del camión a la derecha. */
@@ -1057,25 +1060,6 @@
       '</div>';
   }
 
-  // Planes y talleres
-  function plansView() {
-    var admin = isAdmin();
-    var uso = {};
-    Object.keys(S.plans).forEach(function (id) { (planList(id) || []).forEach(function (p) { uso[p.plan_id] = (uso[p.plan_id] || 0) + 1; }); });
-    var list = (S.planCat || []).slice().sort(function (a, b) { return (a.activo ? 0 : 1) - (b.activo ? 0 : 1) || String(a.name).localeCompare(String(b.name), 'es'); });
-    return '<section class="mtto-sec"><div class="mtto-sec-h"><div><h3>Planes de service</h3><p>Cuándo toca cada service. Cargar el trabajo del plan lo reinicia solo.</p></div>' +
-        (admin ? '<div class="mtto-sec-acc"><button type="button" class="ax-btn" data-fcv="planes-base">' + ico('truck') + 'Planes por tipo de camión</button><button type="button" class="ax-btn ax-btn-primary" data-mtto="plan-nuevo">' + ico('plus') + 'Nuevo plan</button></div>' : '') + '</div>' +
-      (list.length ? '<ul class="mtto-planlist">' + list.map(function (p) {
-        var cad = planCadencia(p) + (p.alert_before_km && (p.trigger_type || 'km') !== 'hours' ? ' · avisa ' + num(p.alert_before_km) + ' km antes' : '');
-        var n = uso[p.id] || 0;
-        return '<li class="' + (p.activo ? '' : 'off') + '"><div><b>' + esc(p.name) + '</b><small>' + esc(cad.charAt(0).toUpperCase() + cad.slice(1)) + '</small></div>' +
-          '<div><small>Lo tienen</small><b>' + n + (n === 1 ? ' camión' : ' camiones') + '</b></div>' +
-          '<div>' + (p.activo ? badge('ok', 'Activo') : badge('muted', 'Inactivo')) + '</div>' +
-          (admin ? '<div class="mtto-planlist-acc"><button type="button" class="ax-btn ax-btn-sm ax-btn-ghost" data-mtto="plan-editar" data-id="' + p.id + '">Editar</button><button type="button" class="ax-btn ax-btn-sm ax-btn-ghost" data-mtto="plan-estado" data-id="' + p.id + '" data-activo="' + !!p.activo + '">' + (p.activo ? 'Dar de baja' : 'Reactivar') + '</button></div>' : '<div></div>') + '</li>';
-      }).join('') + '</ul>' : '<div class="mtto-empty">' + (S.loading ? 'Cargando planes…' : 'Todavía no hay planes de service.') + '</div>') + '</section>' +
-      '<section class="mtto-sec"><div class="mtto-sec-h"><div><h3>Talleres y listas de trabajos</h3><p>Las únicas opciones al cargar un arreglo, en la app y después en el bot de WhatsApp.</p></div></div>' +
-      '<div id="mtto-cfg-inline"><div class="mtto-empty">Cargando listas…</div></div></section>';
-  }
   function recargarPlanes() {
     return loadPlanCatalog().then(function () {
       if (S.selTruck != null) return loadTruckPlans(S.selTruck, true);
@@ -1183,6 +1167,7 @@
   }
 
   function openForm(title, step, max) {
+    S.jobOpen = null;
     Object.assign(W, { step: step || 0, max: Math.max(max || 0, step || 0), error: '', field: '', saving: false, title: title });
     open('modal-mtto-arreglo');
     emit();
@@ -1318,7 +1303,7 @@
         if (refs.current[n]) refs.current[n].focus();
         p.onPick(p.options[n][0]);
       }
-      return html`<div className=${'mtto-choices' + (p.list ? ' mtto-choices-list' : '') + (p.invalid ? ' is-invalid' : '')} role="radiogroup" aria-label=${p.label} data-field=${p.field}>
+      return html`<div className=${'mtto-choices' + (p.list ? ' mtto-choices-list' : '') + (p.cols ? ' mtto-choices-cols' : '') + (p.grid ? ' mtto-choices-grid' : '') + (p.invalid ? ' is-invalid' : '')} role="radiogroup" aria-label=${p.label} data-field=${p.field}>
         ${p.options.map(function (o, i) {
           var on = String(o[0]) === String(p.value);
           return html`<button key=${String(o[0])} type="button" role="radio" aria-checked=${on} tabIndex=${i === idx ? 0 : -1} ref=${function (el) { refs.current[i] = el; }} className=${'mtto-choice' + (on ? ' on' : '')} onClick=${function () { p.onPick(o[0]); }} onKeyDown=${function (e) { key(e, i); }}>
@@ -1342,12 +1327,15 @@
         S.kmOk = false; setForm(p);
         if (W.field === 'truck_id') setW({ error: '', field: '' });
       }
+      var shown = list.slice(0, 6);
+      if (f.truck_id && !f.lockTruck && !shown.some(function (x) { return String(x.truck_id) === String(f.truck_id); }) && t) shown = [t].concat(shown.slice(0, 5));
       var warn = kmWarning();
       return html`<div className="mtto-wsteps">
         ${f.lockTruck ? html`<${Field} label="Camión"><div className="mtto-locked"><${Icon} n="truck"/><b>${truckLabel(t)}</b><small>${t && t.current_km != null ? num(t.current_km) + ' km' : ''}</small></div><//>` : html`<${Field} label="Camión *">
-          ${cat().trucks.length > 6 ? html`<label className="mtto-search mtto-wsearch"><${Icon} n="search"/><input className="ax-input" type="search" autoComplete="off" placeholder="Buscar patente o número interno…" aria-label="Buscar camión" value=${q} onChange=${function (e) { setQ(e.target.value); }}/></label>` : null}
-          <${Choices} list label="Camión" field="truck_id" invalid=${bad('truck_id')} value=${f.truck_id} onPick=${pick}
-            options=${list.slice(0, 40).map(function (x) { return [x.truck_id, truckLabel(x), x.current_km != null ? num(x.current_km) + ' km' : '']; })}/>
+          ${list.length > 6 || q ? html`<label className="mtto-search mtto-wsearch"><${Icon} n="search"/><input className="ax-input" type="search" autoComplete="off" placeholder="Buscar patente o número interno…" aria-label="Buscar camión" value=${q} onChange=${function (e) { setQ(e.target.value); }}/></label>` : null}
+          <${Choices} grid label="Camión" field="truck_id" invalid=${bad('truck_id')} value=${f.truck_id} onPick=${pick}
+            options=${shown.map(function (x) { return [x.truck_id, truckLabel(x), x.current_km != null ? num(x.current_km) + ' km' : '']; })}/>
+          ${list.length > shown.length ? html`<p className="mtto-dim mtto-more">Mostrando ${shown.length} de ${list.length}. Escribí la patente para encontrar otro.</p>` : null}
           ${!list.length ? html`<p className="mtto-dim">Ningún camión con esa búsqueda.</p>` : null}
         <//>`}
         <div className="mtto-wgrid">
@@ -1359,6 +1347,14 @@
       </div>`;
     }
 
+    function jobDone(j) { return !!j.system_id && (j.job_id === 'otro' ? String(j.other_text || '').trim().length > 0 : !!j.job_id); }
+    function JobRow(p) {
+      var j = p.job, i = p.i, sys = sysById(j.system_id), job = jobById(j.job_id);
+      var txt = j.job_id === 'otro' ? 'Otro: ' + j.other_text : job ? job.name : 'Sin elegir';
+      return html`<div className="mtto-jobrow"><button type="button" className="mtto-jobrow-b" onClick=${function () { S.jobOpen = i; emit(); }} aria-label=${'Editar trabajo ' + (i + 1)}>
+        <span className="mtto-jobrow-n">${i + 1}</span><span className="mtto-jobrow-t"><b>${sys ? sys.name : 'Sin sistema'}</b> · ${txt}${j.position ? ' · ' + label(POSITIONS, j.position).toLowerCase() : ''}${j.part ? ' · ' + j.part : ''}</span><${Icon} n="pencil"/></button>
+        ${p.count > 1 ? html`<button type="button" className="mtto-jobrow-x" aria-label=${'Quitar trabajo ' + (i + 1)} onClick=${function () { var js = S.form.jobs.slice(); js.splice(i, 1); S.jobOpen = null; setForm({ jobs: js }); }}><${Icon} n="x"/></button>` : null}</div>`;
+    }
     function JobCard(p) {
       var j = p.job, i = p.i;
       var systems = cat().systems.filter(function (s) { return s.is_active || String(s.system_id) === String(j.system_id); });
@@ -1367,25 +1363,30 @@
       var showPos = (job && job.uses_position) || (other && sys && POSITION_SYSTEMS.indexOf(sys.code) >= 0) || !!j.position;
       function clear() { if (W.field && W.field.indexOf('job-' + i) === 0) setW({ error: '', field: '' }); }
       return html`<div className="mtto-wjob">
-        <div className="mtto-wjob-h"><b>Trabajo ${i + 1}</b>${p.count > 1 ? html`<button type="button" className="ax-btn ax-btn-sm ax-btn-ghost" onClick=${function () { var js = S.form.jobs.slice(); js.splice(i, 1); setForm({ jobs: js }); }}>Quitar</button>` : null}</div>
-        <${Field} label="Sistema"><${Choices} label=${'Sistema del trabajo ' + (i + 1)} field=${'job-' + i + '-system'} invalid=${bad('job-' + i + '-system')} value=${j.system_id}
-          options=${systems.map(function (s) { return [s.system_id, s.name]; })} onPick=${function (v) { clear(); setJob(i, { system_id: v, job_id: '', other_text: '', position: '' }); }}/><//>
-        ${j.system_id ? html`<${Field} label="Trabajo"><${Choices} label=${'Trabajo ' + (i + 1)} field=${'job-' + i + '-job'} invalid=${bad('job-' + i + '-job')} value=${j.job_id}
-          options=${jobs.map(function (x) { return [x.job_id, x.name + (x.plan_id ? ' ↻' : '')]; }).concat([['otro', 'Otro…']])} onPick=${function (v) { clear(); setJob(i, { job_id: v, other_text: v === 'otro' ? j.other_text : '' }); }}/><//>` : null}
+        <div className="mtto-wjob-h"><b>Trabajo ${i + 1}</b>${p.count > 1 ? html`<button type="button" className="ax-btn ax-btn-sm ax-btn-ghost" onClick=${function () { var js = S.form.jobs.slice(); js.splice(i, 1); S.jobOpen = null; setForm({ jobs: js }); }}>Quitar</button>` : null}</div>
+        <div className="mtto-wgrid">
+          <${Field} label="Sistema"><select className=${'ax-select' + (bad('job-' + i + '-system') ? ' is-invalid' : '')} data-field=${'job-' + i + '-system'} aria-label=${'Sistema del trabajo ' + (i + 1)} value=${j.system_id} onChange=${function (e) { clear(); setJob(i, { system_id: e.target.value, job_id: '', other_text: '', position: '' }); }}>
+            <option value="">Elegí el sistema…</option>${systems.map(function (s) { return html`<option key=${s.system_id} value=${s.system_id}>${s.name}</option>`; })}</select><//>
+          <${Field} label="Trabajo"><select className=${'ax-select' + (bad('job-' + i + '-job') ? ' is-invalid' : '')} data-field=${'job-' + i + '-job'} aria-label=${'Trabajo ' + (i + 1)} disabled=${!j.system_id} value=${j.job_id} onChange=${function (e) { clear(); setJob(i, { job_id: e.target.value, other_text: e.target.value === 'otro' ? j.other_text : '' }); }}>
+            <option value="">${j.system_id ? 'Elegí el trabajo…' : 'Primero el sistema'}</option>${jobs.map(function (x) { return html`<option key=${x.job_id} value=${x.job_id}>${x.name + (x.plan_id ? ' ↻' : '')}</option>`; })}<option value="otro">Otro…</option></select><//>
+        </div>
         ${other ? html`<${Field} label="¿Qué se hizo?" help=${isAdmin() ? '' : 'Escribilo corto. Administración lo pasa a la lista.'}><input className=${'ax-input' + (bad('job-' + i + '-other') ? ' is-invalid' : '')} data-field=${'job-' + i + '-other'} maxLength="200" value=${j.other_text} placeholder="Ej: Cambio de espejo derecho…" onChange=${function (e) { clear(); setJob(i, { other_text: e.target.value }); }}/><//>` : null}
         ${j.system_id ? html`<div className="mtto-wgrid">
-          ${showPos ? html`<${Field} label="Posición"><${Choices} label="Posición" value=${j.position || ''} options=${POSITIONS.filter(function (x) { return x[0]; }).map(function (x) { return [x[0], x[1]]; })} onPick=${function (v) { setJob(i, { position: j.position === v ? '' : v }); }}/><//>` : null}
+          ${showPos ? html`<${Field} label="Posición" opt><select className="ax-select" aria-label="Posición" value=${j.position || ''} onChange=${function (e) { setJob(i, { position: e.target.value }); }}>${POSITIONS.map(function (x) { return html`<option key=${x[0]} value=${x[0]}>${x[1]}</option>`; })}</select><//>` : null}
           <${Field} label="Repuesto / marca" opt><input className="ax-input" maxLength="120" value=${j.part} placeholder="Ej: Moura 12x180…" onChange=${function (e) { setJob(i, { part: e.target.value }); }}/><//>
         </div>` : null}
-        ${job && job.plan_id ? html`<p className="mtto-hint"><${Icon} n="refresh-cw"/>Este trabajo reinicia el plan «${job.plan_name || job.name}» cuando el arreglo queda Resuelto.</p>` : null}
+        ${job && job.plan_id ? html`<p className="mtto-hint"><${Icon} n="refresh-cw"/>Reinicia el plan «${job.plan_name || job.name}» cuando el arreglo queda Resuelto.</p>` : null}
       </div>`;
     }
     function JobsStep() {
-      var f = S.form;
+      var f = S.form, m = /^job-(\d+)-/.exec(W.field || '');
+      var open = m ? Number(m[1]) : (S.jobOpen != null && S.jobOpen < f.jobs.length ? S.jobOpen : f.jobs.length - 1);
       return html`<div className="mtto-wsteps">
         <${Field} label="Tipo de arreglo *"><${Choices} label="Tipo de arreglo" field="kind" invalid=${bad('kind')} value=${f.kind} options=${KINDS} onPick=${function (v) { if (W.field === 'kind') setW({ error: '', field: '' }); setForm({ kind: v }); }}/><//>
-        ${f.jobs.map(function (j, i) { return html`<${JobCard} key=${i} job=${j} i=${i} count=${f.jobs.length}/>`; })}
-        ${f.jobs.length < 30 ? html`<button type="button" className="ax-btn ax-btn-sm mtto-wadd" onClick=${function () { setForm({ jobs: S.form.jobs.concat([emptyJob()]) }); }}><${Icon} n="plus"/>Agregar otro trabajo</button>` : null}
+        <div className="mtto-jobs">
+          ${f.jobs.map(function (j, i) { return i === open ? html`<${JobCard} key=${i} job=${j} i=${i} count=${f.jobs.length}/>` : html`<${JobRow} key=${i} job=${j} i=${i} count=${f.jobs.length}/>`; })}
+        </div>
+        ${f.jobs.length < 30 ? html`<button type="button" className="ax-btn ax-btn-sm mtto-wadd" onClick=${function () { S.jobOpen = f.jobs.length; setForm({ jobs: S.form.jobs.concat([emptyJob()]) }); }}><${Icon} n="plus"/>Agregar otro trabajo</button>` : null}
       </div>`;
     }
 
@@ -1396,19 +1397,21 @@
       if (!resuelto) workshops = workshops.concat([['', 'Todavía no sé']]);
       function clear(k) { if (W.field === k) setW({ error: '', field: '' }); }
       return html`<div className="mtto-wsteps">
-        <${Field} label="¿En qué está? *"><${Choices} list label="Estado" field="status" invalid=${bad('status')} value=${f.status} options=${statuses} onPick=${function (v) { clear('status'); setForm(v === 'en_taller' && !f.taller_in ? { status: v, taller_in: f.performed_on } : { status: v }); }}/><//>
+        <${Field} label="¿En qué está? *" help=${(statuses.find(function (x) { return x[0] === f.status; }) || [])[2] || 'Elegí cómo está el arreglo'}><${Choices} cols label="Estado" field="status" invalid=${bad('status')} value=${f.status} options=${statuses.map(function (x) { return [x[0], x[1]]; })} onPick=${function (v) { clear('status'); setForm(v === 'en_taller' && !f.taller_in ? { status: v, taller_in: f.performed_on } : { status: v }); }}/><//>
         <${Field} label=${'Taller' + (resuelto ? ' *' : '')} help=${isAdmin() ? '' : 'Si el taller no está, avisá a Administración para que lo agregue.'}><${Choices} label="Taller" field="workshop_id" invalid=${bad('workshop_id')} value=${f.workshop_id} options=${workshops} onPick=${function (v) { clear('workshop_id'); setForm({ workshop_id: v }); }}/><//>
         ${f.status === 'en_taller' || f.status === 'resuelto' ? html`<div className="mtto-wgrid">
-          <${Field} label="Entró al taller" opt help="Para medir los días parado"><input className=${'ax-input' + (bad('taller_in') ? ' is-invalid' : '')} type="date" data-field="taller_in" max=${hoy()} value=${f.taller_in} onChange=${function (e) { clear('taller_in'); setForm({ taller_in: e.target.value }); }}/><//>
-          <${Field} label="Salió del taller" opt help=${f.status === 'en_taller' ? 'Vacío si sigue adentro' : ''}><input className=${'ax-input' + (bad('taller_out') ? ' is-invalid' : '')} type="date" data-field="taller_out" min=${f.taller_in || ''} max=${hoy()} value=${f.taller_out} onChange=${function (e) { clear('taller_out'); setForm({ taller_out: e.target.value }); }}/><//>
+          <${Field} label="Entró al taller" opt><input className=${'ax-input' + (bad('taller_in') ? ' is-invalid' : '')} type="date" data-field="taller_in" max=${hoy()} value=${f.taller_in} onChange=${function (e) { clear('taller_in'); setForm({ taller_in: e.target.value }); }}/><//>
+          <${Field} label="Salió del taller" opt><input className=${'ax-input' + (bad('taller_out') ? ' is-invalid' : '')} type="date" data-field="taller_out" min=${f.taller_in || ''} max=${hoy()} value=${f.taller_out} onChange=${function (e) { clear('taller_out'); setForm({ taller_out: e.target.value }); }}/><//>
         </div>` : null}
         <div className="mtto-wgrid">
           <${Field} label=${'Costo final' + (resuelto ? ' *' : '')} opt=${!resuelto}><div className="mtto-money"><i>$</i><input className=${'ax-input mtto-mono' + (bad('total_cost') ? ' is-invalid' : '')} data-field="total_cost" type="number" inputMode="numeric" min="0" step="1" value=${f.total_cost} placeholder="Con IVA" onChange=${function (e) { clear('total_cost'); setForm({ total_cost: e.target.value }); }}/></div><//>
           <${Field} label="N° de factura" opt><input className="ax-input" maxLength="40" value=${f.invoice_number} onChange=${function (e) { setForm({ invoice_number: e.target.value }); }}/><//>
         </div>
-        <${Field} label="Foto de la factura" opt><label className="mtto-wfile" data-field="file"><${Icon} n="camera"/><span>${f.file ? f.file.name : f.receipt_path ? 'Ya tiene un comprobante (tocá para cambiarlo)' : 'Sacar foto o elegir archivo'}</span>
+        <div className="mtto-wgrid mtto-wgrid-end">
+        <${Field} label="Foto de la factura" opt><label className="mtto-wfile" data-field="file"><${Icon} n="camera"/><span>${f.file ? f.file.name : f.receipt_path ? 'Ya tiene comprobante (cambiar)' : 'Sacar foto o elegir archivo'}</span>
           <input type="file" accept="image/*,application/pdf" onChange=${function (e) { clear('file'); setForm({ file: (e.target.files && e.target.files[0]) || null }); }}/></label><//>
-        <${Field} label="Observaciones" opt><textarea className="ax-textarea" rows="2" maxLength="1000" value=${f.notes} placeholder="Lo que no entra en los campos de arriba…" onChange=${function (e) { setForm({ notes: e.target.value }); }}></textarea><//>
+        <${Field} label="Observaciones" opt><textarea className="ax-textarea" rows="1" maxLength="1000" value=${f.notes} placeholder="Lo que no entra en los campos de arriba…" onChange=${function (e) { setForm({ notes: e.target.value }); }}></textarea><//>
+        </div>
       </div>`;
     }
 
@@ -1510,7 +1513,7 @@
 
   /* Abre Mantenimiento en una pestaña; con camión, en su ficha. */
   function ver(view, truckId) {
-    if (view) S.view = view;
+    if (view) S.view = view === 'planes' ? 'config' : view;
     if (truckId != null) { S.view = 'camiones'; S.selTruck = Number(truckId); S.fchip = 'todos'; S.fq = ''; S.dtab = 'resumen'; S.drFresh = true; }
     var screen = document.getElementById('screen-mantenimiento');
     try { if (typeof closeModal === 'function') closeModal('modal-settings'); } catch (e) { /* */ }
@@ -1548,52 +1551,10 @@
     await loadTruckPlans(truckId, true); renderScreen();
   }
 
-  // ── Listas: talleres, sistemas y trabajos ──────────────────────────────
-  async function renderConfig(el) {
+  // ── Listas: talleres, sistemas y trabajos (la pantalla vive en maintenance-config-v1.js) ──
+  function renderConfig(el) {
     el = el || document.getElementById('cfg-mant-body');
-    if (!el) return;
-    el.classList.add('mtto-cfg-host');
-    el.innerHTML = '<div class="mtto-empty">Cargando listas…</div>';
-    try { await loadCatalog(true); } catch (e) { el.innerHTML = '<div class="mtto-empty mtto-error">' + esc(errMsg(e)) + '</div>'; return; }
-    paintConfig(el);
-  }
-  function paintConfig(el) {
-    var c = cat(), admin = isAdmin();
-    if (!S.cfgSystem && c.systems[0]) S.cfgSystem = String(c.systems[0].system_id);
-    var jobs = c.jobs.filter(function (j) { return String(j.system_id) === S.cfgSystem; });
-    function item(kind, id, name, active, extra) {
-      return '<li class="' + (active ? '' : 'off') + '"><input class="ax-input" data-cfg-name="' + kind + ':' + id + '" value="' + esc(name) + '"' + (admin ? '' : ' disabled') + ' aria-label="Nombre">' + (extra || '') +
-        '<label class="ax-switch" title="' + (active ? 'Activo: aparece para elegir' : 'Inactivo: queda en el historial pero no se elige') + '"><input type="checkbox" data-cfg-active="' + kind + ':' + id + '"' + (active ? ' checked' : '') + (admin ? '' : ' disabled') + '><span>' + (active ? 'Activo' : 'Inactivo') + '</span></label></li>';
-    }
-    function add(kind, ph) { return admin ? '<div class="mtto-cfg-add"><input class="ax-input" data-cfg-new="' + kind + '" placeholder="' + esc(ph) + '…" aria-label="' + esc(ph) + '"><button type="button" class="ax-btn ax-btn-sm" data-cfg-add="' + kind + '">' + ico('plus') + 'Agregar</button></div>' : ''; }
-    el.innerHTML = '<div class="mtto-cfg">' +
-      '<p class="mtto-cfg-intro">Un elemento que no se usa más se desactiva: no se borra para no perder el historial.</p>' +
-      '<div class="mtto-cfg-cols">' +
-      '<section><h4>Talleres</h4><ul>' + c.workshops.map(function (w) { return item('workshop', w.workshop_id, w.name, w.is_active); }).join('') + '</ul>' + add('workshop', 'Nuevo taller') + '</section>' +
-      '<section><h4>Sistemas</h4><ul>' + c.systems.map(function (s) { return item('system', s.system_id, s.name, s.is_active); }).join('') + '</ul>' + add('system', 'Nuevo sistema') + '</section>' +
-      '<section class="mtto-cfg-jobs"><h4>Trabajos de <select class="ax-select" id="mtto-cfg-system" aria-label="Sistema">' + c.systems.map(function (s) { return '<option value="' + s.system_id + '"' + (String(s.system_id) === S.cfgSystem ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></h4><ul>' +
-        jobs.map(function (j) {
-          var extra = '<select class="ax-select mtto-cfg-plan" data-cfg-plan="' + j.job_id + '"' + (admin ? '' : ' disabled') + ' title="Si lo elegís, cargar este trabajo reinicia ese plan de service"><option value="">Sin plan</option>' +
-            c.plans.map(function (p) { return '<option value="' + p.id + '"' + (String(p.id) === String(j.plan_id) ? ' selected' : '') + '>↻ ' + esc(p.name) + '</option>'; }).join('') +
-            (j.plan_id && !c.plans.some(function (p) { return String(p.id) === String(j.plan_id); }) ? '<option value="' + j.plan_id + '" selected>↻ ' + esc(j.plan_name || 'Plan') + '</option>' : '') + '</select>' +
-            '<label class="mtto-cfg-pos" title="Pide delantero/trasero/izquierdo/derecho"><input type="checkbox" data-cfg-pos="' + j.job_id + '"' + (j.uses_position ? ' checked' : '') + (admin ? '' : ' disabled') + '>Posición</label>';
-          return item('job', j.job_id, j.name, j.is_active, extra);
-        }).join('') + (jobs.length ? '' : '<li class="mtto-dim">Sin trabajos en este sistema.</li>') + '</ul>' + add('job', 'Nuevo trabajo') + '</section>' +
-    '</div></div>';
-  }
-  async function saveCatalog(payload, el) {
-    try {
-      await rpc('maint_catalog_save_v1', { p: payload });
-      await loadCatalog(true);
-      paintConfig(el);
-      notify('Lista actualizada', 'success');
-    } catch (e) { notify(errMsg(e), 'error'); paintConfig(el); }
-  }
-  function catalogItem(kind, id) {
-    var c = cat();
-    if (kind === 'workshop') return c.workshops.find(function (x) { return String(x.workshop_id) === String(id); });
-    if (kind === 'system') return c.systems.find(function (x) { return String(x.system_id) === String(id); });
-    return c.jobs.find(function (x) { return String(x.job_id) === String(id); });
+    if (el && global.AuxMttoConfig) return global.AuxMttoConfig.show(el, false);
   }
 
   // ── Eventos de la pantalla ─────────────────────────────────────────────
@@ -1633,15 +1594,6 @@
     if (mes) { S.collapsed = S.collapsed || {}; S.collapsed[mes.dataset.mttoMes] = !S.collapsed[mes.dataset.mttoMes]; renderScreen(); return; }
     var row = t.closest('[data-mtto-row]');
     if (row && !t.closest('button')) { var id = Number(row.dataset.mttoRow); S.selected = S.selected === id ? null : id; renderScreen(); return; }
-    var addCfg = t.closest('[data-cfg-add]');
-    if (addCfg) {
-      var host = addCfg.closest('.mtto-cfg-host');
-      var kind = addCfg.dataset.cfgAdd, input = host.querySelector('[data-cfg-new="' + kind + '"]');
-      var nm = input ? input.value.trim() : '';
-      if (nm.length < 2) { notify('Escribí un nombre', 'error'); return; }
-      saveCatalog({ kind: kind, name: nm, system_id: kind === 'job' ? Number(S.cfgSystem) : undefined }, host);
-      return;
-    }
     var b = t.closest('[data-mtto]');
     if (!b) return;
     var a = b.dataset.mtto;
@@ -1665,9 +1617,6 @@
     if (a === 'ver-camion') return verCamion(b.dataset.truck);
     if (a === 'asignar-plan') return assignPlan(b.dataset.truck);
     if (a === 'quitar-plan') return removePlan(b.dataset.truck, b.dataset.plan);
-    if (a === 'plan-nuevo' && typeof global.openAdminPlanModal === 'function') return global.openAdminPlanModal();
-    if (a === 'plan-editar' && typeof global.abrirEditarPlan === 'function') return global.abrirEditarPlan(b.dataset.id);
-    if (a === 'plan-estado' && typeof global.toggleEstadoPlan === 'function') return global.toggleEstadoPlan(b.dataset.id, b.dataset.activo === 'true');
   });
 
   document.addEventListener('keydown', function (ev) {
@@ -1688,25 +1637,6 @@
     if (t.id === 'mtto-period') { S.period = t.value; renderScreen(); return; }
     if (t.id === 'mtto-truck') { S.truck = t.value; renderScreen(); return; }
     if (t.dataset && t.dataset.mttoF) { S.f = Object.assign({}, S.f); S.f[t.dataset.mttoF] = t.value; renderScreen(); return; }
-    if (t.id === 'mtto-cfg-system') { S.cfgSystem = t.value; paintConfig(t.closest('.mtto-cfg-host')); return; }
-    var host = t.closest && t.closest('.mtto-cfg-host');
-    if (host && isAdmin()) {
-      var key = t.dataset.cfgName || t.dataset.cfgActive, parts, item;
-      if (key) {
-        parts = key.split(':'); item = catalogItem(parts[0], parts[1]);
-        if (!item) return;
-        var nameInput = host.querySelector('[data-cfg-name="' + key + '"]'), activeInput = host.querySelector('[data-cfg-active="' + key + '"]');
-        saveCatalog({ kind: parts[0], id: Number(parts[1]), name: nameInput ? nameInput.value : item.name, is_active: activeInput ? activeInput.checked : item.is_active }, host);
-        return;
-      }
-      if (t.dataset.cfgPlan || t.dataset.cfgPos) {
-        var jid = t.dataset.cfgPlan || t.dataset.cfgPos; item = catalogItem('job', jid);
-        if (!item) return;
-        var p = { kind: 'job', id: Number(jid), name: item.name, is_active: item.is_active };
-        if (t.dataset.cfgPlan) p.plan_id = t.value ? Number(t.value) : null; else p.uses_position = t.checked;
-        saveCatalog(p, host);
-      }
-    }
   });
 
   // ── Arranque ───────────────────────────────────────────────────────────
@@ -1723,7 +1653,10 @@
     var n = 0, timer = setInterval(function () { applyRole(); if (role() || ++n > 40) clearInterval(timer); }, 250);
   }
 
+  function goView(v) { S.view = v; renderScreen(); }
   global.AuxMantenimiento = {
+    _api: { esc: esc, ico: ico, num: num, rpc: rpc, notify: notify, errMsg: errMsg, isAdmin: isAdmin, loadCatalog: loadCatalog, loadPlanCatalog: loadPlanCatalog, cat: cat, S: S, planCadencia: planCadencia, goView: goView,
+      afterConfigChange: function () { S.plans = {}; loadFleetPlans(true); } },
     nuevo: nuevo, editar: editar, cargar: loadScreen, renderTruckList: renderTruckList, renderConfig: renderConfig,
     ver: ver, verCamion: verCamion, recargarPlanes: recargarPlanes,
     applyRole: applyRole, canWrite: canWrite, canRead: canRead,

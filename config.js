@@ -252,6 +252,7 @@ async function loadSecondaryAuxiliosModules() {
   loadAuxiliosStyle('auxilios-maintenance-v2-css', '/maintenance-v2.css');
   loadAuxiliosStyle('auxilios-maintenance-resumen-v3-css', '/maintenance-resumen-v3.css');
   loadAuxiliosStyle('auxilios-maintenance-flota-v3-css', '/maintenance-flota-v3.css');
+  loadAuxiliosStyle('auxilios-maintenance-config-v1-css', '/maintenance-config-v1.css');
   await Promise.all([
     loadAuxiliosModule('auxilios-empresas-v2', '/empresas-v2.js'),
     loadAuxiliosModule('auxilios-service-types-catalog-v2', '/service-types-catalog-v2.js'),
@@ -267,6 +268,7 @@ async function loadSecondaryAuxiliosModules() {
     loadAuxiliosModule('auxilios-rendition-journey-source-v1', '/rendition-journey-source-v1.js'),
     loadAuxiliosModule('auxilios-jornadas-admin-tools-v1', '/jornadas-admin-tools-v1.js'),
     loadAuxiliosModule('auxilios-maintenance-resumen-v3', '/maintenance-resumen-v3.js'),
+    loadAuxiliosModule('auxilios-maintenance-config-v1', '/maintenance-config-v1.js'),
     loadAuxiliosModule('auxilios-maintenance-v2', '/maintenance-v2.js')
   ]);
 }
