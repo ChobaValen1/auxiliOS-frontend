@@ -376,6 +376,27 @@
 
   /* Km por camión y mes (jornadas cerradas) para el Resumen. Si la migración
      20261206230000 todavía no está aplicada, el Resumen lo avisa y sigue sin km. */
+  /* Litros cargados por camión en 12 meses, para el tile de rendimiento (l/100 km). */
+  async function loadFuel(from) {
+    try {
+      var q = await db().from('fuel_records').select('truck_id,fuel_date,liters').eq('status', 'active').gte('fuel_date', from).limit(20000);
+      S.fuel = (q && !q.error && q.data) || [];
+    } catch (e) { S.fuel = []; }
+    if (S.view === 'camiones' && S.selTruck != null) renderScreen();
+  }
+  function fuelStats(res) {
+    if (!S.fuel || !res) return null;
+    var idx = {}, by = {};
+    res.months.forEach(function (k, i) { idx[k] = i; });
+    S.fuel.forEach(function (f) {
+      var k = String(f.fuel_date).slice(0, 7);
+      if (!(k in idx)) return;
+      (by[f.truck_id] = by[f.truck_id] || res.months.map(function () { return 0; }))[idx[k]] += Number(f.liters) || 0;
+    });
+    var lt = 0, km = 0;
+    res.rows.forEach(function (r) { var l = by[r.id]; if (l && r.km > 0) { lt += sumOf(l); km += r.km; } });
+    return { by: by, fleet: km > 0 ? lt / km * 100 : null };
+  }
   async function loadKm() {
     if (!global.AuxMttoResumen) return;
     if (['administracion', 'supervision'].indexOf(role()) < 0) {
@@ -386,6 +407,7 @@
       return;
     }
     var t = hoy(), from = global.AuxMttoResumen.monthKeys(t, 12)[0] + '-01';
+    loadFuel(from);
     try { S.km = await rpc('maint_fleet_km_v1', { p_from: from, p_to: t }); S.kmError = ''; }
     catch (e) { S.km = { trucks: [], km: [] }; S.kmError = errMsg(e); }
     if (S.view === 'resumen' || S.view === 'camiones') renderScreen();
@@ -657,12 +679,15 @@
     var tDias = '<div class="mfl-t"><h4>Días en taller · 12 meses</h4>' + (res && res.hasDias && r ?
       '<div><span class="mfl-big"><b>' + r.dias + '</b><small>' + (r.dias === 1 ? 'día' : 'días') + '</small></span>' + cmp(u4, pct1(r.disp) + '% disponible' + (u4 ? ' · flota ' + Math.round(res.avgDias) + ' d' : '')) + '</div>' + ring(r.disp) :
       '<div><span class="mfl-big"><b>—</b></span><span class="mfl-cmp">Cargá el ingreso y la salida del taller en los arreglos</span></div>') + '</div>';
-    // Alertas y sugerencias
-    var sug = s.suggestions.filter(function (x) { return !x.admin || admin; }).slice(0, 4);
-    var tSug = '<div class="mfl-t mfl-t-sug"><h4>Alertas y sugerencias</h4>' + (sug.length ? '<ul class="mfl-sug">' + sug.map(function (x) {
-      var act = x.act && (admin || x.act === 'ver-arreglos') ? '<button type="button" class="mfl-qa" data-mtto="sug" data-act="' + x.act + '" data-truck="' + t.truck_id + '"' + (x.plan != null ? ' data-plan="' + esc(x.plan) + '"' : '') + (x.id ? ' data-id="' + x.id + '"' : '') + (x.system ? ' data-system="' + esc(x.system) + '"' : '') + '>' + esc(x.label) + '</button>' : '';
-      return '<li class="' + (x.tone === 'danger' ? 'c' : x.tone === 'warn' ? 'w' : '') + '"><i aria-hidden="true"></i><span><b>' + esc(x.text) + '</b><small>' + esc(x.sub || '') + '</small></span>' + act + '</li>';
-    }).join('') + '</ul>' : '<p class="mfl-empty">Nada pendiente.</p>') + '</div>';
+    // Rendimiento de combustible (litros cada 100 km, 12 meses)
+    var fs = fuelStats(res), lts = fs && r ? fs.by[r.id] : null;
+    var lser = lts ? lts.map(function (l, k) { return r.kmMes[k] > 0 ? l / r.kmMes[k] * 100 : 0; }) : [];
+    var rend = lts && r.km > 0 ? sumOf(lts) / r.km * 100 : null;
+    var pc = rend != null && fs.fleet ? Math.round((rend / fs.fleet - 1) * 100) : null, u3 = pc != null && pc > 25;
+    var lmax = Math.max.apply(null, lser.concat([1]));
+    var tFuel = '<div class="mfl-t"><h4>Rendimiento de combustible</h4><div><span class="mfl-big"><b>' + (rend != null ? pct1(rend) : '—') + '</b>' + (rend != null ? '<small>l/100 km</small>' : '') + '</span>' +
+      (rend != null ? (pc != null ? cmp(u3, sg(pc) + ' vs flota', pc) : '') : '<span class="mfl-cmp">' + (!S.fuel ? (['administracion', 'supervision'].indexOf(role()) >= 0 ? 'Cargando cargas de combustible…' : 'Lo ven Administración y Supervisión') : !r || !r.km ? 'sin km de jornadas' : 'sin cargas de combustible en 12 meses') + '</span>') + '</div>' +
+      (rend != null ? '<span class="mfl-bars sm">' + lser.map(function (v, k) { return '<i class="' + (fs.fleet && v > fs.fleet * 1.25 ? 'u' : '') + '" style="height:' + Math.max(v ? 6 : 3, v / lmax * 100) + '%" title="' + esc(months[k] + ': ' + (v ? pct1(v) + ' l/100 km' : 'sin datos')) + '"></i>'; }).join('') + '</span>' : '') + '</div>';
     // Km por mes y arreglos
     var reps = months.map(function () { return 0; }), idx = {};
     months.forEach(function (k, j) { idx[k] = j; });
@@ -682,7 +707,7 @@
         return '<li><button type="button" data-mtto="ver-arreglo" data-id="' + x.repair_id + '"><small>' + fecha(x.performed_on) + '</small><b>' + esc(jobsText(x)) + '</b><span>' + (isOpen(x) || x.status === 'cancelado' ? statusPill(x) : costCell(x)) + '</span></button></li>';
       }).join('') + '</ul>' : '<p class="mfl-empty">Todavía no hay arreglos cargados.</p>') +
       (s.repairs.length ? '<button type="button" class="mfl-more" data-mtto="sug" data-act="ver-arreglos" data-truck="' + t.truck_id + '">Ver todos los arreglos de ' + esc(t.plate) + ' (' + s.repairs.length + ')' + ico('chevron-right') + '</button>' : '') + '</div>';
-    return tGasto + tCosto + tPlanes + tSug + tDias + tKm + tRec;
+    return tGasto + tCosto + tPlanes + tFuel + tDias + tKm + tRec;
   }
 
   /* Planes del camión en filas compactas: nombre, cuánto falta y barra de uso. */
