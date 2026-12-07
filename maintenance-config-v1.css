@@ -116,3 +116,23 @@
   .mcf-dlg > footer { flex-wrap: wrap; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .mcf-ov, .mcf-dlg { animation: none; } }
+
+/* Profundidad: brillo ambiente tras la pantalla y KPIs de Por camión en una sola tira de vidrio con divisores. */
+#screen-mantenimiento { position: relative; isolation: isolate; }
+#screen-mantenimiento::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 420px; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 100% at 18% 0%, color-mix(in srgb, var(--ax-text) 6%, transparent), transparent 70%), radial-gradient(45% 80% at 90% 0%, color-mix(in srgb, var(--ax-text) 4%, transparent), transparent 70%); }
+.mfl-kp:not(.mfl-kp4) { gap: 0; border-radius: 22px; overflow: hidden; border: 1px solid var(--ax-border);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ax-text) 7%, var(--ax-surface-2)), var(--ax-surface-2) 60%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ax-text) 9%, transparent), 0 24px 44px -30px rgba(0, 0, 0, .7); }
+.mfl-kp:not(.mfl-kp4) .mfl-k { background: none; border: 0; box-shadow: none; border-radius: 0; border-left: 1px solid var(--ax-border); }
+.mfl-kp:not(.mfl-kp4) .mfl-k:first-child { border-left: 0; }
+.mfl-kp:not(.mfl-kp4) button.mfl-k:hover { transform: none; background: color-mix(in srgb, var(--ax-text) 5%, transparent); }
+.mfl-kp:not(.mfl-kp4) button.mfl-k[aria-pressed="true"] { background: color-mix(in srgb, var(--ax-text) 8%, transparent); }
+@media (max-width: 1280px) {
+  .mfl-kp:not(.mfl-kp4) .mfl-k { border-left: 0; border-top: 1px solid var(--ax-border); }
+  .mfl-kp:not(.mfl-kp4) .mfl-k:nth-child(-n+3) { border-top: 0; }
+}
+@media (max-width: 900px) {
+  .mfl-kp:not(.mfl-kp4) .mfl-k:nth-child(-n+3) { border-top: 1px solid var(--ax-border); }
+  .mfl-kp:not(.mfl-kp4) .mfl-k:nth-child(-n+2) { border-top: 0; }
+}
