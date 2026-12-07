@@ -16,7 +16,7 @@
     return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function nombreTipo(t) { return TIPO[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Sin tipo'); }
+  function nombreTipo(t) { return global.AuxTiposMovil ? global.AuxTiposMovil.label(t) : (TIPO[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Sin tipo')); }
   function cadencia(p) {
     var partes = [];
     if (p.interval_km) partes.push('cada ' + Number(p.interval_km).toLocaleString('es-AR') + ' km');
@@ -173,6 +173,8 @@
     if (!b) return;
     if (b.getAttribute('data-ftp') === 'cerrar') return cerrar();
     if (b.getAttribute('data-ftp') === 'guardar') return guardar();
+    if (b.getAttribute('data-ftp') === 'nuevo-plan' && global.AuxMttoConfig) return global.AuxMttoConfig.planModal(null);
+    if (b.getAttribute('data-ftp') === 'editar-plan' && global.AuxMttoConfig) return global.AuxMttoConfig.planModal(b.getAttribute('data-id'));
     if (b.getAttribute('data-ftp') === 'nuevo-plan' && typeof global.openAdminPlanModal === 'function') return global.openAdminPlanModal();
     if (b.getAttribute('data-ftp') === 'editar-plan' && typeof global.abrirEditarPlan === 'function') return global.abrirEditarPlan(b.getAttribute('data-id'));
     if (b.getAttribute('data-ftp') === 'estado-plan' && typeof global.toggleEstadoPlan === 'function') return global.toggleEstadoPlan(b.getAttribute('data-id'), b.getAttribute('data-activo') === 'true');

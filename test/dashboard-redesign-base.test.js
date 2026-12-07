@@ -293,9 +293,9 @@ test('las secciones conservan los análisis y agregan Inicio', () => {
   assert.doesNotMatch(index, /dashCambiarVista\('alertas'/);
   assert.match(index, /<div class="dashx-barra-secciones">/);
   const barra = index.match(/<div class="dashx-barra-secciones">([\s\S]*?)<!-- SECCIÓN 1/)[1];
-  ['inicio', 'facturacion', 'tendencia', 'operaciones', 'flota'].forEach(sec =>
+  ['inicio', 'facturacion', 'tendencia', 'operaciones', 'flota', 'mantenimiento'].forEach(sec =>
     assert.ok(barra.includes(`data-sec="${sec}"`), `falta la sección ${sec}`));
-  assert.equal((barra.match(/data-sec=/g) || []).length, 5, 'Inicio más las cuatro secciones de análisis');
+  assert.equal((barra.match(/data-sec=/g) || []).length, 6, 'Inicio, las cuatro secciones de análisis y Mantenimiento');
   /* Y nada más: Alertas se saca de acá. La campanita de la barra de arriba
      está fija y a la vista en todas las pantallas, así que un botón propio en
      el panel era el mismo acceso dos veces. */
