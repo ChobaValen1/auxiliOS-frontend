@@ -42,13 +42,20 @@ test('Documentación y Grilla siguen ocultas para quien no las tenía en el men�
   assert.match(css, /#nav-grilla:not\(\.aux-top-nav\)/);
 });
 
-test('solo está abierto el grupo de la pantalla actual y el encabezado lleva a su primera pantalla', () => {
-  assert.match(js, /setOpen\(el, active\);/);
-  assert.match(js, /\.nav-item\.ax-nav-first'\);\s*if \(first\) first\.click\(\);/);
-  assert.doesNotMatch(js, /localStorage/);
+test('tocar el nombre del grupo lo abre o lo cierra, sin entrar a ninguna pantalla', () => {
+  assert.match(js, /var open = !el\.classList\.contains\('is-open'\);\s*openState\[g\.id\] = open;\s*save\(\);\s*setOpen\(el, open\);/);
+  assert.doesNotMatch(js, /first\.click\(\)/);
+  assert.doesNotMatch(js, /ax-nav-head-item/);
+  assert.doesNotMatch(css, /ax-nav-head-item/);
 });
 
-test('si la primera pantalla se llama como el grupo, el encabezado ocupa su lugar', () => {
-  assert.match(js, /headIsItem = !!label && label\.textContent\.trim\(\) === g\.label/);
-  assert.match(css, /> \.ax-nav-head-item \{ display: none; \}/);
+test('el grupo de la pantalla actual se abre solo y cada grupo recuerda si quedó abierto', () => {
+  assert.match(js, /if \(active && !lastActive\[g\.id\]\) \{ openState\[g\.id\] = true; save\(\); \}/);
+  assert.match(js, /setOpen\(el, !!openState\[g\.id\]\);/);
+  assert.match(js, /'auxilios\.sidenav\.grupos\.v2'/);
+});
+
+test('si nada cambió, el menú no se vuelve a armar', () => {
+  assert.match(js, /if \(key === lastKey\) return;/);
+  assert.match(css, /max-height: calc\(var\(--ax-nav-n, 3\) \* 34px\)/);
 });

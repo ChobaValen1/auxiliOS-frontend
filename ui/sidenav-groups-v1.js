@@ -16,12 +16,9 @@
    (style.display = 'none') no cuenta: un grupo sin ítems visibles no se muestra y uno con
    un solo ítem visible se ve como ítem suelto.
 
-   Como en los menús de administración de las tiendas en línea (el video que pasó Valentin
-   el 2026-12-07): el encabezado del grupo es una pantalla más. Tocarlo lleva a la primera
-   pantalla del grupo y lo abre; solo está abierto el grupo de la pantalla actual. Si la
-   primera pantalla se llama igual que el grupo (Facturación, Servicios, Mantenimiento), el
-   encabezado ocupa su lugar y abajo quedan las demás. Sin flechas. El menú del chofer no
-   se agrupa.
+   Tocar el nombre de un grupo lo abre o lo cierra (no lleva a ninguna pantalla); cada
+   grupo recuerda si quedó abierto. Al entrar a una pantalla de un grupo cerrado, ese grupo
+   se abre solo. El menú del chofer no se agrupa.
 
    En el celular cada grupo es un botón de la barra inferior que abre una hoja con sus
    pantallas; Historial y Configuración van juntos en «Más». */
@@ -48,7 +45,16 @@
   ];
   // Rótulos para Administración: el nodo llega con el del chofer («Docs», «Camión»).
   var LABELS = { 'nav-documentos': 'Documentación', 'nav-camion': 'Camiones' };
-  var observer = null, scheduled = false, sheetOpen = null, backdrop = null;
+  var STORE = 'auxilios.sidenav.grupos.v2';
+  var observer = null, scheduled = false, sheetOpen = null, backdrop = null, lastKey = '';
+  var openState = load(), lastActive = {};
+
+  function load() {
+    try { return JSON.parse(global.localStorage.getItem(STORE)) || {}; } catch (e) { return {}; }
+  }
+  function save() {
+    try { global.localStorage.setItem(STORE, JSON.stringify(openState)); } catch (e) { /* sin almacenamiento */ }
+  }
 
   function isMobile() { return !!(global.matchMedia && global.matchMedia(MOBILE).matches); }
   // configuration-center.css oculta Documentación y Grilla del menú salvo que el rol las
@@ -68,14 +74,17 @@
     el.id = 'ax-nav-group-' + g.id;
     el.dataset.group = g.id;
     el.innerHTML = '<button type="button" class="ax-nav-group-head" aria-expanded="false" aria-controls="ax-nav-group-items-' + g.id + '" title="' + g.label + '">'
-      + '<span class="nav-icon">' + g.icon + '</span><span class="nav-label">' + g.label + '</span></button>'
+      + '<span class="nav-icon">' + g.icon + '</span><span class="nav-label">' + g.label + '</span>'
+      + '<svg class="ax-nav-group-chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3 7.5 6l-3 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
       + '<div class="ax-nav-group-items" id="ax-nav-group-items-' + g.id + '" role="group" aria-label="' + g.label + '"></div>';
     el.querySelector('.ax-nav-group-head').addEventListener('click', function (e) {
       e.stopPropagation();
       if (isMobile()) { setSheet(sheetOpen === g.id ? null : g.id); return; }
-      // El encabezado lleva a la primera pantalla del grupo; el grupo se abre al entrar.
-      var first = el.querySelector('.ax-nav-group-items > .nav-item.ax-nav-first');
-      if (first) first.click();
+      // El nombre del grupo solo lo abre o lo cierra.
+      var open = !el.classList.contains('is-open');
+      openState[g.id] = open;
+      save();
+      setOpen(el, open);
     });
     return el;
   }
@@ -133,6 +142,8 @@
     scheduled = false;
     var nav = doc.querySelector('.sidenav');
     if (!nav || !doc.body) return;
+    var key = signature(nav);
+    if (key === lastKey) return;
     pause();
     try {
       if (!grouped()) { unwrap(nav); return; }
@@ -147,29 +158,40 @@
           var l = LABELS[n.id] && n.querySelector('.nav-label');
           if (l && l.textContent !== LABELS[n.id]) { l.textContent = LABELS[n.id]; n.title = LABELS[n.id]; }
         });
-        nodes.forEach(function (n) { if (n.parentElement !== box || box.lastElementChild !== n) box.appendChild(n); });
+        nodes.forEach(function (n, i) { if (box.children[i] !== n) box.insertBefore(n, box.children[i] || null); });
         var shown = nodes.filter(visible);
         var active = shown.some(function (n) { return n.classList.contains('active'); });
         el.hidden = shown.length === 0;
         el.classList.toggle('is-flat', shown.length === 1);
         el.classList.toggle('has-active', active);
         el.dataset.count = String(shown.length);
-        var first = shown[0] || null;
-        var label = first && first.querySelector('.nav-label');
-        var headIsItem = !!label && label.textContent.trim() === g.label;
-        nodes.forEach(function (n) {
-          n.classList.toggle('ax-nav-first', n === first);
-          n.classList.toggle('ax-nav-head-item', headIsItem && n === first);
-        });
-        el.classList.toggle('is-current', headIsItem && first.classList.contains('active'));
-        setOpen(el, active);
+        el.style.setProperty('--ax-nav-n', String(shown.length));
+        // Entrar a una pantalla del grupo lo abre; después manda lo que elija la persona.
+        if (active && !lastActive[g.id]) { openState[g.id] = true; save(); }
+        lastActive[g.id] = active;
+        setOpen(el, !!openState[g.id]);
         var target = g.foot ? bottom : (after ? after.nextSibling : bottom);
         if (g.foot) { if (el.nextElementSibling !== bottom || el.parentElement !== nav) nav.insertBefore(el, bottom); }
         else if (el.parentElement !== nav || el.previousElementSibling !== after) nav.insertBefore(el, target);
         if (!g.foot) after = el;
       });
       if (sheetOpen && !isMobile()) setSheet(null);
-    } finally { resume(); }
+    } finally { lastKey = signature(nav); resume(); }
+  }
+
+  // Resumen barato del estado: si no cambió nada que importe, apply() no toca el DOM.
+  function signature(nav) {
+    var parts = [grouped() ? 'g' : 'c', isMobile() ? 'm' : 'd'];
+    GROUPS.forEach(function (g) {
+      g.items.forEach(function (id) {
+        var n = doc.getElementById(id);
+        if (!n) { parts.push('-'); return; }
+        var p = n.parentElement;
+        var l = LABELS[id] && n.querySelector('.nav-label');
+        parts.push(id + (l ? l.textContent : '') + (visible(n) ? '1' : '0') + (n.classList.contains('active') ? 'a' : '') + (p && p.id || (p === nav ? 'nav' : '?')));
+      });
+    });
+    return parts.join('|');
   }
 
   function schedule() {
@@ -184,7 +206,7 @@
     var opts = { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] };
     if (nav) observer.observe(nav, opts);
     if (fly) observer.observe(fly, { childList: true, subtree: true });
-    observer.observe(doc.body, { attributes: true, attributeFilter: ['class'], childList: true });
+    observer.observe(doc.body, { attributes: true, attributeFilter: ['class'] });
   }
 
   function init() {
@@ -197,7 +219,7 @@
     doc.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheetOpen) setSheet(null); });
     if (global.matchMedia) {
       var mq = global.matchMedia(MOBILE);
-      var onChange = function () { setSheet(null); schedule(); };
+      var onChange = function () { setSheet(null); lastKey = ''; schedule(); };
       if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
     }
     apply();
