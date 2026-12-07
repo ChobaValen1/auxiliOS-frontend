@@ -69,12 +69,25 @@
       (active ? '' : '<span class="mcf-off">Inactivo</span>') +
       acts(kind, id, active) + '</li>';
   }
-  var CHEV = '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-down"/></svg>';
-  function card(title, count, acc, body, cls, key) {
+  var DESC = {
+    planes: 'Cada cuántos km u horas toca un service y con cuánta anticipación avisa.',
+    talleres: 'Dónde se hacen los arreglos. Aparecen en la lista al cargar uno.',
+    sistemas: 'Los sistemas del camión y los trabajos que se pueden elegir en cada uno.',
+    tipos: 'Cada tipo de móvil lleva su lista de planes base.'
+  };
+  var ICON = { planes: 'wrench', talleres: 'building-2', sistemas: 'list-checks', tipos: 'truck' };
+  /* Una sección por vez, como en una pantalla de ajustes: menú a la izquierda, contenido a la derecha. */
+  function pane(key, title, count, acc, body, search) {
     var on = C.open === key;
-    return '<section class="mcf-acc ' + (cls || '') + (on ? ' open' : '') + '"><header><button type="button" class="mcf-acc-h" data-mcf="abrir" data-key="' + key + '" aria-expanded="' + on + '" aria-controls="mcf-p-' + key + '">' +
-      '<span class="mcf-acc-t">' + title + (count != null ? ' <em>' + count + '</em>' : '') + '</span>' + CHEV + '</button>' + '<div class="mcf-acc-a"' + (on ? '' : ' inert') + '>' + (acc || '') + '</div>' + '</header>' +
-      '<div class="mcf-acc-b" id="mcf-p-' + key + '" role="region"' + (on ? '' : ' inert') + '><div class="mcf-acc-i">' + body + '</div></div></section>';
+    return '<section class="mcf-pane' + (on ? ' on' : '') + '" id="mcf-p-' + key + '" role="tabpanel" aria-labelledby="mcf-t-' + key + '"' + (on ? '' : ' hidden') + '>' +
+      '<header class="mcf-ph"><div><h3>' + title + '</h3><p>' + DESC[key] + '</p></div><div class="mcf-pa">' + (acc || '') + '</div></header>' +
+      (search ? '<div class="mcf-q"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#search"/></svg><input type="search" data-mcf-q="' + key + '" placeholder="Buscar…" aria-label="Buscar en ' + esc(title.toLowerCase()) + '" autocomplete="off"></div>' : '') +
+      '<div class="mcf-pb">' + body + '</div></section>';
+  }
+  function navItem(key, title, count) {
+    var on = C.open === key;
+    return '<button type="button" role="tab" id="mcf-t-' + key + '" class="mcf-nv' + (on ? ' on' : '') + '" data-mcf="abrir" data-key="' + key + '" aria-selected="' + on + '" aria-controls="mcf-p-' + key + '">' +
+      '<span class="mcf-nvi">' + ico(ICON[key]) + '</span><span class="mcf-nvt">' + title + '</span>' + (count != null ? '<em>' + count + '</em>' : '') + '</button>';
   }
   function addBtn(kind, txt) { return admin() ? '<button type="button" class="mcf-add" data-mcf="nuevo" data-kind="' + kind + '">' + ico('plus') + txt + '</button>' : ''; }
 
@@ -84,7 +97,7 @@
       return '<div class="mcf-tipo"><img src="' + esc(T.imagen(t.code)) + '" alt=""><b>' + esc(t.short || t.label) + '</b><small>' + esc(t.hint || '') + '</small></div>';
     }).join('') + '</div>' +
       '<p class="mcf-help">Cada tipo de móvil lleva su lista de planes base. Un móvil nuevo recibe los de su tipo.</p>';
-    return card('Tipos de móvil', null, admin() ? '<button type="button" class="mcf-add" data-fcv="planes-base">' + ico('truck') + 'Editar planes base</button>' : '', body, 'mcf-c-tipos', 'tipos');
+    return pane('tipos', 'Tipos de móvil', null, admin() ? '<button type="button" class="mcf-add" data-fcv="planes-base">' + ico('truck') + 'Editar planes base</button>' : '', body);
   }
 
   function html() {
@@ -111,18 +124,30 @@
     return '<div class="mcf"><header class="mcf-head"><button type="button" class="mcf-back" data-mcf="volver">' + ico('arrow-left') + 'Mantenimiento</button>' +
       '<div><h2>Configuración</h2><p>Planes, talleres y listas que aparecen al cargar un arreglo, en la app y después en el bot.</p></div>' +
       (admin() ? '' : '<span class="mcf-ro">Sólo lectura · edita Administración</span>') + '</header>' +
-      '<div class="mcf-stack">' +
-        card('Planes de service', pl.length, addBtn('plan', 'Nuevo plan'), planesBody, 'mcf-c-planes', 'planes') +
-        card('Talleres', ws.length, addBtn('workshop', 'Nuevo taller'), talleresBody, 'mcf-c-tall', 'talleres') +
-        card('Sistemas y trabajos', ss.length, addBtn('system', 'Nuevo sistema'), sisBody, 'mcf-c-sis', 'sistemas') +
+      '<div class="mcf-lay"><nav class="mcf-nav" role="tablist" aria-label="Secciones de Configuración" aria-orientation="vertical"><i class="mcf-ind" aria-hidden="true"></i>' +
+        navItem('planes', 'Planes de service', pl.length) + navItem('talleres', 'Talleres', ws.length) + navItem('sistemas', 'Sistemas y trabajos', ss.length) + navItem('tipos', 'Tipos de móvil', null) +
+      '</nav><div class="mcf-panes">' +
+        pane('planes', 'Planes de service', pl.length, addBtn('plan', 'Nuevo plan'), planesBody, pl.length > 6) +
+        pane('talleres', 'Talleres', ws.length, addBtn('workshop', 'Nuevo taller'), talleresBody, ws.length > 6) +
+        pane('sistemas', 'Sistemas y trabajos', ss.length, addBtn('system', 'Nuevo sistema'), sisBody, false) +
         tiposCard() +
-      '</div></div>';
+      '</div></div></div>';
   }
 
   function paint(host) {
     host = host || document.getElementById('mcf-host') || document.getElementById('cfg-mant-body');
     if (!host) return;
     host.innerHTML = html();
+    place(host, false);
+  }
+  /* El indicador activo se desliza hasta el ítem elegido. */
+  function place(host, anim) {
+    var nav = host.querySelector('.mcf-nav'), on = nav && nav.querySelector('.mcf-nv.on'), ind = nav && nav.querySelector('.mcf-ind');
+    if (!on || !ind) return;
+    if (!anim) ind.style.transition = 'none';
+    ind.style.setProperty('--x', on.offsetLeft + 'px'); ind.style.setProperty('--y', on.offsetTop + 'px');
+    ind.style.setProperty('--w', on.offsetWidth + 'px'); ind.style.setProperty('--h', on.offsetHeight + 'px');
+    if (!anim) { void ind.offsetWidth; ind.style.transition = ''; }
   }
   async function show(host, standalone) {
     C.standalone = !!standalone;
@@ -314,15 +339,16 @@
     var a = b.dataset.mcf;
     if (a === 'volver') return A().goView('camiones');
     if (a === 'abrir') {
-      var k = b.dataset.key, prev = C.open; C.open = prev === k ? null : k;
+      var k = b.dataset.key; if (C.open === k) return;
+      C.open = k;
       var host = document.getElementById('mcf-host') || document.getElementById('cfg-mant-body');
       if (!host) return;
-      host.querySelectorAll('.mcf-acc').forEach(function (sec) {
-        var h = sec.querySelector('.mcf-acc-h'), on = h.dataset.key === C.open;
-        sec.classList.toggle('open', on); h.setAttribute('aria-expanded', on);
-        var body = sec.querySelector('.mcf-acc-b'); if (on) body.removeAttribute('inert'); else body.setAttribute('inert', '');
-        var acc = sec.querySelector('.mcf-acc-a'); if (on) acc.removeAttribute('inert'); else acc.setAttribute('inert', '');
+      host.querySelectorAll('.mcf-nv').forEach(function (n) { var on = n.dataset.key === k; n.classList.toggle('on', on); n.setAttribute('aria-selected', on); });
+      host.querySelectorAll('.mcf-pane').forEach(function (p) {
+        var on = p.id === 'mcf-p-' + k; p.classList.toggle('on', on);
+        if (on) { p.hidden = false; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); } else { p.hidden = true; p.classList.remove('in'); }
       });
+      place(host, true);
       return;
     }
     if (a === 'sistema') { C.sys = b.dataset.id; return paint(); }
@@ -337,6 +363,14 @@
     if (a === 'atras') { if (C.modal.direct) return closeModal(); C.modal.confirm = null; C.err = ''; return draw(); }
     if (a === 'confirmar') return confirmar();
   });
+  document.addEventListener('input', function (ev) {
+    var q = ev.target && ev.target.matches && ev.target.matches('[data-mcf-q]') ? ev.target : null; if (!q) return;
+    var pn = q.closest('.mcf-pane'), v = q.value.trim().toLowerCase(), n = 0;
+    pn.querySelectorAll('.mcf-list li').forEach(function (li) { var ok = !v || li.textContent.toLowerCase().indexOf(v) >= 0; li.hidden = !ok; if (ok) n++; });
+    var e = pn.querySelector('.mcf-noq'); if (!e) { e = document.createElement('div'); e.className = 'mcf-empty mcf-noq'; e.textContent = 'Nada coincide con la búsqueda.'; pn.querySelector('.mcf-pb').appendChild(e); }
+    e.hidden = n > 0;
+  });
+  if (global.addEventListener) global.addEventListener('resize', function () { var h = document.getElementById('mcf-host') || document.getElementById('cfg-mant-body'); if (h) place(h, false); });
   document.addEventListener('submit', function (ev) { if (ev.target.closest && ev.target.closest('#mcf-ov')) { ev.preventDefault(); if (C.modal && !C.modal.confirm) save(); } });
   document.addEventListener('keydown', function (ev) {
     if (!C.modal) return;
