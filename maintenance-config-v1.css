@@ -176,3 +176,15 @@
 .mcf-acc-h .ax-icon { position: absolute; right: 20px; top: 50%; margin: -9px 0 0; }
 .mcf-acc.open .mcf-acc-h .ax-icon { transform: rotate(180deg); }
 @media (max-width: 560px) { .mcf-acc.open .mcf-acc-h { padding-right: 52px; } .mcf-acc-h .ax-icon { right: 16px; } .mcf-acc-a { right: 44px; } }
+
+/* Acciones por fila: Editar | Desactivar | tacho (Eliminar), cada una por separado. */
+.mcf-acts { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.mcf-ib { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--ax-text-3); cursor: pointer; transition: color .15s var(--ax-ease), background .15s var(--ax-ease), border-color .15s var(--ax-ease); }
+.mcf-ib .ax-icon { width: 16px; height: 16px; }
+.mcf-ib:hover { color: var(--ax-text); background: color-mix(in srgb, var(--ax-text) 8%, transparent); }
+.mcf-ib-del:hover { color: var(--ax-danger); background: color-mix(in srgb, var(--ax-danger) 12%, transparent); }
+.mcf-ib-del.used { opacity: .4; }
+.mcf-ib-del.used:hover { color: var(--ax-text-3); background: transparent; }
+.mcf-ib:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: 1px; }
+.mcf-sep { width: 1px; height: 16px; margin: 0 4px; background: var(--ax-border-strong); }
+.mcf-sysh .mcf-acts { margin-left: 4px; }

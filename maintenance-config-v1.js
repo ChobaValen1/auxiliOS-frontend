@@ -55,10 +55,19 @@
   }
 
   // ── Pantalla ────────────────────────────────────────────────────────────
+  function acts(kind, id, active) {
+    var d = ' data-kind="' + kind + '" data-id="' + id + '"';
+    if (!admin()) return '<button type="button" class="mcf-btn" data-mcf="editar"' + d + '>Ver</button>';
+    var used = total(kind, id) > 0;
+    return '<span class="mcf-acts"><button type="button" class="mcf-ib" data-mcf="editar"' + d + ' aria-label="Editar" title="Editar">' + ico('pencil') + '</button>' +
+      '<button type="button" class="mcf-ib" data-mcf="baja-fila"' + d + ' aria-label="' + (active ? 'Desactivar' : 'Reactivar') + '" title="' + (active ? 'Desactivar: deja de aparecer para elegir' : 'Reactivar') + '">' + ico(active ? 'eye-off' : 'rotate-ccw') + '</button>' +
+      '<span class="mcf-sep" aria-hidden="true"></span>' +
+      '<button type="button" class="mcf-ib mcf-ib-del' + (used ? ' used' : '') + '" data-mcf="eliminar-fila"' + d + ' aria-label="Eliminar" title="' + (used ? 'Ya se usó: no se puede eliminar, solo desactivar' : 'Eliminar') + '">' + ico('trash-2') + '</button></span>';
+  }
   function row(kind, id, name, meta, active) {
     return '<li class="' + (active ? '' : 'off') + '" style="--i:' + (C.i = (C.i || 0) + 1) + '"><div class="mcf-n"><b>' + esc(name) + '</b><small>' + esc(meta) + '</small></div>' +
       (active ? '' : '<span class="mcf-off">Inactivo</span>') +
-      '<button type="button" class="mcf-btn" data-mcf="editar" data-kind="' + kind + '" data-id="' + id + '">' + (admin() ? 'Editar' : 'Ver') + '</button></li>';
+      acts(kind, id, active) + '</li>';
   }
   var CHEV = '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-down"/></svg>';
   function card(title, count, acc, body, cls, key) {
@@ -94,7 +103,7 @@
       return '<button type="button" role="tab" class="mcf-chip' + (String(s.system_id) === C.sys ? ' on' : '') + (s.is_active ? '' : ' off') + '" aria-selected="' + (String(s.system_id) === C.sys) + '" data-mcf="sistema" data-id="' + s.system_id + '">' + esc(s.name) + '</button>';
     }).join('') + '</div>' +
       (sysSel ? '<div class="mcf-sysh"><b>' + esc(sysSel.name) + '</b><small>' + esc(usoTexto('system', sysSel.system_id)) + '</small><span class="grow"></span>' +
-        '<button type="button" class="mcf-btn" data-mcf="editar" data-kind="system" data-id="' + sysSel.system_id + '">' + (admin() ? 'Editar sistema' : 'Ver sistema') + '</button>' + addBtn('job', 'Nuevo trabajo') + '</div>' : '') +
+        acts('system', sysSel.system_id, sysSel.is_active) + addBtn('job', 'Nuevo trabajo') + '</div>' : '') +
       (jobs.length ? '<ul class="mcf-list mcf-jobs">' + jobs.map(function (j) {
         var meta = [j.plan_name ? '↻ reinicia ' + j.plan_name : '', j.uses_position ? 'pide posición' : '', usoTexto('job', j.job_id)].filter(Boolean).join(' · ');
         return row('job', j.job_id, j.name, meta, j.is_active);
@@ -177,12 +186,6 @@
   function footer(m) {
     var ro = !admin(), nuevo = !m.item, n = m.item ? total(m.kind === 'plan' ? 'plan' : m.kind, m.id) : 0;
     var left = '';
-    if (!nuevo && !ro) {
-      var act = isActive(m.kind, m.item);
-      var canDel = n === 0;
-      left = '<button type="button" class="mcf-ghost" data-mcf="baja">' + (act ? 'Dar de baja' : 'Reactivar') + '</button>' +
-        '<button type="button" class="mcf-ghost mcf-danger" data-mcf="eliminar"' + (canDel ? '' : ' disabled title="Ya se usó: dalo de baja para conservar el historial"') + '>Eliminar</button>';
-    }
     return '<footer><div class="mcf-fl">' + left + '</div><div class="mcf-fr"><button type="button" class="mcf-ghost" data-mcf="cerrar">' + (ro ? 'Cerrar' : 'Cancelar') + '</button>' +
       (ro ? '' : '<button type="button" class="mcf-pri" data-mcf="guardar"' + (C.busy ? ' disabled' : '') + '>' + (C.busy ? 'Guardando…' : nuevo ? 'Crear' : 'Guardar') + '</button>') + '</div></footer>';
   }
@@ -203,7 +206,8 @@
     var k = KIND[m.kind], nombre = m.item ? (m.item.name || '') : '';
     var cf = m.confirm, tit, msg, btn, danger = true;
     if (cf === 'eliminar') { tit = 'Eliminar ' + k.uno; msg = 'Se elimina «' + esc(nombre) + '» para siempre. No se puede deshacer.'; btn = 'Eliminar'; }
-    else if (cf === 'baja') { tit = 'Dar de baja ' + k.art + ' ' + k.uno; msg = '«' + esc(nombre) + '» deja de aparecer para elegir, pero queda en el historial. Se puede reactivar.'; btn = 'Dar de baja'; }
+    else if (cf === 'noelim') { tit = 'No se puede eliminar'; msg = '«' + esc(nombre) + '» ya se usó (' + esc(usoTexto(m.kind, m.id) || 'tiene historial') + '). Para no perder el historial no se elimina: se puede desactivar.'; btn = isActive(m.kind, m.item) ? 'Desactivar' : 'Entendido'; danger = false; }
+    else if (cf === 'baja') { tit = 'Desactivar ' + k.art + ' ' + k.uno; msg = '«' + esc(nombre) + '» deja de aparecer para elegir, pero queda en el historial. Se puede reactivar.'; btn = 'Desactivar'; danger = false; }
     else { tit = 'Reactivar ' + k.art + ' ' + k.uno; msg = '«' + esc(nombre) + '» vuelve a aparecer para elegir.'; btn = 'Reactivar'; danger = false; }
     return '<div class="mcf-dlg mcf-dlg-s" role="alertdialog" aria-modal="true" aria-labelledby="mcf-t" aria-describedby="mcf-d"><header><h3 id="mcf-t">' + tit + '</h3></header>' +
       '<div class="mcf-body"><p id="mcf-d">' + msg + '</p><p class="mcf-err" id="mcf-err" role="alert">' + esc(C.err) + '</p></div>' +
@@ -224,6 +228,14 @@
     else d = { name: it ? it.name : '' };
     C.modal = { kind: kind, id: id, item: it, draft: d }; C.err = ''; C.busy = false;
     draw();
+  }
+  function openConfirm(kind, id, cf) {
+    var it = itemOf(kind, id); if (!it) return;
+    lastFocus = document.activeElement;
+    if (cf === 'eliminar' && total(kind, id) > 0) cf = 'noelim';
+    if (cf === 'baja' && !isActive(kind, it)) cf = 'reactivar';
+    C.modal = { kind: kind, id: id, item: it, draft: {}, confirm: cf, direct: true }; C.err = ''; C.busy = false;
+    draw('button.mcf-pri');
   }
   function readDraft() {
     var m = C.modal, o = document.getElementById('mcf-ov'), g = function (s) { return o.querySelector(s); };
@@ -282,13 +294,14 @@
   function confirmar() {
     var m = C.modal, a = A(), cf = m.confirm;
     if (cf === 'eliminar') return run(function () { return a.rpc('maint_catalog_delete_v1', { p: { kind: m.kind, id: m.id } }); }, 'Eliminado');
+    if (cf === 'noelim' && !isActive(m.kind, m.item)) return closeModal();
     var nuevoEstado = cf === 'reactivar';
     if (m.kind === 'plan') {
       var it = m.item;
-      return run(function () { return a.rpc('maint_plan_save_v1', { p: { id: it.id, name: it.name, trigger_type: it.trigger_type || 'km', interval_km: it.interval_km, interval_hours: it.interval_hours, alert_before_km: it.alert_before_km, activo: nuevoEstado } }); }, nuevoEstado ? 'Plan reactivado' : 'Plan dado de baja');
+      return run(function () { return a.rpc('maint_plan_save_v1', { p: { id: it.id, name: it.name, trigger_type: it.trigger_type || 'km', interval_km: it.interval_km, interval_hours: it.interval_hours, alert_before_km: it.alert_before_km, activo: nuevoEstado } }); }, nuevoEstado ? 'Plan reactivado' : 'Plan desactivado');
     }
     var q = { kind: m.kind, id: m.id, name: m.item.name, is_active: nuevoEstado };
-    return run(function () { return a.rpc('maint_catalog_save_v1', { p: q }); }, nuevoEstado ? 'Reactivado' : 'Dado de baja');
+    return run(function () { return a.rpc('maint_catalog_save_v1', { p: q }); }, nuevoEstado ? 'Reactivado' : 'Desactivado');
   }
 
   // ── Eventos ─────────────────────────────────────────────────────────────
@@ -317,15 +330,17 @@
     if (a === 'editar') return openForm(b.dataset.kind, b.dataset.id);
     if (a === 'cerrar') return closeModal();
     if (a === 'guardar') return save();
+    if (a === 'baja-fila') return openConfirm(b.dataset.kind, b.dataset.id, 'baja');
+    if (a === 'eliminar-fila') return openConfirm(b.dataset.kind, b.dataset.id, 'eliminar');
     if (a === 'baja') { readDraft(); C.modal.confirm = isActive(C.modal.kind, C.modal.item) ? 'baja' : 'reactivar'; C.err = ''; return draw('button.mcf-pri'); }
     if (a === 'eliminar') { if (b.disabled) return; readDraft(); C.modal.confirm = 'eliminar'; C.err = ''; return draw('button.mcf-pri'); }
-    if (a === 'atras') { C.modal.confirm = null; C.err = ''; return draw(); }
+    if (a === 'atras') { if (C.modal.direct) return closeModal(); C.modal.confirm = null; C.err = ''; return draw(); }
     if (a === 'confirmar') return confirmar();
   });
   document.addEventListener('submit', function (ev) { if (ev.target.closest && ev.target.closest('#mcf-ov')) { ev.preventDefault(); if (C.modal && !C.modal.confirm) save(); } });
   document.addEventListener('keydown', function (ev) {
     if (!C.modal) return;
-    if (ev.key === 'Escape') { ev.stopPropagation(); if (C.modal.confirm) { C.modal.confirm = null; draw(); } else if (!C.busy) closeModal(); return; }
+    if (ev.key === 'Escape') { ev.stopPropagation(); if (C.modal.confirm && !C.modal.direct) { C.modal.confirm = null; draw(); } else if (!C.busy) closeModal(); return; }
     if (ev.key === 'Enter' && !C.modal.confirm && ev.target.matches && ev.target.matches('#mcf-ov input.ax-input')) { ev.preventDefault(); save(); return; }
     if (ev.key === 'Tab') { // el foco no sale del modal
       var f = Array.prototype.slice.call(document.querySelectorAll('#mcf-ov button:not([disabled]), #mcf-ov input:not([disabled]), #mcf-ov select:not([disabled])'));
