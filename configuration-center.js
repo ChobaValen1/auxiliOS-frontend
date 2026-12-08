@@ -334,14 +334,17 @@
     let camion = null;
     let remitos = null;
     let mantenimiento = null;
+    let combustible = null;
     if (canUseManagementTools()) {
       jornadas = ensureNavNode('nav-jornadas-admin', 'jornadas-admin', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="10" cy="10.6" r="7" stroke="currentColor" stroke-width="1.6"/><path d="M10 6.7v3.9l2.7 1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.6 1.9h4.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>', 'Jornadas', false);
       camion = ensureNavNode('nav-camion', 'camion', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 6.6h8.6v6.9H2v-6.9Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10.6 9.1h3.5l2.4 2.5v1.9h-5.9V9.1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="6" cy="14.7" r="1.6" stroke="currentColor" stroke-width="1.4"/><circle cx="13.4" cy="14.7" r="1.6" stroke="currentColor" stroke-width="1.4"/></svg>', 'Camión', false);
       // Mantenimiento lo agrega maintenance-v2.js; si ya está, va después de Camión.
       mantenimiento = document.getElementById('nav-mantenimiento');
+      // Combustible lo agrega fuel-fleet-v1.js; va después de Mantenimiento.
+      combustible = document.getElementById('nav-combustible');
       remitos = ensureNavNode('nav-remitos', 'remitos', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M5 2.5h10v14.3l-1.7-1.05-1.6 1.05-1.7-1.05-1.6 1.05-1.7-1.05-1.7 1.05V2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7.2 6.3h5.6M7.2 9h5.6M7.2 11.7h3.3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>', 'Remitos', false);
     } else {
-      ['nav-jornadas-admin', 'nav-camion', 'nav-mantenimiento', 'nav-remitos'].forEach(id => {
+      ['nav-jornadas-admin', 'nav-camion', 'nav-mantenimiento', 'nav-combustible', 'nav-remitos'].forEach(id => {
         const node = document.getElementById(id);
         if (node) node.style.display = 'none';
       });
@@ -354,7 +357,7 @@
     const history = ensureNavNode('nav-historial-sistema', 'historial-sistema', '<svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M4.2 4.6A7 7 0 1 1 3.1 11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M2.4 2.6v3.2h3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 6.8v3.6l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Historial', false);
 
     populateFlyout();
-    orderTop([dashboard, canUseManagementTools() ? operations : null, jornadas, camion, mantenimiento, remitos, payroll, configuration, history]);
+    orderTop([dashboard, canUseManagementTools() ? operations : null, jornadas, camion, mantenimiento, combustible, remitos, payroll, configuration, history]);
   }
 
   function configureOperatorNavigation() {

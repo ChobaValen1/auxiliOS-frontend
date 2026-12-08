@@ -1,0 +1,66 @@
+/* AuxiliOS · Combustible de toda la flota (fuel-fleet-v1.js) */
+#screen-combustible .cbf { display: flex; flex-direction: column; gap: var(--ax-sp-4, 16px); font-family: var(--ax-font); color: var(--ax-text); }
+.cbf-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.cbf-sub { margin: 0; color: var(--ax-text-3); font-size: var(--ax-fs-md); }
+.cbf-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Para revisar */
+.cbf-revisar { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); }
+.cbf-revisar-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cbf-revisar h2 { margin: 0; font-size: var(--ax-fs-lg); font-weight: var(--ax-fw-semibold); }
+.cbf-avisos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
+.cbf-aviso { display: flex; min-width: 0; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: var(--ax-surface); color: var(--ax-text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease); }
+.cbf-aviso:hover { border-color: var(--ax-border-strong); background: var(--ax-surface-3); }
+.cbf-aviso:focus-visible { outline: 2px solid var(--ax-focus, var(--ax-accent)); outline-offset: 2px; }
+.cbf-aviso[aria-pressed="true"] { border-color: var(--ax-accent); box-shadow: inset 0 0 0 1px var(--ax-accent); }
+.cbf-aviso-n { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: var(--ax-radius); font-size: var(--ax-fs-lg); font-variant-numeric: tabular-nums; }
+.cbf-warn .cbf-aviso-n { background: var(--ax-warn-soft); color: var(--ax-warn); }
+.cbf-danger .cbf-aviso-n { background: var(--ax-danger-soft); color: var(--ax-danger); }
+.cbf-aviso-txt { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.cbf-aviso-txt strong { font-size: var(--ax-fs-md); font-weight: var(--ax-fw-semibold); }
+.cbf-aviso-txt small { overflow: hidden; color: var(--ax-text-3); font-size: var(--ax-fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.cbf-aviso > .ax-icon { color: var(--ax-text-3); }
+.cbf-ok { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ax-text-2); font-size: var(--ax-fs-md); }
+.cbf-ok .ax-icon { color: var(--ax-ok); }
+
+/* Totales */
+.cbf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+
+/* Filtros */
+.cbf-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.cbf-campo { display: flex; flex-direction: column; gap: 4px; min-width: 140px; }
+.cbf-campo > span { color: var(--ax-text-3); font-size: var(--ax-fs-xs); font-weight: var(--ax-fw-semibold); letter-spacing: .05em; text-transform: uppercase; }
+.cbf-campo select, .cbf-campo input { min-height: var(--ax-h, 40px); }
+.cbf-buscar { flex: 1 1 220px; }
+.cbf-estado { display: inline-flex; padding: 3px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: var(--ax-surface-2); }
+.cbf-seg { min-height: 34px; padding: 0 12px; border: 0; border-radius: calc(var(--ax-radius) - 2px); background: none; color: var(--ax-text-3); font: inherit; font-size: var(--ax-fs-md); cursor: pointer; }
+.cbf-seg[aria-pressed="true"] { background: var(--ax-surface-3); color: var(--ax-text); font-weight: var(--ax-fw-semibold); }
+
+/* Tabla */
+.cbf-tabla td { white-space: nowrap; }
+.cbf-estacion { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbf-tabla td select, .cbf-campo select.ax-input { appearance: auto; }
+.cbf-fila-duda td { background: var(--ax-danger-soft); }
+.cbf-duda { color: var(--ax-danger) !important; font-weight: var(--ax-fw-semibold); }
+.cbf-falta { color: var(--ax-warn); font-size: var(--ax-fs-sm); }
+.cbf-muted { color: var(--ax-text-3); }
+.cbf-btns { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.cbf-btns small { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.cbf-paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+.cbf-vacio { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 40px 16px; border: 1px dashed var(--ax-border); border-radius: var(--ax-radius-lg); color: var(--ax-text-3); }
+.cbf-nota { margin: 0; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+.cbf-elegir { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.cbf-elegir .ax-btn { justify-content: flex-start; min-height: 44px; }
+
+@media (max-width: 640px) {
+  .cbf-campo { flex: 1 1 calc(50% - 10px); min-width: 0; }
+  .cbf-buscar, .cbf-estado { flex: 1 1 100%; }
+  .cbf-estado .cbf-seg { flex: 1; }
+  .cbf-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cbf-avisos { grid-template-columns: minmax(0, 1fr); }
+  .cbf-tabla td { white-space: normal; }
+  .cbf-acciones { width: 100%; }
+  .cbf-acciones .ax-btn { flex: 1; min-height: 44px; }
+}
+.cbf-elegir-jornadas { grid-template-columns: 1fr; }
+.cbf-abierta { margin-left: auto; padding: 2px 8px; border-radius: var(--ax-radius-pill); background: var(--ax-ok-soft); color: var(--ax-ok); font-size: var(--ax-fs-xs); }
