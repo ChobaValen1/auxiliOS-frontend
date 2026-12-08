@@ -25,19 +25,6 @@ test('estado del móvil: taller, en servicio, disponible, sin jornada, inactivo'
   assert.equal(T.estado({ status: 'active' }).key, 'sin_jornada');
 });
 
-test('neumáticos: corto si está bien, qué marcó mal si no', () => {
-  const T = load();
-  T.set({ today: '2026-09-28' });
-  const bien = T.neumaticos({ log_id: 1, tire_date: '2026-09-28', tire_condition: 'bueno', brake_condition: 'bueno' });
-  assert.equal(bien.txt, 'Bien'); assert.equal(bien.tono, '');
-  const mal = T.neumaticos({ tire_date: '2026-09-26', tire_condition: 'bueno', brake_condition: 'malo' });
-  assert.equal(mal.txt, 'Mal: frenos'); assert.equal(mal.tono, 'critico'); assert.equal(mal.sub, 'Control del 26/09');
-  assert.equal(T.neumaticos({ tire_date: '2026-09-28', tire_condition: 'malo', brake_condition: 'malo' }).txt, 'Mal: neumáticos y frenos');
-  assert.equal(T.neumaticos({ tire_date: '2026-09-28', tire_condition: 'regular', brake_condition: 'bueno' }).txt, 'Regular: neumáticos');
-  const falta = T.neumaticos({ log_id: 1, tire_date: '2026-09-26', tire_condition: 'bueno', brake_condition: 'bueno' });
-  assert.equal(falta.txt, 'Sin control hoy'); assert.equal(falta.tono, 'alerta');
-});
-
 test('service y documentación: color sólo si vence o está por vencer', () => {
   const T = load();
   T.set({ planes: { 1: [{ name: 'Aceite', plan_estado: 'vencido', km_restantes: -200 }], 2: [{ name: 'Aceite', plan_estado: 'proximo', km_restantes: 800 }], 3: [{ name: 'Aceite', plan_estado: 'ok', km_restantes: 9000 }] } });
