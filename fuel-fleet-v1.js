@@ -2,12 +2,13 @@
 
    Pantalla propia para Administración y Supervisión con todas las cargas de combustible de la flota
    (hasta ahora sólo se veían dentro de la ficha de cada camión, pestaña Combustible).
-   - Arriba, «Para revisar»: cargas sin ticket, sin km, con litros o precio por litro que no cierran,
-     odómetro que no cierra o consumo alto. Cada aviso filtra la tabla.
-   - Totales del filtro: litros, importe, precio promedio, rinde de la flota y cargas sin ticket.
-     Las cargas con litros o precio dudosos quedan fuera de los totales hasta que se corrijan.
-   - Tabla con filtros por camión, chofer, fechas, pago y estado. Editar, anular, restaurar y adjuntar
-     ticket usan las mismas ventanas que la ficha del camión (fuel-admin-editor.js, fuel-tickets-v1.js).
+   - Arriba: gasto del período comparado con el período anterior, litros, precio promedio, rinde y
+     cargas con ticket; al lado, el gasto de cada día con una frase de lo más importante.
+   - Una tarjeta por camión (gasto, rinde, curva y avisos); tocarla filtra la tabla.
+   - Tabla «Cargas» con pestañas (Todas, Para revisar, Sin ticket, Sin km, Litros o precio raros, Anuladas),
+     búsqueda y «Ver más». Las cargas con litros o precio dudosos quedan fuera de los totales.
+     Editar, anular, restaurar y adjuntar ticket usan las mismas ventanas que la ficha del camión
+     (fuel-admin-editor.js, fuel-tickets-v1.js).
    El rinde se calcula con fuel-efficiency-v1.js sobre el historial de cada camión (también la carga
    anterior al período, para que la primera del período tenga con qué compararse). */
 (function (global) {
@@ -27,7 +28,7 @@
 
   var st = {
     cargando: false, error: '', all: [], trucks: {}, drivers: {}, rinde: {}, prom: {},
-    periodo: '30', desde: '', hasta: '', camion: '', chofer: '', pago: '', query: '', vista: 'active', revisar: '', page: 1, pedido: 0
+    periodo: '30', desde: '', hasta: '', camion: '', chofer: '', pago: '', query: '', tab: 'todas', page: 1, pedido: 0, prev: null
   };
 
   /* ── Utilidades ─────────────────────────────────────────────────── */
@@ -39,6 +40,7 @@
   function num(v) { var n = Number(v); return isFinite(n) ? n : 0; }
   function ico(n) { return '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#' + n + '"/></svg>'; }
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function dias(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5) + 1; }
   function hoy() { return iso(new Date()); }
   function sumarDias(s, n) { var d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); }
   function fecha(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0].slice(2) : '—'; }
@@ -98,6 +100,9 @@
       st.trucks = {}; (tr.data || []).forEach(function (t) { st.trucks[t.truck_id] = t; });
       st.drivers = {}; users.forEach(function (u) { st.drivers[u.user_id] = u.full_name || ''; });
       st.all = cargas.filter(function (f) { var d = String(f.fuel_date || '').slice(0, 10); return d >= r.desde && d <= r.hasta; });
+      // Período anterior del mismo largo (para comparar el gasto y el rinde), si entra en la historia traída.
+      var largo = dias(r.desde, r.hasta), pd = sumarDias(r.desde, -largo), ph = sumarDias(r.desde, -1);
+      st.prev = largo <= PREVIO_DIAS ? cargas.filter(function (f) { var d = String(f.fuel_date || '').slice(0, 10); return d >= pd && d <= ph; }) : null;
       _mediana = null;
       calcularRinde(cargas);
     } catch (e) {
@@ -147,8 +152,18 @@
   }
 
   /* ── Filtros ────────────────────────────────────────────────────── */
+  var TABS = [['todas', 'Todas'], ['revisar', 'Para revisar'], ['sin_ticket', 'Sin ticket'], ['sin_km', 'Sin km'], ['dudosa', 'Litros o precio raros'], ['anuladas', 'Anuladas']];
+  var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var TONOS = ['#f5a623', '#4f8cff', '#2bb673', '#a46bff', '#ef6b5b', '#21b8c8', '#e9c46a', '#ff7eb6'];
+
   function chofer(f) { return st.drivers[f._driver] || ''; }
-  function patente(f) { var t = st.trucks[f.truck_id]; return t ? t.plate + (t.numero_interno ? ' #' + t.numero_interno : '') : 'Móvil ' + f.truck_id; }
+  function placa(id) { var t = st.trucks[id]; return t ? t.plate : 'Móvil ' + id; }
+  function interno(id) { var t = st.trucks[id]; return t && t.numero_interno ? String(t.numero_interno) : ''; }
+  function patente(f) { var i = interno(f.truck_id); return placa(f.truck_id) + (i ? ' #' + i : ''); }
+  function tono(id) { var ids = Object.keys(st.trucks).sort(function (a, b) { return Number(a) - Number(b); }); var i = ids.indexOf(String(id)); return TONOS[(i < 0 ? Number(id) : i) % TONOS.length]; }
+  function diaCorto(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? Number(p[2]) + ' ' + MESES[Number(p[1]) - 1] : '—'; }
+
+  /* Lo que filtran el camión, el chofer, el pago y la búsqueda (no la pestaña). */
   function base() {
     var q = normalize(st.query);
     return st.all.filter(function (f) {
@@ -157,9 +172,14 @@
         (!q || normalize([f.fuel_id, f.gas_station, f.payment_app, patente(f), chofer(f)].join(' ')).indexOf(q) >= 0);
     });
   }
-  function filas(lista) {
-    return lista.filter(function (f) { return anulada(f) === (st.vista === 'voided') && (!st.revisar || motivos(f).indexOf(st.revisar) >= 0); });
+  function enTab(f, tab) {
+    if (tab === 'anuladas') return anulada(f);
+    if (anulada(f)) return false;
+    if (tab === 'todas') return true;
+    var m = motivos(f);
+    return tab === 'revisar' ? m.length > 0 : m.indexOf(tab) >= 0;
   }
+  function filas(lista) { return lista.filter(function (f) { return enTab(f, st.tab); }); }
   function totales(lista) {
     var t = { cargas: 0, litros: 0, importe: 0, km: 0, litrosKm: 0, sinTicket: 0, fuera: 0 };
     lista.forEach(function (f) {
@@ -173,104 +193,164 @@
     });
     return t;
   }
+  function kml(t) { return t.litrosKm > 0 ? t.km / t.litrosKm : null; }
+  function f1(v) { return v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
 
   /* ── Pintado ────────────────────────────────────────────────────── */
   function screen() { return document.getElementById('screen-combustible'); }
   function opciones(lista, valor, todos) {
     return '<option value="">' + todos + '</option>' + lista.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(valor) === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
   }
+  function select(name, label, html) { return '<label class="cbf-pill-select"><span class="cbf-sr">' + label + '</span><select name="' + name + '" aria-label="' + label + '">' + html + '</select></label>'; }
+  function delta(actual, anterior, menosEsMejor) {
+    if (anterior == null || !anterior) return '';
+    var d = (actual - anterior) / anterior * 100;
+    if (!isFinite(d) || Math.abs(d) < 0.5) return '<span class="cbf-delta">= igual que el período anterior</span>';
+    var sube = d > 0, bueno = menosEsMejor ? !sube : sube;
+    return '<span class="cbf-delta ' + (bueno ? 'is-good' : 'is-bad') + '">' + (sube ? '▲ ' : '▼ ') + Math.round(Math.abs(d)) + ' %</span>';
+  }
 
   function pintar() {
     var el = screen();
     if (!el) return;
     _mediana = null;
-    var lista = base(), t = totales(lista), r = rango();
-    var cuenta = {}; ORDEN_REVISAR.forEach(function (k) { cuenta[k] = []; });
-    lista.forEach(function (f) { motivos(f).forEach(function (k) { cuenta[k].push(f); }); });
-    var rows = filas(lista).sort(function (a, b) { return String(b.fuel_date).localeCompare(String(a.fuel_date)) || num(b.fuel_id) - num(a.fuel_id); });
-    var paginas = Math.max(1, Math.ceil(rows.length / PAGE));
-    st.page = Math.min(Math.max(1, st.page), paginas);
-    var pag = rows.slice((st.page - 1) * PAGE, st.page * PAGE);
-    var activas = lista.filter(function (f) { return !anulada(f); }).length;
+    var r = rango(), todo = base(), t = totales(todo), tp = st.prev ? totales(st.prev.filter(function (f) { return (!st.camion || String(f.truck_id) === st.camion) && (!st.chofer || String(f._driver) === st.chofer) && (!st.pago || f.payment_method === st.pago); })) : null;
+    var cuenta = {}; TABS.forEach(function (x) { cuenta[x[0]] = todo.filter(function (f) { return enTab(f, x[0]); }).length; });
+    var rows = filas(todo).sort(function (a, b) { return String(b.fuel_date).localeCompare(String(a.fuel_date)) || num(b.fuel_id) - num(a.fuel_id); });
+    var visibles = rows.slice(0, st.page * PAGE);
 
-    var camiones = Object.keys(st.trucks).map(function (id) { var x = st.trucks[id]; return [id, x.plate + (x.numero_interno ? ' #' + x.numero_interno : '')]; })
-      .sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); });
-    var choferes = Object.keys(st.drivers).filter(function (id) { return st.drivers[id]; }).map(function (id) { return [id, st.drivers[id]]; })
-      .sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); });
+    var camiones = Object.keys(st.trucks).map(function (id) { return [id, placa(id) + (interno(id) ? ' · ' + interno(id) : '')]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); });
+    var choferes = Object.keys(st.drivers).filter(function (id) { return st.drivers[id]; }).map(function (id) { return [id, st.drivers[id]]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); });
+    var filtrado = st.camion || st.chofer || st.pago || st.query || st.tab !== 'todas';
 
-    var avisos = ORDEN_REVISAR.filter(function (k) { return cuenta[k].length; });
-    var revisar = '<section class="cbf-revisar" aria-labelledby="cbf-revisar-t"><div class="cbf-revisar-head"><h2 id="cbf-revisar-t">Para revisar</h2>' +
-      (st.revisar ? '<button type="button" class="ax-btn ax-btn-ghost ax-btn-sm" data-cbf="revisar-todo">Ver todas las cargas</button>' : '') + '</div>' +
-      (avisos.length ? '<div class="cbf-avisos">' + avisos.map(function (k) {
-        var a = REVISAR[k], lst = cuenta[k], porCamion = {};
-        lst.forEach(function (f) { var p = (st.trucks[f.truck_id] || {}).plate || f.truck_id; porCamion[p] = (porCamion[p] || 0) + 1; });
-        var detalle = Object.keys(porCamion).sort(function (x, y) { return porCamion[y] - porCamion[x]; }).slice(0, 4).map(function (p) { return p + ' ' + porCamion[p]; }).join(' · ');
-        return '<button type="button" class="cbf-aviso cbf-' + a.tono + '" data-cbf="revisar" data-k="' + k + '" aria-pressed="' + (st.revisar === k) + '">' +
-          '<b class="cbf-aviso-n">' + lst.length + '</b><span class="cbf-aviso-txt"><strong>' + a.t + '</strong><small>' + esc(detalle || a.d) + '</small></span>' + ico('chevron-right') + '</button>';
-      }).join('') + '</div>' : '<p class="cbf-ok">' + ico('circle-check') + ' Nada para revisar en este período.</p>') + '</section>';
-
-    var rinde = t.litrosKm > 0 ? (t.km / t.litrosKm).toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km/l' : '—';
-    var kpis = '<section class="cbf-kpis" aria-label="Totales del filtro">' +
-      kpi('Litros', n0(t.litros) + ' L', t.cargas + ' cargas' + (t.fuera ? ' · ' + t.fuera + ' dudosa' + (t.fuera === 1 ? '' : 's') + ' aparte' : '')) +
-      kpi('Importe', moneyCorto(t.importe), fecha(r.desde) + ' al ' + fecha(r.hasta)) +
-      kpi('Precio promedio', t.litros ? money(t.importe / t.litros) + ' / L' : '—', 'importe ÷ litros') +
-      kpi('Rinde de la flota', rinde, 'con cargas que tienen km') +
-      kpi('Sin ticket', String(t.sinTicket), t.cargas ? 'de ' + t.cargas + ' cargas' : '') + '</section>';
-
-    var filtros = '<form class="cbf-filtros" data-cbf-form aria-label="Filtros">' +
-      campo('Camión', '<select class="ax-input" name="camion">' + opciones(camiones, st.camion, 'Todos') + '</select>') +
-      campo('Chofer', '<select class="ax-input" name="chofer">' + opciones(choferes, st.chofer, 'Todos') + '</select>') +
-      campo('Período', '<select class="ax-input" name="periodo">' + PERIODOS.map(function (p) { return '<option value="' + p[0] + '"' + (st.periodo === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') + '</select>') +
-      (st.periodo === 'otro' ? campo('Desde', '<input class="ax-input" type="date" name="desde" value="' + esc(r.desde) + '">') + campo('Hasta', '<input class="ax-input" type="date" name="hasta" value="' + esc(r.hasta) + '">') : '') +
-      campo('Pago', '<select class="ax-input" name="pago">' + opciones(Object.keys(PAGO).map(function (k) { return [k, PAGO[k]]; }), st.pago, 'Todos') + '</select>') +
-      campo('Buscar', '<input class="ax-input" type="search" name="query" placeholder="Estación, patente o número de carga" value="' + esc(st.query) + '">', 'cbf-buscar') +
-      '<div class="cbf-estado" role="group" aria-label="Estado de las cargas">' +
-        '<button type="button" class="cbf-seg" data-cbf="vista" data-v="active" aria-pressed="' + (st.vista === 'active') + '">Activas ' + activas + '</button>' +
-        '<button type="button" class="cbf-seg" data-cbf="vista" data-v="voided" aria-pressed="' + (st.vista === 'voided') + '">Anuladas ' + (lista.length - activas) + '</button></div>' +
+    var toolbar = '<form class="cbf-toolbar" data-cbf-form aria-label="Filtros">' +
+      select('periodo', 'Período', PERIODOS.map(function (p) { return '<option value="' + p[0] + '"' + (st.periodo === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('')) +
+      (st.periodo === 'otro' ? '<input class="cbf-pill-date" type="date" name="desde" aria-label="Desde" value="' + esc(r.desde) + '"><input class="cbf-pill-date" type="date" name="hasta" aria-label="Hasta" value="' + esc(r.hasta) + '">' : '<span class="cbf-rango">' + ico('calendar') + diaCorto(r.desde) + ' – ' + diaCorto(r.hasta) + '</span>') +
+      select('camion', 'Camión', opciones(camiones, st.camion, 'Todos los camiones')) +
+      select('chofer', 'Chofer', opciones(choferes, st.chofer, 'Todos los choferes')) +
+      select('pago', 'Medio de pago', opciones(Object.keys(PAGO).map(function (k) { return [k, PAGO[k]]; }), st.pago, 'Todos los pagos')) +
+      (filtrado ? '<button type="button" class="cbf-link" data-cbf="limpiar">Limpiar filtros</button>' : '') +
+      '<span class="cbf-grow"></span>' +
+      '<button type="button" class="ax-btn" data-cbf="excel"' + (!rows.length ? ' disabled' : '') + '>' + ico('download') + ' Excel</button>' +
+      (admin() ? '<button type="button" class="ax-btn ax-btn-primary" data-cbf="nueva">' + ico('plus') + ' Registrar carga</button>' : '') +
       '</form>';
 
     var cuerpo;
     if (st.error) cuerpo = '<div class="ax-alert ax-alert-danger" role="alert">' + ico('circle-alert') + '<span>' + esc(st.error) + ' <button type="button" class="ax-btn ax-btn-ghost ax-btn-sm" data-cbf="reintentar">Reintentar</button></span></div>';
     else if (st.cargando && !st.all.length) cuerpo = '<div class="cbf-vacio" role="status">' + ico('loader-circle') + ' Cargando cargas de combustible…</div>';
-    else if (!rows.length) cuerpo = '<div class="cbf-vacio">' + (st.revisar ? 'No hay cargas con ese aviso en este filtro.' : 'No hay cargas ' + (st.vista === 'voided' ? 'anuladas' : '') + ' con estos filtros.') + '</div>';
-    else cuerpo = tabla(pag) +
-      '<nav class="cbf-paginas" aria-label="Páginas de combustible"><button class="ax-btn ax-btn-ghost ax-btn-sm" type="button" data-cbf="prev"' + (st.page <= 1 ? ' disabled' : '') + '>Anterior</button>' +
-      '<span>Página ' + st.page + ' de ' + paginas + ' · ' + rows.length + ' cargas</span>' +
-      '<button class="ax-btn ax-btn-ghost ax-btn-sm" type="button" data-cbf="next"' + (st.page >= paginas ? ' disabled' : '') + '>Siguiente</button></nav>';
+    else cuerpo = hero(t, tp, r, todo) + porCamion() + tablaCard(rows, visibles, cuenta);
 
-    el.innerHTML = '<div class="cbf">' +
-      '<header class="cbf-head"><p class="cbf-sub">Todas las cargas de la flota, con su ticket' + (st.cargando && st.all.length ? ' · actualizando…' : '') + '</p>' +
-      '<div class="cbf-acciones"><button type="button" class="ax-btn" data-cbf="excel"' + (!rows.length ? ' disabled' : '') + '>' + ico('download') + ' Exportar Excel</button>' +
-      (admin() ? '<button type="button" class="ax-btn ax-btn-primary" data-cbf="nueva">' + ico('plus') + ' Registrar carga</button>' : '') + '</div></header>' +
-      revisar + kpis + filtros + cuerpo +
-      '<p class="cbf-nota">El rinde usa la carga anterior del mismo camión, aunque sea de antes del período. Las cargas con litros o precio que no cierran no suman en los totales hasta corregirlas. Las anuladas nunca suman.</p>' +
-      '</div>';
+    el.innerHTML = '<div class="cbf">' + toolbar + cuerpo + '</div>';
   }
 
-  function kpi(label, valor, sub) { return '<div class="ax-kpi cbf-kpi"><small>' + label + '</small><b>' + esc(valor) + '</b><small>' + esc(sub) + '</small></div>'; }
-  function campo(label, control, cls) { return '<label class="cbf-campo' + (cls ? ' ' + cls : '') + '"><span>' + label + '</span>' + control + '</label>'; }
+  /* Arriba: cuánto se gastó (con el período anterior) y el gasto de cada día. */
+  function hero(t, tp, r, todo) {
+    var rinde = kml(t), rindePrev = tp ? kml(tp) : null, pct = t.cargas ? Math.round((t.cargas - t.sinTicket) / t.cargas * 100) : 0;
+    var gasto = '<section class="cbf-card cbf-gasto" aria-label="Gasto del período">' +
+      '<div class="cbf-gasto-top"><span class="cbf-gasto-ico">' + ico('fuel') + '</span><div><small>Gasto en combustible</small>' +
+      '<div class="cbf-big">' + esc(moneyCorto(t.importe)) + '</div>' +
+      '<div class="cbf-gasto-sub">' + delta(t.importe, tp && tp.importe, true) + (tp ? '<span>vs. ' + esc(moneyCorto(tp.importe)) + ' el período anterior</span>' : '') + '</div></div></div>' +
+      '<div class="cbf-stats">' +
+        stat('Litros', n0(t.litros) + ' L', t.cargas + ' cargas') +
+        stat('Precio promedio', t.litros ? money(t.importe / t.litros) : '—', 'por litro') +
+        stat('Rinde', rinde ? f1(rinde) + ' km/l' : '—', rindePrev ? delta(rinde, rindePrev, false) || 'igual' : 'km ÷ litros', true) +
+      '</div>' +
+      '<div class="cbf-meta"><div class="cbf-meta-head"><span>Cargas con ticket</span><b>' + (t.cargas - t.sinTicket) + ' / ' + t.cargas + '</b></div>' +
+      '<div class="cbf-bar" role="img" aria-label="' + pct + ' % de las cargas tienen ticket"><i style="width:' + pct + '%"></i></div></div>' +
+      '</section>';
 
-  function tabla(lista) {
-    var E = global.AuxiliosFuelEfficiency;
-    return '<div class="ax-table-wrap"><table class="ax-table ax-table-stack cbf-tabla"><thead><tr>' +
-      '<th>Fecha · estación</th><th>Camión</th><th>Chofer</th><th class="ax-r">Litros</th><th class="ax-r">Importe</th><th class="ax-r">Km</th><th class="ax-r">Rinde</th><th>Acciones</th>' +
-      '</tr></thead><tbody>' + lista.map(function (f) {
-        var r = st.rinde[f.fuel_id] || {}, mot = motivos(f), duda = mot.indexOf('dudosa') >= 0;
-        var rinde = r.kml != null ? r.kml.toLocaleString('es-AR') + ' km/l' : '<span class="cbf-muted" title="' + esc(E && E.MENSAJES[r.razon] || '') + '">—</span>';
-        var acciones = (anulada(f) ? '' : (global.AuxFuelTickets ? global.AuxFuelTickets.buttonHtml(f, { truckId: f.truck_id }) : '')) +
-          (admin() ? (anulada(f) ? btn('restaurar', 'Restaurar', f) : btn('editar', 'Editar', f) + btn('anular', 'Anular', f)) : '');
-        return '<tr class="' + (duda ? 'cbf-fila-duda' : '') + '" data-fuel="' + esc(f.fuel_id) + '">' +
-          '<td data-label="Fecha">' + fecha(f.fuel_date) + ' <span class="cbf-muted">#' + esc(f.fuel_id) + '</span><small class="cbf-estacion" title="' + esc(f.gas_station || '') + '">' + esc(f.gas_station || 'Sin estación') + '</small></td>' +
-          '<td data-label="Camión"><b>' + esc((st.trucks[f.truck_id] || {}).plate || 'Móvil ' + f.truck_id) + '</b>' + ((st.trucks[f.truck_id] || {}).numero_interno ? '<small>' + esc(st.trucks[f.truck_id].numero_interno) + '</small>' : '') + '</td>' +
-          '<td data-label="Chofer">' + esc(chofer(f) || '—') + '</td>' +
-          '<td data-label="Litros" class="ax-r ax-num">' + n2(f.liters) + ' L<small' + (duda ? ' class="cbf-duda"' : '') + '>' + money(f.price_per_liter) + ' / L' + (duda ? ' · revisar' : '') + '</small></td>' +
-          '<td data-label="Importe" class="ax-r ax-num">' + money(f.total_cost) + '<small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' · ') || '—') + '</small></td>' +
-          '<td data-label="Km" class="ax-r ax-num">' + (f.km_at_load != null ? n0(f.km_at_load) : '<span class="cbf-falta">Falta</span>') + '</td>' +
-          '<td data-label="Rinde" class="ax-r ax-num">' + rinde + (mot.indexOf('consumo') >= 0 ? '<small class="cbf-duda">Consumo alto</small>' : '') + '</td>' +
-          '<td data-label="Acciones"><div class="cbf-btns">' + acciones + (anulada(f) && f.void_reason ? '<small>' + esc(f.void_reason) + '</small>' : '') + '</div></td></tr>';
-      }).join('') + '</tbody></table></div>';
+    // Gasto por día, con la frase de lo más importante.
+    var porDia = {}, porTruck = {};
+    todo.forEach(function (f) { if (anulada(f) || dudosa(f)) return; var d = String(f.fuel_date).slice(0, 10); porDia[d] = (porDia[d] || 0) + num(f.total_cost); porTruck[f.truck_id] = (porTruck[f.truck_id] || 0) + num(f.total_cost); });
+    var n = Math.min(dias(r.desde, r.hasta), 92), lista = [];
+    for (var i = 0; i < n; i++) { var d = sumarDias(r.desde, i); lista.push([d, porDia[d] || 0]); }
+    var max = Math.max.apply(null, lista.map(function (x) { return x[1]; }).concat([1]));
+    var top = Object.keys(porTruck).sort(function (a, b) { return porTruck[b] - porTruck[a]; })[0];
+    var frase = t.importe ? 'Se gastaron <b>' + esc(moneyCorto(t.importe)) + '</b> en ' + n + ' días' + (top && !st.camion ? '. El que más cargó fue <b>' + esc(placa(top)) + '</b> (' + esc(moneyCorto(porTruck[top])) + ').' : '.') : 'No hay cargas en este período.';
+    var barras = lista.map(function (x) {
+      var h = Math.round(x[1] / max * 100);
+      return '<span class="cbf-col" title="' + esc(diaCorto(x[0]) + ': ' + money(x[1])) + '"><i style="height:' + Math.max(h, x[1] ? 4 : 2) + '%"' + (x[1] ? '' : ' class="is-zero"') + '></i></span>';
+    }).join('');
+    var grafico = '<section class="cbf-card cbf-chart" aria-label="Gasto por día">' +
+      '<div class="cbf-chart-head"><p>' + frase + '</p><div class="cbf-chart-max"><small>Día de más gasto</small><b>' + esc(money(max === 1 ? 0 : max)) + '</b></div></div>' +
+      '<div class="cbf-bars" role="img" aria-label="Importe de combustible por día">' + barras + '</div>' +
+      '<div class="cbf-axis"><span>' + diaCorto(lista[0] && lista[0][0]) + '</span><span>' + diaCorto(lista[Math.floor(n / 2)] && lista[Math.floor(n / 2)][0]) + '</span><span>' + diaCorto(lista[n - 1] && lista[n - 1][0]) + '</span></div>' +
+      '</section>';
+    return '<div class="cbf-hero">' + gasto + grafico + '</div>';
   }
-  function btn(a, txt, f) { return '<button type="button" class="ax-btn ax-btn-ghost ax-btn-sm" data-cbf="' + a + '" data-id="' + esc(f.fuel_id) + '" data-truck="' + esc(f.truck_id) + '">' + txt + '</button>'; }
+  function stat(label, valor, sub, html) { return '<div class="cbf-stat"><small>' + label + '</small><b>' + esc(valor) + '</b><span>' + (html ? sub : esc(sub)) + '</span></div>'; }
+
+  /* Una tarjeta por camión (tocarla filtra): gasto, rinde, curva del período y avisos. */
+  function porCamion() {
+    var grupos = {};
+    st.all.forEach(function (f) {
+      if ((st.chofer && String(f._driver) !== st.chofer) || (st.pago && f.payment_method !== st.pago)) return;
+      (grupos[f.truck_id] = grupos[f.truck_id] || []).push(f);
+    });
+    var ids = Object.keys(grupos).sort(function (a, b) { return totales(grupos[b]).importe - totales(grupos[a]).importe; });
+    if (!ids.length) return '';
+    var r = rango(), n = Math.min(dias(r.desde, r.hasta), 92);
+    return '<section class="cbf-trucks" aria-label="Gasto por camión"><div class="cbf-section-head"><h2>Por camión</h2><span>Tocá uno para ver sólo sus cargas</span></div><div class="cbf-trucks-row">' + ids.map(function (id) {
+      var t = totales(grupos[id]), rinde = kml(t), avisos = grupos[id].filter(function (f) { return motivos(f).length; }).length, on = st.camion === String(id);
+      var serie = [], porDia = {};
+      grupos[id].forEach(function (f) { if (!anulada(f) && !dudosa(f)) { var d = String(f.fuel_date).slice(0, 10); porDia[d] = (porDia[d] || 0) + num(f.total_cost); } });
+      for (var i = 0; i < n; i += Math.max(1, Math.round(n / 24))) { var s = 0; for (var j = i; j < Math.min(n, i + Math.max(1, Math.round(n / 24))); j++) s += porDia[sumarDias(r.desde, j)] || 0; serie.push(s); }
+      return '<button type="button" class="cbf-truck' + (on ? ' is-on' : '') + '" data-cbf="camion" data-id="' + esc(id) + '" aria-pressed="' + on + '">' +
+        '<span class="cbf-truck-head"><span class="cbf-avatar" style="--c:' + tono(id) + '">' + ico('truck') + '</span><span><b>' + esc(placa(id)) + '</b><small>' + esc(interno(id) || t.cargas + ' cargas') + '</small></span></span>' +
+        '<span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span>' +
+        '<span class="cbf-truck-foot"><span>' + n0(t.litros) + ' L · ' + (rinde ? f1(rinde) + ' km/l' : 'sin rinde') + '</span>' + spark(serie, tono(id)) + '</span>' +
+        (avisos ? '<span class="cbf-truck-alert">' + avisos + ' para revisar</span>' : '<span class="cbf-truck-ok">' + ico('check') + ' Todo en orden</span>') +
+        '</button>';
+    }).join('') + '</div></section>';
+  }
+  function spark(v, color) {
+    var max = Math.max.apply(null, v.concat([1])), w = 64, h = 26, step = v.length > 1 ? w / (v.length - 1) : w;
+    var pts = v.map(function (x, i) { return (i * step).toFixed(1) + ',' + (h - 2 - x / max * (h - 4)).toFixed(1); }).join(' ');
+    return '<svg class="cbf-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  }
+
+  /* La tabla: pestañas como filtro rápido, búsqueda y «Ver más». */
+  function tablaCard(rows, visibles, cuenta) {
+    var tabs = '<div class="cbf-tabs" role="tablist" aria-label="Qué cargas ver">' + TABS.map(function (x) {
+      if (!cuenta[x[0]] && x[0] !== 'todas' && x[0] !== st.tab) return '';
+      var on = st.tab === x[0], warn = x[0] !== 'todas' && x[0] !== 'anuladas';
+      return '<button type="button" role="tab" class="cbf-tab' + (on ? ' is-on' : '') + (warn ? ' is-warn' : '') + '" aria-selected="' + on + '" data-cbf="tab" data-k="' + x[0] + '">' + x[1] + ' <span>' + cuenta[x[0]] + '</span></button>';
+    }).join('') + '</div>';
+    var buscar = '<form class="cbf-search" data-cbf-form role="search">' + ico('search') + '<input type="search" name="query" aria-label="Buscar carga" placeholder="Buscar patente, chofer, estación o n.º" value="' + esc(st.query) + '"></form>';
+    var lista = visibles.length ? '<div class="cbf-table-wrap"><table class="cbf-table"><thead><tr>' +
+      '<th>Camión y chofer</th><th>Fecha</th><th class="ax-r">Litros</th><th class="ax-r">Importe</th><th class="ax-r">Odómetro</th><th>Rinde</th><th>Estado</th><th><span class="cbf-sr">Acciones</span></th>' +
+      '</tr></thead><tbody>' + visibles.map(fila).join('') + '</tbody></table></div>' +
+      (rows.length > visibles.length ? '<div class="cbf-more"><button type="button" class="cbf-link" data-cbf="mas">Ver más ' + ico('chevron-down') + '</button><span>' + visibles.length + ' de ' + rows.length + ' cargas</span></div>' : '<div class="cbf-more"><span>' + rows.length + ' cargas</span></div>')
+      : '<div class="cbf-vacio">' + (st.tab === 'todas' ? 'No hay cargas con estos filtros.' : 'No hay cargas en «' + esc((TABS.filter(function (x) { return x[0] === st.tab; })[0] || [])[1]) + '». ') + '</div>';
+    return '<section class="cbf-card cbf-list" aria-label="Cargas"><div class="cbf-list-head"><h2>Cargas</h2>' + tabs + buscar + '</div>' + lista + '</section>';
+  }
+
+  function fila(f) {
+    var E = global.AuxiliosFuelEfficiency, r = st.rinde[f.fuel_id] || {}, m = motivos(f), prom = st.prom[f.truck_id], nombre = chofer(f);
+    var rinde;
+    if (r.kml != null) rinde = '<span class="cbf-pill ' + (m.indexOf('consumo') >= 0 ? 'is-warn' : 'is-ok') + '" title="' + esc(prom ? 'Lo normal de este camión: ' + f1(prom) + ' km/l' : '') + '">' + f1(r.kml) + ' km/l</span>' + (r.km ? '<small>' + n0(r.km) + ' km</small>' : '');
+    else rinde = '<span class="cbf-pill is-muted" title="' + esc(E && E.MENSAJES[r.razon] || '') + '">Sin dato</span>';
+    var estado;
+    if (anulada(f)) estado = '<span class="cbf-pill is-muted">' + ico('ban') + ' Anulada</span>' + (f.void_reason ? '<small class="cbf-clip" title="' + esc(f.void_reason) + '">' + esc(f.void_reason) + '</small>' : '');
+    else if (m.indexOf('dudosa') >= 0) estado = '<span class="cbf-pill is-bad">' + ico('triangle-alert') + ' Revisar importe</span>';
+    else if (m.indexOf('sin_ticket') >= 0) estado = '<span class="cbf-pill is-warn">' + ico('receipt') + ' Sin ticket</span>';
+    else if (m.indexOf('sin_km') >= 0 || m.indexOf('odometro') >= 0) estado = '<span class="cbf-pill is-warn">' + ico('gauge') + (m.indexOf('sin_km') >= 0 ? ' Sin km' : ' Km no cierra') + '</span>';
+    else estado = '<span class="cbf-pill is-ok">' + ico('check') + ' Completa</span>';
+    var acciones = '';
+    if (!anulada(f) && f.ticket_path) acciones += '<button type="button" class="cbf-icon" title="Ver ticket" aria-label="Ver ticket" data-fuelt-view="' + esc(f.ticket_path) + '" data-fuelt-mime="' + esc(f.ticket_mime || '') + '" data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('receipt') + '</button>';
+    else if (!anulada(f) && admin()) acciones += '<button type="button" class="cbf-icon is-warn" title="Adjuntar ticket" aria-label="Adjuntar ticket" data-fuelt-pick data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('upload') + '</button>';
+    if (admin()) acciones += anulada(f) ? icono('restaurar', 'Restaurar carga', 'rotate-ccw', f) : icono('editar', 'Editar carga', 'pencil', f) + icono('anular', 'Anular carga', 'ban', f);
+    return '<tr class="' + (m.indexOf('dudosa') >= 0 ? 'is-bad' : '') + (anulada(f) ? ' is-void' : '') + '">' +
+      '<td data-label="Camión"><div class="cbf-who"><span class="cbf-avatar" style="--c:' + tono(f.truck_id) + '">' + ico('truck') + '</span><span><b>' + esc(placa(f.truck_id)) + '</b><small>' + esc(nombre || 'Sin chofer') + '</small></span></div></td>' +
+      '<td data-label="Fecha"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small class="cbf-clip" title="' + esc(f.gas_station || '') + '">' + esc(f.gas_station || 'Sin estación') + '</small></td>' +
+      '<td data-label="Litros" class="ax-r ax-num"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + money(f.price_per_liter) + ' / L</small></td>' +
+      '<td data-label="Importe" class="ax-r ax-num"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' · ') || '—') + '</small></td>' +
+      '<td data-label="Odómetro" class="ax-r ax-num">' + (f.km_at_load != null ? n0(f.km_at_load) + ' km' : '<span class="cbf-muted">—</span>') + '<small>#' + esc(f.fuel_id) + '</small></td>' +
+      '<td data-label="Rinde">' + rinde + '</td>' +
+      '<td data-label="Estado">' + estado + '</td>' +
+      '<td data-label="Acciones"><div class="cbf-actions">' + acciones + '</div></td></tr>';
+  }
+  function icono(a, label, ic, f) { return '<button type="button" class="cbf-icon" title="' + label + '" aria-label="' + label + '" data-cbf="' + a + '" data-id="' + esc(f.fuel_id) + '" data-truck="' + esc(f.truck_id) + '">' + ico(ic) + '</button>'; }
 
   /* ── Acciones ───────────────────────────────────────────────────── */
   function exportar() {
@@ -359,10 +439,10 @@
     var b = e.target.closest('[data-cbf]');
     if (!b || b.disabled) return;
     var a = b.getAttribute('data-cbf');
-    if (a === 'revisar') { var k = b.getAttribute('data-k'); st.revisar = st.revisar === k ? '' : k; st.vista = 'active'; st.page = 1; return pintar(); }
-    if (a === 'revisar-todo') { st.revisar = ''; st.page = 1; return pintar(); }
-    if (a === 'vista') { st.vista = b.getAttribute('data-v'); st.page = 1; return pintar(); }
-    if (a === 'prev' || a === 'next') { st.page += a === 'prev' ? -1 : 1; pintar(); var s = screen(); if (s) s.scrollIntoView({ block: 'start' }); return; }
+    if (a === 'tab') { st.tab = b.getAttribute('data-k'); st.page = 1; return pintar(); }
+    if (a === 'camion') { var c = b.getAttribute('data-id'); st.camion = st.camion === c ? '' : c; st.page = 1; return pintar(); }
+    if (a === 'mas') { st.page++; return pintar(); }
+    if (a === 'limpiar') { st.camion = st.chofer = st.pago = st.query = ''; st.tab = 'todas'; st.page = 1; return pintar(); }
     if (a === 'excel') return exportar();
     if (a === 'reintentar') return cargar();
     if (!admin()) return;
