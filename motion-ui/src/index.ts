@@ -314,7 +314,8 @@ function install() {
       }
       return;
     }
-    const open = visible(el) && !el.hasAttribute('data-closing');
+    // data-ax-open: la animación de abrir la hace ui/ax-open-v1.js (se expande desde la fila).
+    const open = visible(el) && !el.hasAttribute('data-closing') && !el.hasAttribute('data-ax-open');
     const was = shown.get(el); shown.set(el, open);
     if (!open || was) return;
     if (el.matches('.screen, #dash-view-analitica, .dashx-body')) {
