@@ -483,11 +483,11 @@
     if (admin()) acciones += anulada(f) ? icono('restaurar', 'Restaurar carga', 'rotate-ccw', f) : icono('editar', 'Editar carga', 'pencil', f) + icono('anular', 'Anular carga', 'circle-x', f);
     var grave = p.length && PROBLEMA[p[0]][1] === 'is-bad';
     return '<tr class="cbf-fila' + (grave ? ' is-bad' : '') + (anulada(f) ? ' is-void' : '') + '" data-cbf-fila="' + esc(f.fuel_id) + '" tabindex="0" aria-label="' + esc('Ver detalle de la carga de ' + placa(f.truck_id) + ' del ' + diaCorto(f.fuel_date)) + '">' +
-      '<td data-label="Camión" class="cbf-c-who"><div class="cbf-who">' + badge(f.truck_id) + '<span class="cbf-l"><b>' + esc(placa(f.truck_id)) + '</b><small> · ' + esc(nombre || 'Sin chofer') + '</small></span></div></td>' +
-      '<td data-label="Fecha" class="cbf-c-fecha"><span class="cbf-l" title="' + esc(f.gas_station || '') + '"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small> · ' + esc(titulo(f.gas_station) || 'Sin estación') + '</small></span></td>' +
-      '<td data-label="Litros" class="ax-num cbf-c-litros"><span class="cbf-l"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '> · ' + precio(f.price_per_liter) + '/L</small></span></td>' +
-      '<td data-label="Importe" class="ax-num cbf-c-importe"><span class="cbf-l"><b>' + money(f.total_cost) + '</b><small> · ' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' ') || '—') + '</small></span></td>' +
-      '<td data-label="Odómetro" class="ax-num cbf-c-km"><span class="cbf-l">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small> · ' + (r.km ? '+' + n0(r.km) + ' km' : '—') + '</small></span></td>' +
+      '<td data-label="Camión" class="cbf-c-who"><div class="cbf-who">' + badge(f.truck_id) + '<span class="cbf-l"><b>' + esc(placa(f.truck_id)) + '</b><small>' + esc(nombre || 'Sin chofer') + '</small></span></div></td>' +
+      '<td data-label="Fecha" class="cbf-c-fecha"><span class="cbf-l" title="' + esc(f.gas_station || '') + '"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small>' + esc(titulo(f.gas_station) || 'Sin estación') + '</small></span></td>' +
+      '<td data-label="Litros" class="ax-num cbf-c-litros"><span class="cbf-l"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + precio(f.price_per_liter) + '/L</small></span></td>' +
+      '<td data-label="Importe" class="ax-num cbf-c-importe"><span class="cbf-l"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' ') || '—') + '</small></span></td>' +
+      '<td data-label="Odómetro" class="ax-num cbf-c-km"><span class="cbf-l">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small>' + (r.km ? '+' + n0(r.km) + ' km' : '—') + '</small></span></td>' +
       '<td data-label="Rinde" class="ax-num cbf-c-rinde">' + rinde + '</td>' +
       '<td data-label="Estado" class="cbf-c-estado">' + estado + '</td>' +
       '<td data-label="Acciones" class="cbf-c-acc"><div class="cbf-actions">' + acciones + '</div></td></tr>';

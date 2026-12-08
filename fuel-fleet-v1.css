@@ -526,3 +526,18 @@
   .cbf-table th:nth-child(6) { width: 8%; } .cbf-table th:nth-child(7) { width: 11%; }
   .cbf-table th:nth-child(8) { width: 88px; }
 }
+
+/* Dos líneas por carga (pedido de Valentin): dato arriba, detalle abajo, con el aire de la entrega anterior. */
+.cbf-table td { height: auto; padding-top: 12px; padding-bottom: 12px; vertical-align: middle; }
+.cbf-l b { display: block; overflow: hidden; text-overflow: ellipsis; }
+.cbf-l small, .cbf-table td .cbf-l small { display: block; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
+.cbf-table { font-size: 12.5px; }
+@media (max-width: 720px) {
+  .cbf-table td { padding: 0; }
+  .cbf-c-who .cbf-l, .cbf-c-fecha .cbf-l { display: flex; gap: 6px; align-items: baseline; }
+  .cbf-c-who .cbf-l small, .cbf-c-fecha .cbf-l small { margin: 0; }
+}
+@media (max-width: 720px) {
+  .cbf-c-who .cbf-l b, .cbf-c-fecha .cbf-l b { flex: none; overflow: visible; }
+  .cbf-c-who .cbf-l small, .cbf-c-fecha .cbf-l small { min-width: 0; }
+}
