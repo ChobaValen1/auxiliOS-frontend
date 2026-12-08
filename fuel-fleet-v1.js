@@ -47,6 +47,7 @@
   function n0(v) { return Math.round(num(v)).toLocaleString('es-AR'); }
   function n2(v) { return num(v).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function money(v) { return '$ ' + n0(v); }
+  function precio(v) { return num(v) > 0 && num(v) < 100 ? '$ ' + n2(v) : money(v); }
   function moneyCorto(v) { v = num(v); return Math.abs(v) >= 1e6 ? '$ ' + (v / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 2 }) + ' M' : money(v); }
   function anulada(f) { return !!f.voided_at || f.status === 'voided' || f.status === 'anulado'; }
   function normalize(v) { return String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -152,7 +153,7 @@
   }
 
   /* ── Filtros ────────────────────────────────────────────────────── */
-  var TABS = [['todas', 'Todas'], ['revisar', 'Para revisar'], ['dudosa', 'Litros o precio a revisar'], ['odometro', 'Km no cierra'], ['sin_km', 'Sin km'], ['sin_ticket', 'Sin ticket'], ['anuladas', 'Anuladas']];
+  var TABS = [['todas', 'Todas'], ['revisar', 'Para revisar'], ['dudosa', 'Litros o precio a revisar'], ['odometro', 'Km no cierra'], ['sin_km', 'Sin km'], ['sin_ticket', 'Sin ticket'], ['consumo', 'Consumo alto'], ['anuladas', 'Anuladas']];
   var MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   var TONOS = ['#f5a623', '#4f8cff', '#2bb673', '#a46bff', '#ef6b5b', '#21b8c8', '#e9c46a', '#ff7eb6'];
 
@@ -228,7 +229,7 @@
       (st.periodo === 'otro' ? '<input class="cbf-pill-date" type="date" name="desde" aria-label="Desde" value="' + esc(r.desde) + '"><input class="cbf-pill-date" type="date" name="hasta" aria-label="Hasta" value="' + esc(r.hasta) + '">' : '<span class="cbf-rango">' + ico('calendar') + diaCorto(r.desde) + ' – ' + diaCorto(r.hasta) + '</span>') +
       select('camion', 'Camión', opciones(camiones, st.camion, 'Todos los camiones')) +
       select('chofer', 'Chofer', opciones(choferes, st.chofer, 'Todos los choferes')) +
-      select('pago', 'Medio de pago', opciones(Object.keys(PAGO).map(function (k) { return [k, PAGO[k]]; }), st.pago, 'Todos los pagos')) +
+      select('pago', 'Medio de pago', opciones(Object.keys(PAGO).map(function (k) { return [k, PAGO[k]]; }), st.pago, 'Todos los medios de pago')) +
       (filtrado ? '<button type="button" class="cbf-link" data-cbf="limpiar">Limpiar filtros</button>' : '') +
       '<span class="cbf-grow"></span>' +
       '<button type="button" class="ax-btn" data-cbf="excel"' + (!rows.length ? ' disabled' : '') + '>' + ico('download') + ' Excel</button>' +
@@ -243,14 +244,15 @@
     el.innerHTML = '<div class="cbf">' + toolbar + cuerpo + '</div>';
   }
 
-  /* Problemas que hay que corregir (el consumo alto no: se ve en el rinde de la carga). Del más grave al menos grave. */
+  /* Lo que hay que revisar de cada carga, del más grave al menos grave. */
   var PROBLEMA = {
     dudosa: ['Revisar litros/precio', 'is-bad', 'triangle-alert', 'Litros o precio por litro que no pueden ser (quedan fuera de los totales)'],
     odometro: ['Km no cierra', 'is-bad', 'gauge', 'El km del odómetro baja o salta más de 3.000 km respecto de la carga anterior'],
     sin_km: ['Sin km', 'is-warn', 'gauge', 'Falta el km del odómetro: no se puede calcular el rinde'],
-    sin_ticket: ['Sin ticket', 'is-warn', 'receipt', 'Falta la foto del ticket']
+    sin_ticket: ['Sin ticket', 'is-warn', 'receipt', 'Falta la foto del ticket'],
+    consumo: ['Consumo alto', 'is-warn', 'fuel', 'Rinde menos del 75 % de lo normal de este camión']
   };
-  var ORDEN_PROBLEMA = ['dudosa', 'odometro', 'sin_km', 'sin_ticket'];
+  var ORDEN_PROBLEMA = ['dudosa', 'odometro', 'sin_km', 'sin_ticket', 'consumo'];
   function problemas(f) { var m = motivos(f); return ORDEN_PROBLEMA.filter(function (k) { return m.indexOf(k) >= 0; }); }
 
   /* Arriba de todo: cuántas cargas hay que corregir y por qué (cada motivo abre su pestaña). */
@@ -260,7 +262,7 @@
     if (!total) return '<section class="cbf-alerta is-ok" aria-label="Para revisar">' + ico('check') + '<p><b>Todas las cargas del período están completas</b></p></section>';
     var detalle = ORDEN_PROBLEMA.filter(function (k) { return c[k]; }).map(function (k) { return c[k] + ' ' + PROBLEMA[k][0].toLowerCase(); }).join(' · ');
     return '<section class="cbf-alerta" aria-label="Para revisar">' + ico('triangle-alert') +
-      '<p><b>' + total + (total === 1 ? ' carga para corregir' : ' cargas para corregir') + '</b><span> · ' + esc(detalle) + '</span></p>' +
+      '<p><b>' + total + (total === 1 ? ' carga para revisar' : ' cargas para revisar') + '</b><span> · ' + esc(detalle) + '</span></p>' +
       '<button type="button" class="cbf-link" data-cbf="tab" data-k="revisar" data-scroll>Revisar ahora ' + ico('chevron-right') + '</button></section>';
   }
 
@@ -269,10 +271,10 @@
     var rinde = kml(t), rindePrev = tp ? kml(tp) : null, pct = t.cargas ? Math.round((t.cargas - t.sinTicket) / t.cargas * 100) : 0;
     var gasto = '<section class="cbf-card cbf-gasto" aria-label="Gasto del período">' +
       '<div class="cbf-gasto-top"><span class="cbf-gasto-ico">' + ico('fuel') + '</span><div><small>Gasto en combustible</small>' +
-      '<div class="cbf-big">' + esc(moneyCorto(t.importe)) + '</div>' +
-      '<div class="cbf-gasto-sub">' + delta(t.importe, tp && tp.importe, true) + (tp ? '<span>vs. ' + esc(moneyCorto(tp.importe)) + ' el período anterior</span>' : '') + '</div></div></div>' +
+      '<div class="cbf-big-row"><span class="cbf-big">' + esc(moneyCorto(t.importe)) + '</span>' + delta(t.importe, tp && tp.importe, true) + '</div>' +
+      (tp ? '<div class="cbf-gasto-sub">vs. ' + esc(moneyCorto(tp.importe)) + ' el período anterior</div>' : '') + '</div></div>' +
       '<div class="cbf-stats">' +
-        stat('Litros', n0(t.litros) + ' L', t.cargas + ' cargas') +
+        stat('Litros', n0(t.litros) + ' L', t.cargas + ' cargas', false, tp && tp.litros ? delta(t.litros, tp.litros, true) : '') +
         stat('Precio por litro', t.litros ? money(t.importe / t.litros) : '—', 'promedio', false, tp && tp.litros ? delta(t.importe / t.litros, tp.importe / tp.litros, true) : '') +
         stat('Rinde', rinde ? f1(rinde) + ' km/l' : '—', 'de la flota', false, rindePrev ? delta(rinde, rindePrev, false) : '') +
       '</div>' +
@@ -295,7 +297,7 @@
     var prevLista = st.prev ? st.prev.filter(function (f) { return (!st.camion || String(f.truck_id) === st.camion) && (!st.chofer || String(f._driver) === st.chofer) && (!st.pago || f.payment_method === st.pago); }) : null;
     var ant = prevLista ? serie(prevLista, pd) : null;
     var top = Math.max(act[act.length - 1] || 0, ant ? ant[ant.length - 1] || 0 : 0, 1);
-    var paso = escala(top), maxY = Math.ceil(top / paso) * paso, W = 600, H = 200;
+    var maxY = Math.ceil(top / escala(top)) * escala(top), paso = maxY / 2, W = 600, H = 120;
     function x(i) { return n > 1 ? i / (n - 1) * W : 0; }
     function y(v) { return H - v / maxY * H; }
     function linea(v) { return v.map(function (val, i) { return x(i).toFixed(1) + ',' + y(val).toFixed(1); }).join(' '); }
@@ -327,17 +329,21 @@
       if ((st.chofer && String(f._driver) !== st.chofer) || (st.pago && f.payment_method !== st.pago)) return;
       (grupos[f.truck_id] = grupos[f.truck_id] || []).push(f);
     });
-    var ids = Object.keys(grupos).sort(function (a, b) { return totales(grupos[b]).importe - totales(grupos[a]).importe; });
+    // Sin los camiones que no gastaron nada (salvo el elegido), del que más gastó al que menos.
+    var ids = Object.keys(grupos).filter(function (id) { return totales(grupos[id]).importe > 0 || st.camion === String(id); })
+      .sort(function (a, b) { return totales(grupos[b]).importe - totales(grupos[a]).importe; });
     if (!ids.length) return '';
     ids.forEach(function (id) { var t = totales(grupos[id]); flota.km += t.km; flota.litrosKm += t.litrosKm; });
     var prom = kml(flota);
-    return '<section class="cbf-trucks" aria-label="Gasto por camión"><div class="cbf-section-head"><h2>Por camión</h2><span>Tocá un camión para filtrar sus cargas' + (prom ? ' · rinde promedio de la flota: ' + f1(prom) + ' km/l' : '') + '</span></div><div class="cbf-trucks-grid">' + ids.map(function (id) {
+    return '<section class="cbf-trucks" aria-label="Gasto por camión"><div class="cbf-section-head"><h2>Por camión</h2><span>' + ids.length + ' camiones' + (prom ? ' · promedio de la flota ' + f1(prom) + ' km/l' : '') + '</span>' +
+      '<span class="cbf-grow"></span><button type="button" class="cbf-flecha" data-cbf="tira" data-dir="-1" aria-label="Ver camiones anteriores">' + ico('chevron-left') + '</button><button type="button" class="cbf-flecha" data-cbf="tira" data-dir="1" aria-label="Ver más camiones">' + ico('chevron-right') + '</button></div>' +
+      '<div class="cbf-tira">' + ids.map(function (id) {
       var t = totales(grupos[id]), rinde = kml(t), avisos = grupos[id].filter(function (f) { return problemas(f).length; }).length, on = st.camion === String(id);
       var bajo = rinde && prom && rinde < prom * 0.9, bueno = rinde && prom && rinde >= prom;
-      return '<button type="button" class="cbf-truck' + (on ? ' is-on' : '') + '" data-cbf="camion" data-id="' + esc(id) + '" aria-pressed="' + on + '">' +
-        '<span class="cbf-truck-head"><span class="cbf-avatar" style="--c:' + tono(id) + '">' + ico('truck') + '</span><span><b>' + esc(placa(id)) + '</b><small>' + esc(interno(id) || 'Sin interno') + '</small></span></span>' +
-        '<span class="cbf-truck-mid"><span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span><span class="cbf-truck-kml' + (bajo ? ' is-bajo' : bueno ? ' is-bueno' : '') + (rinde ? '' : ' is-nada') + '" title="' + esc(bajo ? 'Rinde más de 10 % por debajo del promedio de la flota' : bueno ? 'Rinde igual o mejor que el promedio de la flota' : 'Rinde apenas por debajo del promedio de la flota') + '">' + (rinde ? f1(rinde) + ' km/l' : 'Sin rinde') + '</span></span>' +
-        '<span class="cbf-truck-foot"><span>' + n0(t.litros) + ' L · ' + t.cargas + (t.cargas === 1 ? ' carga' : ' cargas') + '</span>' + (avisos ? '<span class="cbf-truck-alert">' + avisos + ' para corregir</span>' : '') + '</span>' +
+      return '<button type="button" class="cbf-truck' + (on ? ' is-on' : '') + '" data-cbf="camion" data-id="' + esc(id) + '" aria-pressed="' + on + '" title="' + esc(n0(t.litros) + ' L · ' + t.cargas + (t.cargas === 1 ? ' carga' : ' cargas') + (on ? ' · tocá de nuevo para ver todos' : ' · tocá para ver sólo sus cargas')) + '">' +
+        '<span class="cbf-truck-l1"><b>' + esc(placa(id)) + '</b><small>' + esc(interno(id)) + '</small></span>' +
+        '<span class="cbf-truck-l2"><span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span><span class="cbf-truck-kml' + (bajo ? ' is-bajo' : bueno ? ' is-bueno' : '') + (rinde ? '' : ' is-nada') + '">' + (rinde ? f1(rinde) + ' km/l' : 'sin rinde') + '</span></span>' +
+        (avisos ? '<span class="cbf-truck-alert">' + avisos + ' para revisar</span>' : '<span class="cbf-truck-alert is-ok">Todo en orden</span>') +
         '</button>';
     }).join('') + '</div></section>';
   }
@@ -361,7 +367,7 @@
   function fila(f) {
     var E = global.AuxiliosFuelEfficiency, r = st.rinde[f.fuel_id] || {}, m = motivos(f), p = problemas(f), prom = st.prom[f.truck_id], nombre = chofer(f);
     var rinde, alto = m.indexOf('consumo') >= 0;
-    if (r.kml != null) rinde = '<b class="cbf-kml' + (alto ? ' is-bajo' : '') + '" title="' + esc((alto ? 'Consumo alto. ' : '') + (prom ? 'Lo normal de este camión: ' + f1(prom) + ' km/l' : '')) + '">' + f1(r.kml) + '</b><small>' + (alto ? 'Consumo alto' : (r.km ? n0(r.km) + ' km' : '')) + '</small>';
+    if (r.kml != null) rinde = '<b class="cbf-kml' + (alto ? ' is-bajo' : '') + '" title="' + esc((alto ? 'Consumo alto. ' : '') + (prom ? 'Lo normal de este camión: ' + f1(prom) + ' km/l' : '')) + '">' + f1(r.kml) + '</b>';
     else rinde = '<span class="cbf-muted" title="' + esc(E && E.MENSAJES[r.razon] || '') + '">—</span>';
     var estado;
     if (anulada(f)) estado = '<span class="cbf-pill is-muted">' + ico('ban') + ' Anulada</span>' + (f.void_reason ? '<small class="cbf-clip" title="' + esc(f.void_reason) + '">' + esc(f.void_reason) + '</small>' : '');
@@ -374,12 +380,12 @@
     else if (!anulada(f) && admin()) acciones += '<button type="button" class="cbf-icon is-warn" title="Adjuntar ticket" aria-label="Adjuntar ticket" data-fuelt-pick data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('upload') + '<span>Ticket</span></button>';
     if (admin()) acciones += anulada(f) ? icono('restaurar', 'Restaurar carga', 'rotate-ccw', f) : icono('editar', 'Editar carga', 'pencil', f) + icono('anular', 'Anular carga', 'ban', f);
     var grave = p.length && PROBLEMA[p[0]][1] === 'is-bad';
-    return '<tr class="' + (grave ? 'is-bad' : '') + (anulada(f) ? ' is-void' : '') + '">' +
+    return '<tr class="cbf-fila' + (grave ? ' is-bad' : '') + (anulada(f) ? ' is-void' : '') + '" data-cbf-fila="' + esc(f.fuel_id) + '" tabindex="0" aria-label="' + esc('Ver detalle de la carga de ' + placa(f.truck_id) + ' del ' + diaCorto(f.fuel_date)) + '">' +
       '<td data-label="Camión" class="cbf-c-who"><div class="cbf-who"><span class="cbf-avatar" style="--c:' + tono(f.truck_id) + '">' + ico('truck') + '</span><span><b>' + esc(placa(f.truck_id)) + '</b><small>' + esc(nombre || 'Sin chofer') + '</small></span></div></td>' +
       '<td data-label="Fecha" class="cbf-c-fecha"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small class="cbf-clip" title="' + esc(f.gas_station || '') + '">' + esc(f.gas_station || 'Sin estación') + '</small></td>' +
-      '<td data-label="Litros" class="ax-r ax-num cbf-c-litros"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + money(f.price_per_liter) + ' / L</small></td>' +
+      '<td data-label="Litros" class="ax-r ax-num cbf-c-litros"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + precio(f.price_per_liter) + ' / L</small></td>' +
       '<td data-label="Importe" class="ax-r ax-num cbf-c-importe"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' · ') || '—') + '</small></td>' +
-      '<td data-label="Odómetro" class="ax-r ax-num cbf-c-km">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small>Carga #' + esc(f.fuel_id) + '</small></td>' +
+      '<td data-label="Odómetro" class="ax-r ax-num cbf-c-km">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + (r.km ? '<small>+' + n0(r.km) + ' km</small>' : '') + '</td>' +
       '<td data-label="Rinde" class="ax-r ax-num cbf-c-rinde">' + rinde + '</td>' +
       '<td data-label="Estado" class="cbf-c-estado">' + estado + '</td>' +
       '<td data-label="Acciones" class="cbf-c-acc"><div class="cbf-actions">' + acciones + '</div></td></tr>';
@@ -467,15 +473,101 @@
     }
   }
 
+  /* Detalle de una carga: el panel sale de la fila y se expande (en el celular sube desde abajo),
+     como un «morphing dialog». Con «reducir movimiento» se abre sin animación. */
+  var _det = null;
+  function porId(id) { for (var i = 0; i < st.all.length; i++) if (String(st.all[i].fuel_id) === String(id)) return st.all[i]; return null; }
+  function dato(label, valor, sub) { return '<div class="cbf-dato"><small>' + label + '</small><b>' + valor + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + '</div>'; }
+  function detalleHtml(f) {
+    var r = st.rinde[f.fuel_id] || {}, p = problemas(f), prom = st.prom[f.truck_id], E = global.AuxiliosFuelEfficiency;
+    var estado = anulada(f) ? '<span class="cbf-pill is-muted">' + ico('ban') + ' Anulada' + (f.void_reason ? ': ' + esc(f.void_reason) : '') + '</span>'
+      : p.length ? p.map(function (k) { return '<span class="cbf-pill ' + PROBLEMA[k][1] + '" title="' + esc(PROBLEMA[k][3]) + '">' + ico(PROBLEMA[k][2]) + ' ' + PROBLEMA[k][0] + '</span>'; }).join('')
+      : '<span class="cbf-pill is-ok">' + ico('check') + ' Completa</span>';
+    var explica = p.map(function (k) { return '<li>' + esc(PROBLEMA[k][3]) + '</li>'; }).join('');
+    var acciones = '';
+    if (!anulada(f) && f.ticket_path) acciones += '<button type="button" class="ax-btn" data-fuelt-view="' + esc(f.ticket_path) + '" data-fuelt-mime="' + esc(f.ticket_mime || '') + '" data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('receipt') + ' Ver ticket</button>';
+    else if (!anulada(f) && admin()) acciones += '<button type="button" class="ax-btn ax-btn-primary" data-fuelt-pick data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('upload') + ' Adjuntar ticket</button>';
+    if (admin()) acciones += anulada(f) ? '<button type="button" class="ax-btn" data-cbf="restaurar" data-id="' + esc(f.fuel_id) + '" data-truck="' + esc(f.truck_id) + '">' + ico('rotate-ccw') + ' Restaurar</button>'
+      : '<button type="button" class="ax-btn" data-cbf="editar" data-id="' + esc(f.fuel_id) + '" data-truck="' + esc(f.truck_id) + '">' + ico('pencil') + ' Corregir datos</button><button type="button" class="ax-btn ax-btn-ghost cbf-peligro" data-cbf="anular" data-id="' + esc(f.fuel_id) + '" data-truck="' + esc(f.truck_id) + '">' + ico('ban') + ' Anular</button>';
+    return '<div class="cbf-det-head"><span class="cbf-avatar">' + ico('truck') + '</span><div><h3 id="cbf-det-t">' + esc(placa(f.truck_id)) + (interno(f.truck_id) ? ' <small>' + esc(interno(f.truck_id)) + '</small>' : '') + '</h3>' +
+      '<p>' + esc(chofer(f) || 'Sin chofer') + ' · ' + esc(diaCorto(f.fuel_date)) + ' · ' + esc(f.gas_station || 'Sin estación') + '</p></div>' +
+      '<button type="button" class="cbf-icon cbf-det-x" data-cbf-cerrar-det aria-label="Cerrar">' + ico('x') + '</button></div>' +
+      '<div class="cbf-det-body"><div class="cbf-det-estado">' + estado + '</div>' + (explica ? '<ul class="cbf-det-explica">' + explica + '</ul>' : '') +
+      '<div class="cbf-det-importe"><small>Importe</small><b>' + money(f.total_cost) + '</b><span>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' · ') || 'Sin medio de pago') + '</span></div>' +
+      '<div class="cbf-det-grid">' +
+        dato('Litros', n2(f.liters) + ' L') +
+        dato('Precio por litro', precio(f.price_per_liter), p.indexOf('dudosa') >= 0 && mediana() ? 'Lo habitual: ' + money(mediana()) : '') +
+        dato('Odómetro', f.km_at_load != null ? n0(f.km_at_load) + ' km' : '—', r.km ? '+' + n0(r.km) + ' km desde la carga anterior' : '') +
+        dato('Rinde', r.kml != null ? f1(r.kml) + ' km/l' : '—', r.kml != null ? (prom ? 'Lo normal de este camión: ' + f1(prom) + ' km/l' : '') : esc(E && E.MENSAJES[r.razon] || '')) +
+      '</div><p class="cbf-det-id">Carga #' + esc(f.fuel_id) + (f.log_id ? ' · jornada #' + esc(f.log_id) : '') + '</p></div>' +
+      (acciones ? '<div class="cbf-det-foot">' + acciones + '</div>' : '');
+  }
+  function quieto() { return global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+  function detalle(id, fila) {
+    var f = porId(id);
+    if (!f) return;
+    cerrarDetalle(true);
+    var back = document.createElement('div'); back.className = 'cbf-det-back';
+    var panel = document.createElement('div'); panel.className = 'cbf-det'; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-labelledby', 'cbf-det-t');
+    panel.innerHTML = detalleHtml(f);
+    back.appendChild(panel); document.body.appendChild(back);
+    _det = { back: back, panel: panel, fila: fila, id: id };
+    back.addEventListener('click', function (e) {
+      if (e.target === back || e.target.closest('[data-cbf-cerrar-det]')) return cerrarDetalle();
+      var b = e.target.closest('[data-cbf]');
+      if (b) { cerrarDetalle(true); onClick({ target: b }); }
+      else if (e.target.closest('[data-fuelt-view],[data-fuelt-pick]')) setTimeout(function () { cerrarDetalle(true); }, 0);
+    });
+    document.addEventListener('keydown', teclaDetalle);
+    var x = panel.querySelector('[data-cbf-cerrar-det]'); if (x) x.focus({ preventScroll: true });
+    if (quieto() || !fila || !panel.animate) return;
+    var a = fila.getBoundingClientRect(), b = panel.getBoundingClientRect();
+    var desde = 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + (a.width / b.width) + ',' + (a.height / b.height) + ')';
+    panel.style.transformOrigin = '0 0';
+    // Resorte aproximado (stiffness 200, damping 24): sale de la fila y se asienta con un leve rebote.
+    panel.animate([{ transform: desde, opacity: 0.4, borderRadius: '10px' }, { transform: 'none', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.22,1.18,.36,1)' });
+    Array.prototype.forEach.call(panel.children, function (c, i) { c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 120 + i * 50, easing: 'ease-out', fill: 'backwards' }); });
+    back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }
+  function teclaDetalle(e) {
+    if (!_det) return;
+    if (e.key === 'Escape') { e.preventDefault(); return cerrarDetalle(); }
+    if (e.key === 'Tab') {
+      var foco = _det.panel.querySelectorAll('button, [href], input, [tabindex]:not([tabindex="-1"])');
+      if (!foco.length) return;
+      var primero = foco[0], ultimo = foco[foco.length - 1];
+      if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+      else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+    }
+  }
+  function cerrarDetalle(ya) {
+    if (!_det) return;
+    var d = _det; _det = null;
+    document.removeEventListener('keydown', teclaDetalle);
+    var fila = screen() && screen().querySelector('[data-cbf-fila="' + d.id + '"]');
+    function fin() { d.back.remove(); if (!ya && fila) fila.focus({ preventScroll: true }); }
+    if (ya || quieto() || !fila || !d.panel.animate) return fin();
+    var a = fila.getBoundingClientRect(), b = d.panel.getBoundingClientRect();
+    var hacia = 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + (a.width / b.width) + ',' + (a.height / b.height) + ')';
+    d.panel.animate([{ transform: 'none', opacity: 1 }, { transform: hacia, opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    d.back.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).onfinish = fin;
+  }
+
   function activa() { var s = screen(); return !!(s && s.classList.contains('active')); }
 
   function onClick(e) {
     var b = e.target.closest('[data-cbf]');
-    if (!b || b.disabled) return;
+    if (!b) {
+      var tr = e.target.closest('[data-cbf-fila]');
+      if (tr && !e.target.closest('button, a, input, select, [data-fuelt-view], [data-fuelt-pick]')) detalle(tr.getAttribute('data-cbf-fila'), tr);
+      return;
+    }
+    if (b.disabled) return;
     var a = b.getAttribute('data-cbf');
     if (a === 'tab') { var bajar = b.hasAttribute('data-scroll'); st.tab = b.getAttribute('data-k'); st.page = 1; pintar(); var l = bajar && screen() && screen().querySelector('.cbf-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (a === 'camion') { var c = b.getAttribute('data-id'); st.camion = st.camion === c ? '' : c; st.page = 1; return pintar(); }
     if (a === 'mas') { st.page++; return pintar(); }
+    if (a === 'tira') { var t = screen() && screen().querySelector('.cbf-tira'); if (t) t.scrollBy({ left: Number(b.getAttribute('data-dir')) * t.clientWidth * 0.8, behavior: quieto() ? 'auto' : 'smooth' }); return; }
     if (a === 'limpiar') { st.camion = st.chofer = st.pago = st.query = ''; st.tab = 'todas'; st.page = 1; return pintar(); }
     if (a === 'excel') return exportar();
     if (a === 'reintentar') return cargar();
@@ -521,7 +613,7 @@
     var content = document.querySelector('.content');
     if (content) content.insertAdjacentHTML('beforeend', '<div class="screen" id="screen-combustible"></div>');
     var s = screen();
-    if (s) { s.addEventListener('click', onClick); s.addEventListener('input', onInput); s.addEventListener('change', onChange); }
+    if (s) { s.addEventListener('keydown', function (e) { var tr = e.target.closest && e.target.closest('[data-cbf-fila]'); if (tr && e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); detalle(tr.getAttribute('data-cbf-fila'), tr); } }); s.addEventListener('click', onClick); s.addEventListener('input', onInput); s.addEventListener('change', onChange); }
   }
   function applyRole() {
     var nav = document.getElementById('nav-combustible');
@@ -537,7 +629,7 @@
       global.__cbfNav = true;
     }
     // Ediciones hechas desde otra pantalla (ficha, jornada) también actualizan esta, si está abierta.
-    global.addEventListener('auxilios:fuel-changed', function () { if (activa()) cargar(); });
+    global.addEventListener('auxilios:fuel-changed', function () { cerrarDetalle(true); if (activa()) cargar(); });
     var n = 0, timer = setInterval(function () { applyRole(); if (rol() || ++n > 40) clearInterval(timer); }, 250);
   }
 
