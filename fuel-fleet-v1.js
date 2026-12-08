@@ -80,6 +80,63 @@
       if ((r.data || []).length < lote) return out;
     }
   }
+  /* ── Móviles que trabajan y no cargan combustible ─────────────────
+     Avisa cuando un móvil activo trabajó (al menos 1 jornada) desde su última carga y pasaron 3 días o más.
+     Mira siempre los últimos 60 días, sea cual sea el período. */
+  var SIN_CARGAR_VENTANA = 60;
+  /* Valentin (2026-12-08): avisar a los 3 días sin cargar, si el móvil trabajó desde la última carga. */
+  var SIN_CARGAR_DIAS = 3;
+  function sinCargar(trucks, cargas, jornadas, hoyIso) {
+    var fechas = {}, out = [];
+    (cargas || []).forEach(function (f) { if (anulada(f)) return; var d = String(f.fuel_date || '').slice(0, 10); if (d) (fechas[f.truck_id] = fechas[f.truck_id] || {})[d] = 1; });
+    Object.keys(trucks || {}).forEach(function (id) {
+      var t = trucks[id]; if (t.status && t.status !== 'active') return;
+      var fs = Object.keys(fechas[id] || {}).sort(), ultima = fs[fs.length - 1] || null, gaps = [];
+      for (var i = 1; i < fs.length; i++) gaps.push(dias(fs[i - 1], fs[i]) - 1);
+      gaps.sort(function (a, b) { return a - b; });
+      var intervalo = gaps.length >= 2 ? Math.max(1, gaps[Math.floor(gaps.length / 2)]) : 2;
+      var umbral = SIN_CARGAR_DIAS;
+      var dj = {}, km = 0;
+      (jornadas || []).forEach(function (j) {
+        if (String(j.truck_id) !== String(id) || j.voided_at) return;
+        var d = String(j.log_date || '').slice(0, 10);
+        if (!d || (ultima && d <= ultima)) return;
+        dj[d] = 1; km += Math.max(0, num(j.km_recorridos));
+      });
+      var nJ = Object.keys(dj).length, hace = ultima ? dias(ultima, hoyIso) - 1 : null;
+      if (nJ >= 1 && (hace == null || hace >= umbral)) out.push({ truck_id: id, ultima: ultima, dias: hace, jornadas: nJ, km: km, intervalo: intervalo });
+    });
+    return out.sort(function (a, b) { return (b.dias == null ? 1e9 : b.dias) - (a.dias == null ? 1e9 : a.dias); });
+  }
+  async function traerTodo(tabla, campos, col, desde) {
+    var out = [], lote = 1000;
+    for (var off = 0; ; off += lote) {
+      var r = await db().from(tabla).select(campos).gte(col, desde).order(col, { ascending: false }).range(off, off + lote - 1);
+      if (r.error) throw r.error;
+      out.push.apply(out, r.data || []);
+      if ((r.data || []).length < lote) return out;
+    }
+  }
+  async function cargarSinCargar() {
+    try {
+      var desde = sumarDias(hoy(), -SIN_CARGAR_VENTANA);
+      var res = await Promise.all([
+        traerTodo('fuel_records', 'truck_id, fuel_date, voided_at, status', 'fuel_date', desde),
+        traerTodo('daily_logs', 'truck_id, log_date, km_recorridos, voided_at', 'log_date', desde)
+      ]);
+      st.sinCargar = sinCargar(st.trucks, res[0], res[1], hoy());
+    } catch (e) { console.warn('[combustible] sin cargar', e); st.sinCargar = []; }
+  }
+  function sinCargarDe(id) { return (st.sinCargar || []).filter(function (x) { return String(x.truck_id) === String(id); })[0] || null; }
+  function haceTxt(x) { return x.dias == null ? 'hace más de ' + SIN_CARGAR_VENTANA + ' días' : 'hace ' + x.dias + (x.dias === 1 ? ' día' : ' días'); }
+  function alertaSinCargar() {
+    var l = st.sinCargar || [];
+    if (!l.length) return '';
+    var det = l.map(function (x) { return placa(x.truck_id) + ' ' + haceTxt(x) + ' (' + x.jornadas + (x.jornadas === 1 ? ' jornada' : ' jornadas') + (x.km ? ', ' + n0(x.km) + ' km' : '') + ')'; }).join(' · ');
+    return '<section class="cbf-alerta is-sin" aria-label="Móviles sin cargar combustible">' + ico('fuel') +
+      '<p><b>' + l.length + (l.length === 1 ? ' móvil trabaja sin cargar combustible' : ' móviles trabajan sin cargar combustible') + '</b><span> · ' + esc(det) + '</span></p>' +
+      (l.length === 1 ? '<button type="button" class="cbf-link" data-cbf="camion" data-id="' + esc(l[0].truck_id) + '">Ver sus cargas <span aria-hidden="true">→</span></button>' : '') + '</section>';
+  }
   async function enLotes(ids, fn) {
     var out = [];
     for (var i = 0; i < ids.length; i += 200) { var r = await fn(ids.slice(i, i + 200)); if (r.error) throw r.error; out.push.apply(out, r.data || []); }
@@ -93,7 +150,7 @@
     try {
       // Se trae también la historia anterior al período para que el rinde de la primera carga tenga con qué compararse.
       var cargas = await traerCargas(sumarDias(r.desde, -PREVIO_DIAS), r.hasta);
-      var tr = await db().from('trucks').select('truck_id, plate, numero_interno, current_km').order('plate');
+      var tr = await db().from('trucks').select('truck_id, plate, numero_interno, current_km, status').order('plate');
       if (tr.error) throw tr.error;
       var logIds = Array.from(new Set(cargas.map(function (f) { return f.log_id; }).filter(Boolean)));
       var logs = await enLotes(logIds, function (ids) { return db().from('daily_logs').select('log_id, driver_id').in('log_id', ids); });
@@ -105,6 +162,9 @@
       if (pedido !== st.pedido) return;
       st.trucks = {}; (tr.data || []).forEach(function (t) { st.trucks[t.truck_id] = t; });
       st.drivers = {}; users.forEach(function (u) { st.drivers[u.user_id] = u.full_name || ''; });
+      await cargarSinCargar();
+      traerVista();
+      if (pedido !== st.pedido) return;
       st.all = cargas.filter(function (f) { var d = String(f.fuel_date || '').slice(0, 10); return d >= r.desde && d <= r.hasta; });
       // Período anterior del mismo largo (para comparar el gasto y el rinde), si entra en la historia traída.
       var largo = dias(r.desde, r.hasta), pd = sumarDias(r.desde, -largo), ph = sumarDias(r.desde, -1);
@@ -231,7 +291,8 @@
     var r = rango(), todo = base(), t = totales(todo), tp = st.prev ? totales(st.prev.filter(function (f) { return (!st.camion || String(f.truck_id) === st.camion) && (!st.chofer || String(f._driver) === st.chofer) && (!st.pago || f.payment_method === st.pago); })) : null;
     var cuenta = {}; TABS.forEach(function (x) { cuenta[x[0]] = todo.filter(function (f) { return enTab(f, x[0]); }).length; });
     var rows = filas(todo).sort(function (a, b) { return String(b.fuel_date).localeCompare(String(a.fuel_date)) || num(b.fuel_id) - num(a.fuel_id); });
-    var visibles = rows.slice(0, st.page * PAGE);
+    var O = orden(); if (O) rows = O.apply(rows);
+    var visibles = rows;
 
     var camiones = Object.keys(st.trucks).map(function (id) { return [id, placa(id) + (interno(id) ? ' · ' + interno(id) : '')]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); });
     var choferes = Object.keys(st.drivers).filter(function (id) { return st.drivers[id]; }).map(function (id) { return [id, st.drivers[id]]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'es'); });
@@ -254,7 +315,7 @@
     var cuerpo;
     if (st.error) cuerpo = '<div class="ax-alert ax-alert-danger" role="alert">' + ico('circle-alert') + '<span>' + esc(st.error) + ' <button type="button" class="ax-btn ax-btn-ghost ax-btn-sm" data-cbf="reintentar">Reintentar</button></span></div>';
     else if (st.cargando && !st.all.length) cuerpo = esqueleto();
-    else cuerpo = alerta(todo) + hero(t, tp, r, todo) + porCamion() + tablaCard(rows, visibles, cuenta);
+    else cuerpo = alerta(todo) + alertaSinCargar() + hero(t, tp, r, todo) + porCamion() + tablaCard(rows, visibles, cuenta);
 
     var valores = { gasto: t.importe, litros: t.litros, precio: t.litros ? t.importe / t.litros : 0, rinde: kml(t) || 0 };
     el.innerHTML = '<div class="cbf' + (st.cargando ? ' is-cargando' : '') + '"' + (st.cargando ? ' aria-busy="true"' : '') + '>' + toolbar + cuerpo + '</div>';
@@ -430,7 +491,7 @@
     });
     // Sin los camiones que no gastaron nada (salvo el elegido), del que más gastó al que menos.
     var ids = Object.keys(grupos).filter(function (id) { return totales(grupos[id]).importe > 0 || st.camion === String(id); })
-      .sort(function (a, b) { return totales(grupos[b]).importe - totales(grupos[a]).importe; });
+      .sort(function (a, b) { return (sinCargarDe(b) ? 1 : 0) - (sinCargarDe(a) ? 1 : 0) || totales(grupos[b]).importe - totales(grupos[a]).importe; });
     if (!ids.length) return '';
     ids.forEach(function (id) { var t = totales(grupos[id]); flota.km += t.km; flota.litrosKm += t.litrosKm; });
     var prom = kml(flota);
@@ -443,12 +504,94 @@
         '<span class="cbf-truck-l1"><b>' + esc(placa(id)) + '</b>' + (interno(id) ? '<small> · ' + esc(interno(id)) + '</small>' : '') + '</span>' +
         '<span class="cbf-truck-l2"><span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span><span class="cbf-truck-kml' + (bajo ? ' is-bajo' : bueno ? ' is-bueno' : '') + (rinde ? '' : ' is-nada') + '">' + (rinde ? f1(rinde) + ' km/l' : 'sin rinde') + '</span>' +
         '<span class="cbf-truck-alert' + (avisos ? '' : ' is-ok') + '" title="' + (avisos ? avisos + (avisos === 1 ? ' carga para corregir' : ' cargas para corregir') : 'Todo en orden') + '">' + (avisos || '') + '</span></span>' +
+        (sinCargarDe(id) ? '<span class="cbf-truck-sin" title="' + esc('Tuvo ' + sinCargarDe(id).jornadas + (sinCargarDe(id).jornadas === 1 ? ' jornada' : ' jornadas') + ' desde la última carga') + '">' + ico('fuel') + ' Sin cargar ' + esc(haceTxt(sinCargarDe(id))) + '</span>' : '') +
         '' +
         '</button>';
     }).join('') + '</div></section>';
   }
 
-  /* La tabla: pestañas como filtro rápido, búsqueda y «Ver más». */
+  /* ── Columnas de la tabla (como en Servicios): orden tocando el título, ocultar/mover columnas por usuario ── */
+  var COLS = [
+    ['camion', 'Camión y chofer', 'cbf-c-who'], ['fecha', 'Fecha y estación', 'cbf-c-fecha'], ['litros', 'Litros', 'cbf-c-litros'],
+    ['importe', 'Importe', 'cbf-c-importe'], ['odometro', 'Odómetro', 'cbf-c-km'], ['rinde', 'Rinde', 'cbf-c-rinde'], ['estado', 'Estado', 'cbf-c-estado']
+  ];
+  var COL_KEYS = COLS.map(function (c) { return c[0]; }), COL_LABEL = {}; COLS.forEach(function (c) { COL_LABEL[c[0]] = c[1]; });
+  var VISTA_KEY = 'combustible_cargas', VISTA_LOCAL = 'auxilios.combustible.columnas.v1';
+  function vistaNormal(v) {
+    if (!v || !Array.isArray(v.order)) return null;
+    var order = v.order.filter(function (k) { return COL_KEYS.indexOf(k) >= 0; });
+    COL_KEYS.forEach(function (k) { if (order.indexOf(k) < 0) order.push(k); });
+    var hidden = {}; COL_KEYS.forEach(function (k) { if (v.hidden && v.hidden[k] === true) hidden[k] = true; });
+    return { order: order, hidden: hidden };
+  }
+  function vista() {
+    if (!st._vista) { try { st._vista = vistaNormal(JSON.parse(localStorage.getItem(VISTA_LOCAL) || 'null')); } catch (e) { st._vista = null; } }
+    return st._vista || { order: COL_KEYS.slice(), hidden: {} };
+  }
+  function uid() { return (typeof PERFIL_USUARIO !== 'undefined' && PERFIL_USUARIO && PERFIL_USUARIO.user_id) || (typeof USUARIO_ACTUAL !== 'undefined' && USUARIO_ACTUAL && USUARIO_ACTUAL.id) || null; }
+  async function traerVista() {
+    if (st._vistaRemota || !db() || !uid()) return;
+    st._vistaRemota = true;
+    try {
+      var r = await db().from('user_view_preferences').select('preferences').eq('user_id', uid()).eq('view_key', VISTA_KEY).maybeSingle();
+      var v = r && !r.error ? vistaNormal(r.data && r.data.preferences) : null;
+      if (v) { st._vista = v; try { localStorage.setItem(VISTA_LOCAL, JSON.stringify(v)); } catch (e) {} pintar(); }
+    } catch (e) { console.warn('[combustible] vista', e); }
+  }
+  async function guardarVista(v) {
+    st._vista = v; try { localStorage.setItem(VISTA_LOCAL, JSON.stringify(v)); } catch (e) {}
+    pintar();
+    if (!db() || !uid()) return;
+    try { await db().from('user_view_preferences').upsert({ user_id: uid(), view_key: VISTA_KEY, preferences: v, updated_at: new Date().toISOString() }, { onConflict: 'user_id,view_key' }); }
+    catch (e) { console.warn('[combustible] guardar vista', e); }
+  }
+  function columnas() { var v = vista(); return v.order.filter(function (k) { return !v.hidden[k]; }); }
+  function estadoTxt(f) { if (anulada(f)) return 'Anulada'; var p = problemas(f); return p.length ? PROBLEMA[p[0]][0] : 'Completa'; }
+  function orden() {
+    var T = global.AuxiliosTableSort;
+    if (!T) return null;
+    if (!st._orden) st._orden = T.create({
+      id: 'combustible-cargas', defaultKey: 'fecha', defaultDir: 'desc', onChange: function () { pintar(); },
+      fields: {
+        camion: { label: 'Camión', type: 'text', get: function (f) { return placa(f.truck_id); } },
+        fecha: { label: 'Fecha', type: 'date', get: function (f) { return String(f.fuel_date || '').slice(0, 10) + 'T12:00:00'; } },
+        litros: { label: 'Litros', type: 'number', get: function (f) { return num(f.liters); } },
+        importe: { label: 'Importe', type: 'number', get: function (f) { return num(f.total_cost); } },
+        odometro: { label: 'Odómetro', type: 'number', get: function (f) { return f.km_at_load == null ? null : num(f.km_at_load); } },
+        rinde: { label: 'Rinde', type: 'number', get: function (f) { var r = st.rinde[f.fuel_id]; return r && r.kml != null ? r.kml : null; } },
+        estado: { label: 'Estado', type: 'text', get: estadoTxt }
+      }
+    });
+    return st._orden;
+  }
+  function abrirVista() {
+    var v = vista(); st._borrador = { order: v.order.slice(), hidden: Object.assign({}, v.hidden) };
+    var back = document.getElementById('cbf-vista');
+    if (!back) { document.body.insertAdjacentHTML('beforeend', '<div class="cbf-vista-back" id="cbf-vista" hidden><div class="cbf-vista" role="dialog" aria-modal="true" aria-labelledby="cbf-vista-t"><header><div><b id="cbf-vista-t">Personalizar columnas</b><small>Elegí qué columnas ver y en qué orden. Se guarda sólo para vos.</small></div><button type="button" class="cbf-icon" data-cbfv="cerrar" aria-label="Cerrar">' + ico('x') + '</button></header><div class="cbf-vista-body"></div><footer><button type="button" class="ax-btn" data-cbfv="todas">Mostrar todas</button><button type="button" class="ax-btn ax-btn-primary" data-cbfv="guardar">Guardar para mí</button></footer></div></div>'); back = document.getElementById('cbf-vista'); back.addEventListener('click', onVista); back.addEventListener('change', onVista); back.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrarVista(); }); }
+    pintarVista(); back.hidden = false; var b = back.querySelector('[data-cbfv="guardar"]'); if (b) b.focus();
+  }
+  function pintarVista() {
+    var d = st._borrador, body = document.querySelector('#cbf-vista .cbf-vista-body'); if (!d || !body) return;
+    body.innerHTML = d.order.map(function (k, i) {
+      return '<div class="cbf-vista-row" data-drag-key="' + k + '">' + (global.AxDragSort ? global.AxDragSort.grip : '') + '<div><b>' + esc(COL_LABEL[k]) + '</b><small>' + (d.hidden[k] ? 'Oculta' : 'Visible') + '</small></div>' +
+        '<label class="ax-switch" aria-label="Mostrar ' + esc(COL_LABEL[k]) + '"><input type="checkbox" data-cbfv="ver" data-k="' + k + '"' + (d.hidden[k] ? '' : ' checked') + '></label>' +
+        '<span class="cbf-vista-mover"><button type="button" class="cbf-icon" data-cbfv="subir" data-k="' + k + '" aria-label="Subir ' + esc(COL_LABEL[k]) + '"' + (i === 0 ? ' disabled' : '') + '>' + ico('chevron-down') + '</button><button type="button" class="cbf-icon" data-cbfv="bajar" data-k="' + k + '" aria-label="Bajar ' + esc(COL_LABEL[k]) + '"' + (i === d.order.length - 1 ? ' disabled' : '') + '>' + ico('chevron-down') + '</button></span></div>';
+    }).join('');
+    if (global.AxDragSort) global.AxDragSort.attach(body, { onMove: function (key, to) { global.AxDragSort.reorder(st._borrador.order, key, to); pintarVista(); } });
+  }
+  function cerrarVista() { var b = document.getElementById('cbf-vista'); if (b) b.hidden = true; st._borrador = null; var o = screen() && screen().querySelector('[data-cbf="columnas"]'); if (o) o.focus({ preventScroll: true }); }
+  function onVista(e) {
+    var b = e.target.closest('[data-cbfv]'); if (!b) { if (e.type === 'click' && e.target.id === 'cbf-vista') cerrarVista(); return; }
+    var a = b.getAttribute('data-cbfv'), k = b.getAttribute('data-k'), d = st._borrador; if (!d) return;
+    if (e.type === 'change' && a === 'ver') { d.hidden[k] = !b.checked; if (COL_KEYS.every(function (x) { return d.hidden[x]; })) d.hidden[k] = false; return pintarVista(); }
+    if (e.type !== 'click') return;
+    if (a === 'cerrar') return cerrarVista();
+    if (a === 'subir' || a === 'bajar') { var i = d.order.indexOf(k), j = i + (a === 'subir' ? -1 : 1); if (j < 0 || j >= d.order.length) return; d.order.splice(i, 1); d.order.splice(j, 0, k); pintarVista(); var n = document.querySelector('#cbf-vista [data-cbfv="' + a + '"][data-k="' + k + '"]'); if (n && !n.disabled) n.focus(); return; }
+    if (a === 'todas') { d.order = COL_KEYS.slice(); d.hidden = {}; return pintarVista(); }
+    if (a === 'guardar') { var v = { order: d.order.slice(), hidden: Object.assign({}, d.hidden) }; cerrarVista(); guardarVista(v); notify('Columnas guardadas', 'success'); }
+  }
+
+  /* La tabla: pestañas como filtro rápido, búsqueda, orden por columna y scroll propio con el título fijo. */
   function tablaCard(rows, visibles, cuenta) {
     var tabs = '<div class="cbf-tabs" role="tablist" aria-label="Qué cargas ver"><span class="cbf-tab-pill" aria-hidden="true"></span>' + TABS.map(function (x) {
       if (!cuenta[x[0]] && x[0] !== 'todas' && x[0] !== st.tab) return '';
@@ -456,16 +599,19 @@
       return '<button type="button" role="tab" class="cbf-tab' + (on ? ' is-on' : '') + (warn ? ' is-warn' : '') + '" aria-selected="' + on + '" data-cbf="tab" data-k="' + x[0] + '">' + x[1] + ' <span>' + cuenta[x[0]] + '</span></button>';
     }).join('') + '</div>';
     var buscar = '<form class="cbf-search" data-cbf-form role="search">' + ico('search') + '<input type="search" name="query" aria-label="Buscar carga" placeholder="Buscar patente, chofer o estación" value="' + esc(st.query) + '"></form>';
-    var lista = visibles.length ? '<div class="cbf-table-wrap"><table class="cbf-table"><thead><tr>' +
-      '<th>Camión y chofer</th><th>Fecha y estación</th><th>Litros</th><th>Importe</th><th>Odómetro</th><th>Rinde (km/l)</th><th>Estado</th><th class="ax-r">Acciones</th>' +
-      '</tr></thead><tbody>' + visibles.map(fila).join('') + '</tbody></table></div>' +
-      (rows.length > visibles.length ? '<div class="cbf-more"><button type="button" class="cbf-link" data-cbf="mas">Ver más ' + ico('chevron-down') + '</button><span>' + visibles.length + ' de ' + rows.length + ' cargas</span></div>' : '<div class="cbf-more"><span>' + rows.length + ' cargas</span></div>')
+    var O = orden(), cols = columnas();
+    var head = cols.map(function (k) { var c = COLS[COL_KEYS.indexOf(k)]; return O ? O.th(k, c[1], { className: c[2] }) : '<th class="' + c[2] + '">' + esc(c[1]) + '</th>'; }).join('') + '<th class="ax-r cbf-c-acc">Acciones</th>';
+    var lista = visibles.length ? '<div class="cbf-table-wrap"><table class="cbf-table" data-cols="' + cols.length + '"><thead><tr>' + head +
+      '</tr></thead><tbody>' + visibles.map(function (f) { return fila(f, cols); }).join('') + '</tbody></table></div>' +
+      '<div class="cbf-more"><span>' + rows.length + (rows.length === 1 ? ' carga' : ' cargas') + (O && !O.state.isDefault ? ' · ordenadas por ' + esc(O.describe()) : '') + '</span></div>'
       : '<div class="cbf-vacio">' + (st.tab === 'todas' ? 'No hay cargas con estos filtros.' : 'No hay cargas en «' + esc((TABS.filter(function (x) { return x[0] === st.tab; })[0] || [])[1]) + '». ') + '</div>';
     var chip = st.camion ? '<button type="button" class="cbf-filtro" data-cbf="camion" data-id="' + esc(st.camion) + '" aria-label="' + esc('Quitar el filtro ' + placa(st.camion)) + '">Filtrando: <b>' + esc(placa(st.camion)) + '</b>' + ico('x') + '</button>' : '';
-    return '<section class="cbf-list" aria-label="Cargas"><h2 class="cbf-list-t">Cargas</h2><div class="cbf-list-head">' + chip + tabs + buscar + '</div><div class="cbf-tablebox">' + lista + '</div></section>';
+    var personalizar = '<button type="button" class="cbf-icon cbf-cols" data-cbf="columnas" title="Personalizar columnas" aria-label="Personalizar columnas">' + ico('sliders-horizontal') + '</button>';
+    return '<section class="cbf-list" aria-label="Cargas"><h2 class="cbf-list-t">Cargas</h2><div class="cbf-list-head">' + chip + tabs + buscar + personalizar + '</div>' + (O ? O.mobile({ className: 'cbf-sort-mobile' }) : '') + '<div class="cbf-tablebox">' + lista + '</div></section>';
   }
 
-  function fila(f) {
+  function fila(f, cols) {
+    cols = cols || COL_KEYS;
     var E = global.AuxiliosFuelEfficiency, r = st.rinde[f.fuel_id] || {}, m = motivos(f), p = problemas(f), prom = st.prom[f.truck_id], nombre = chofer(f);
     var rinde, alto = m.indexOf('consumo') >= 0;
     var fl = st._flota, tonoK = r.kml == null || !fl ? '' : r.kml >= fl ? ' is-bueno' : r.kml < fl * 0.9 ? ' is-bajo' : '';
@@ -482,14 +628,17 @@
     else if (!anulada(f) && admin()) acciones += '<button type="button" class="cbf-icon is-warn" title="Adjuntar ticket" aria-label="Adjuntar ticket" data-fuelt-pick data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('upload') + '</button>';
     if (admin()) acciones += anulada(f) ? icono('restaurar', 'Restaurar carga', 'rotate-ccw', f) : icono('editar', 'Editar carga', 'pencil', f) + icono('anular', 'Anular carga', 'circle-x', f);
     var grave = p.length && PROBLEMA[p[0]][1] === 'is-bad';
+    var celdas = {
+      camion: '<td data-label="Camión" class="cbf-c-who"><div class="cbf-who"><span class="cbf-l"><b>' + esc(placa(f.truck_id)) + '</b><small>' + esc(nombre || 'Sin chofer') + '</small></span></div></td>',
+      fecha: '<td data-label="Fecha" class="cbf-c-fecha"><span class="cbf-l" title="' + esc(f.gas_station || '') + '"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small>' + esc(titulo(f.gas_station) || 'Sin estación') + '</small></span></td>',
+      litros: '<td data-label="Litros" class="ax-num cbf-c-litros"><span class="cbf-l"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + precio(f.price_per_liter) + '/L</small></span></td>',
+      importe: '<td data-label="Importe" class="ax-num cbf-c-importe"><span class="cbf-l"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' ') || '—') + '</small></span></td>',
+      odometro: '<td data-label="Odómetro" class="ax-num cbf-c-km"><span class="cbf-l">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small>' + (r.km ? '+' + n0(r.km) + ' km' : '—') + '</small></span></td>',
+      rinde: '<td data-label="Rinde" class="ax-num cbf-c-rinde">' + rinde + '</td>',
+      estado: '<td data-label="Estado" class="cbf-c-estado">' + estado + '</td>'
+    };
     return '<tr class="cbf-fila' + (grave ? ' is-bad' : '') + (anulada(f) ? ' is-void' : '') + '" data-cbf-fila="' + esc(f.fuel_id) + '" tabindex="0" aria-label="' + esc('Ver detalle de la carga de ' + placa(f.truck_id) + ' del ' + diaCorto(f.fuel_date)) + '">' +
-      '<td data-label="Camión" class="cbf-c-who"><div class="cbf-who"><span class="cbf-l"><b>' + esc(placa(f.truck_id)) + '</b><small>' + esc(nombre || 'Sin chofer') + '</small></span></div></td>' +
-      '<td data-label="Fecha" class="cbf-c-fecha"><span class="cbf-l" title="' + esc(f.gas_station || '') + '"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small>' + esc(titulo(f.gas_station) || 'Sin estación') + '</small></span></td>' +
-      '<td data-label="Litros" class="ax-num cbf-c-litros"><span class="cbf-l"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + precio(f.price_per_liter) + '/L</small></span></td>' +
-      '<td data-label="Importe" class="ax-num cbf-c-importe"><span class="cbf-l"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' ') || '—') + '</small></span></td>' +
-      '<td data-label="Odómetro" class="ax-num cbf-c-km"><span class="cbf-l">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small>' + (r.km ? '+' + n0(r.km) + ' km' : '—') + '</small></span></td>' +
-      '<td data-label="Rinde" class="ax-num cbf-c-rinde">' + rinde + '</td>' +
-      '<td data-label="Estado" class="cbf-c-estado">' + estado + '</td>' +
+      cols.map(function (k) { return celdas[k] || ''; }).join('') +
       '<td data-label="Acciones" class="cbf-c-acc"><div class="cbf-actions">' + acciones + '</div></td></tr>';
   }
   function icono(a, label, ic, f) { return '<button type="button" class="cbf-icon" title="' + label + '" aria-label="' + label + '" data-cbf="' + a + '" data-id="' + esc(f.fuel_id) + '" data-truck="' + esc(f.truck_id) + '">' + ico(ic) + '</button>'; }
@@ -683,6 +832,7 @@
     if (a === 'tab') { var bajar = b.hasAttribute('data-scroll'); st.tab = b.getAttribute('data-k'); st.page = 1; pintar(); var l = bajar && screen() && screen().querySelector('.cbf-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (a === 'camion') { var c = b.getAttribute('data-id'); st.camion = st.camion === c ? '' : c; st.page = 1; return pintar(); }
     if (a === 'mas') { st.page++; return pintar(); }
+    if (a === 'columnas') return abrirVista();
     if (a === 'tira') { var t = screen() && screen().querySelector('.cbf-tira'); if (t) t.scrollBy({ left: Number(b.getAttribute('data-dir')) * t.clientWidth * 0.8, behavior: quieto() ? 'auto' : 'smooth' }); return; }
     if (a === 'limpiar') { st.camion = st.chofer = st.pago = st.query = ''; st.tab = 'todas'; st.page = 1; return pintar(); }
     if (a === 'excel') return exportar();
@@ -729,7 +879,7 @@
     var content = document.querySelector('.content');
     if (content) content.insertAdjacentHTML('beforeend', '<div class="screen" id="screen-combustible"></div>');
     var s = screen();
-    if (s) { s.addEventListener('pointermove', guia); s.addEventListener('pointerout', sinGuia); s.addEventListener('keydown', function (e) { var tr = e.target.closest && e.target.closest('[data-cbf-fila]'); if (tr && e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); detalle(tr.getAttribute('data-cbf-fila'), tr); } }); s.addEventListener('click', onClick); s.addEventListener('input', onInput); s.addEventListener('change', onChange); }
+    if (s) { s.addEventListener('pointermove', guia); s.addEventListener('pointerout', sinGuia); s.addEventListener('keydown', function (e) { var tr = e.target.closest && e.target.closest('[data-cbf-fila]'); if (tr && e.target === tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); detalle(tr.getAttribute('data-cbf-fila'), tr); } }); s.addEventListener('click', onClick); s.addEventListener('input', onInput); s.addEventListener('change', onChange); s.addEventListener('scroll', function (e) { var w = e.target; if (w && w.classList && w.classList.contains('cbf-table-wrap')) { w.classList.toggle('is-scrolled-y', w.scrollTop > 0); w.classList.toggle('is-scrolled', w.scrollLeft > 0); } }, { capture: true, passive: true }); }
   }
   function applyRole() {
     var nav = document.getElementById('nav-combustible');
@@ -752,7 +902,7 @@
   global.AuxCombustibleFlota = {
     abrir: function () { if (typeof global.goTo === 'function') global.goTo('combustible'); },
     recargar: cargar,
-    _test: { dudosa: dudosa, motivos: motivos, totales: totales, rango: rango, st: st, resetMediana: function () { _mediana = null; } }
+    _test: { sinCargar: sinCargar, dudosa: dudosa, motivos: motivos, totales: totales, rango: rango, st: st, resetMediana: function () { _mediana = null; } }
   };
   if (typeof document !== 'undefined') {
     document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init, { once: true }) : init();
