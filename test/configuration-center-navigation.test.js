@@ -13,7 +13,7 @@ test('configuration center remains the single backoffice navigation owner', () =
 
   assert.match(center, /BACKOFFICE_ROLES = new Set\(\['administracion', 'supervision', 'facturacion'\]\)/);
   assert.match(center, /function configureBackofficeNavigation/);
-  assert.match(center, /orderTop\(\[dashboard, canUseManagementTools\(\) \? operations : null, jornadas, camion, mantenimiento, remitos, payroll, configuration, history\]\)/);
+  assert.match(center, /orderTop\(\[dashboard, canUseManagementTools\(\) \? operations : null, jornadas, camion, mantenimiento, combustible, remitos, payroll, configuration, history\]\)/);
   assert.match(center, /document\.getElementById\('nav-registro'\)/);
   assert.match(center, /registro\.remove\(\)/);
   assert.doesNotMatch(config, /frequent-navigation/);
@@ -34,7 +34,7 @@ test('daily administration modules stay in the main sidenav', () => {
   assert.doesNotMatch(css, /sidenav > #nav-camion,/);
   assert.doesNotMatch(css, /sidenav > #nav-jornadas-admin,/);
   assert.doesNotMatch(css, /sidenav > #nav-remitos,/);
-  assert.match(center, /\['nav-jornadas-admin', 'nav-camion', 'nav-mantenimiento', 'nav-remitos'\]\.forEach/);
+  assert.match(center, /\['nav-jornadas-admin', 'nav-camion', 'nav-mantenimiento', 'nav-combustible', 'nav-remitos'\]\.forEach/);
 });
 
 test('configuration restores existing personnel vehicle and maintenance tools without duplicating their CRUD', () => {
