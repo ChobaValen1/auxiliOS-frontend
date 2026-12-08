@@ -85,27 +85,25 @@ test('editar o adjuntar un ticket avisa a la pantalla de Combustible', () => {
   assert.match(fs.readFileSync('fuel-admin-editor.js', 'utf8'), /auxilios:fuel-changed/);
 });
 
-test('avisa del móvil que trabaja y no carga combustible', () => {
-  const trucks = { 5: { truck_id: 5, plate: 'PHG898', status: 'active' }, 2: { truck_id: 2, plate: 'HSF392', status: 'active' }, 9: { truck_id: 9, plate: 'OFF', status: 'inactive' } };
-  const cargas = [];
-  // PHG898 cargaba cada 2 días y dejó de cargar el 23/11; HSF392 cargó hace 5 días (normal para él: cada 2).
-  ['2026-11-15', '2026-11-17', '2026-11-19', '2026-11-21', '2026-11-23'].forEach(d => cargas.push({ truck_id: 5, fuel_date: d }));
-  ['2026-11-27', '2026-11-29', '2026-12-01', '2026-12-03'].forEach(d => cargas.push({ truck_id: 2, fuel_date: d }));
-  cargas.push({ truck_id: 5, fuel_date: '2026-12-06', voided_at: '2026-12-06T10:00:00Z' }); // anulada: no cuenta
+test('avisa del móvil que trabajó y lleva 3 días o más sin cargar', () => {
+  const trucks = { 5: { truck_id: 5, plate: 'PHG898', status: 'active' }, 2: { truck_id: 2, plate: 'HSF392', status: 'active' }, 3: { truck_id: 3, plate: 'KPC751', status: 'active' }, 4: { truck_id: 4, plate: 'AH232YY', status: 'active' }, 9: { truck_id: 9, plate: 'OFF', status: 'inactive' } };
+  const cargas = [
+    { truck_id: 5, fuel_date: '2026-11-23' }, { truck_id: 5, fuel_date: '2026-12-06', voided_at: '2026-12-06T10:00:00Z' }, // anulada: no cuenta
+    { truck_id: 2, fuel_date: '2026-12-05' }, // 3 días justos y trabajó: avisa
+    { truck_id: 3, fuel_date: '2026-12-06' }, // 2 días: todavía no
+    { truck_id: 4, fuel_date: '2026-12-01' }, // 7 días pero no trabajó: no avisa
+    { truck_id: 9, fuel_date: '2026-11-01' }
+  ];
   const jornadas = [];
   ['2026-11-25', '2026-11-28', '2026-12-02', '2026-12-05', '2026-12-08'].forEach(d => jornadas.push({ truck_id: 5, log_date: d, km_recorridos: 200 }));
-  ['2026-12-05', '2026-12-08'].forEach(d => jornadas.push({ truck_id: 2, log_date: d, km_recorridos: 300 }));
-  ['2026-12-05', '2026-12-08'].forEach(d => jornadas.push({ truck_id: 9, log_date: d, km_recorridos: 300 }));
+  jornadas.push({ truck_id: 2, log_date: '2026-12-07', km_recorridos: 300 });
+  jornadas.push({ truck_id: 3, log_date: '2026-12-07', km_recorridos: 300 });
+  jornadas.push({ truck_id: 4, log_date: '2026-12-01', km_recorridos: 300 }); // mismo día que la carga
+  jornadas.push({ truck_id: 9, log_date: '2026-12-07', km_recorridos: 300 });
   const r = T.sinCargar(trucks, cargas, jornadas, '2026-12-08');
-  assert.equal(r.length, 1);
-  assert.equal(r[0].truck_id, '5');
+  assert.deepEqual(r.map(x => x.truck_id), ['5', '2']);
   assert.equal(r[0].dias, 15);
   assert.equal(r[0].jornadas, 5);
   assert.equal(r[0].km, 1000);
-});
-
-test('un móvil parado no avisa aunque haga días que no carga', () => {
-  const trucks = { 1: { truck_id: 1, status: 'active' } };
-  const r = T.sinCargar(trucks, [{ truck_id: 1, fuel_date: '2026-11-01' }], [{ truck_id: 1, log_date: '2026-11-20', km_recorridos: 4 }], '2026-12-08');
-  assert.equal(r.length, 0, 'una sola jornada desde la última carga no alcanza');
+  assert.equal(r[1].dias, 3);
 });

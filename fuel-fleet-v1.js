@@ -81,9 +81,11 @@
     }
   }
   /* ── Móviles que trabajan y no cargan combustible ─────────────────
-     Avisa cuando un móvil activo tuvo al menos 2 jornadas desde su última carga y pasaron más días que
-     3 veces lo que suele tardar entre cargas (mínimo 4). Mira siempre los últimos 60 días, sea cual sea el período. */
+     Avisa cuando un móvil activo trabajó (al menos 1 jornada) desde su última carga y pasaron 3 días o más.
+     Mira siempre los últimos 60 días, sea cual sea el período. */
   var SIN_CARGAR_VENTANA = 60;
+  /* Valentin (2026-12-08): avisar a los 3 días sin cargar, si el móvil trabajó desde la última carga. */
+  var SIN_CARGAR_DIAS = 3;
   function sinCargar(trucks, cargas, jornadas, hoyIso) {
     var fechas = {}, out = [];
     (cargas || []).forEach(function (f) { if (anulada(f)) return; var d = String(f.fuel_date || '').slice(0, 10); if (d) (fechas[f.truck_id] = fechas[f.truck_id] || {})[d] = 1; });
@@ -93,7 +95,7 @@
       for (var i = 1; i < fs.length; i++) gaps.push(dias(fs[i - 1], fs[i]) - 1);
       gaps.sort(function (a, b) { return a - b; });
       var intervalo = gaps.length >= 2 ? Math.max(1, gaps[Math.floor(gaps.length / 2)]) : 2;
-      var umbral = Math.max(4, Math.ceil(intervalo * 3));
+      var umbral = SIN_CARGAR_DIAS;
       var dj = {}, km = 0;
       (jornadas || []).forEach(function (j) {
         if (String(j.truck_id) !== String(id) || j.voided_at) return;
@@ -102,7 +104,7 @@
         dj[d] = 1; km += Math.max(0, num(j.km_recorridos));
       });
       var nJ = Object.keys(dj).length, hace = ultima ? dias(ultima, hoyIso) - 1 : null;
-      if (nJ >= 2 && (hace == null || hace >= umbral)) out.push({ truck_id: id, ultima: ultima, dias: hace, jornadas: nJ, km: km, intervalo: intervalo });
+      if (nJ >= 1 && (hace == null || hace >= umbral)) out.push({ truck_id: id, ultima: ultima, dias: hace, jornadas: nJ, km: km, intervalo: intervalo });
     });
     return out.sort(function (a, b) { return (b.dias == null ? 1e9 : b.dias) - (a.dias == null ? 1e9 : a.dias); });
   }
@@ -130,7 +132,7 @@
   function alertaSinCargar() {
     var l = st.sinCargar || [];
     if (!l.length) return '';
-    var det = l.map(function (x) { return placa(x.truck_id) + ' ' + haceTxt(x) + ' (' + x.jornadas + ' jornadas' + (x.km ? ', ' + n0(x.km) + ' km' : '') + ')'; }).join(' · ');
+    var det = l.map(function (x) { return placa(x.truck_id) + ' ' + haceTxt(x) + ' (' + x.jornadas + (x.jornadas === 1 ? ' jornada' : ' jornadas') + (x.km ? ', ' + n0(x.km) + ' km' : '') + ')'; }).join(' · ');
     return '<section class="cbf-alerta is-sin" aria-label="Móviles sin cargar combustible">' + ico('fuel') +
       '<p><b>' + l.length + (l.length === 1 ? ' móvil trabaja sin cargar combustible' : ' móviles trabajan sin cargar combustible') + '</b><span> · ' + esc(det) + '</span></p>' +
       (l.length === 1 ? '<button type="button" class="cbf-link" data-cbf="camion" data-id="' + esc(l[0].truck_id) + '">Ver sus cargas <span aria-hidden="true">→</span></button>' : '') + '</section>';
@@ -502,7 +504,7 @@
         '<span class="cbf-truck-l1"><b>' + esc(placa(id)) + '</b>' + (interno(id) ? '<small> · ' + esc(interno(id)) + '</small>' : '') + '</span>' +
         '<span class="cbf-truck-l2"><span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span><span class="cbf-truck-kml' + (bajo ? ' is-bajo' : bueno ? ' is-bueno' : '') + (rinde ? '' : ' is-nada') + '">' + (rinde ? f1(rinde) + ' km/l' : 'sin rinde') + '</span>' +
         '<span class="cbf-truck-alert' + (avisos ? '' : ' is-ok') + '" title="' + (avisos ? avisos + (avisos === 1 ? ' carga para corregir' : ' cargas para corregir') : 'Todo en orden') + '">' + (avisos || '') + '</span></span>' +
-        (sinCargarDe(id) ? '<span class="cbf-truck-sin" title="' + esc('Tuvo ' + sinCargarDe(id).jornadas + ' jornadas desde la última carga') + '">' + ico('fuel') + ' Sin cargar ' + esc(haceTxt(sinCargarDe(id))) + '</span>' : '') +
+        (sinCargarDe(id) ? '<span class="cbf-truck-sin" title="' + esc('Tuvo ' + sinCargarDe(id).jornadas + (sinCargarDe(id).jornadas === 1 ? ' jornada' : ' jornadas') + ' desde la última carga') + '">' + ico('fuel') + ' Sin cargar ' + esc(haceTxt(sinCargarDe(id))) + '</span>' : '') +
         '' +
         '</button>';
     }).join('') + '</div></section>';
