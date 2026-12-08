@@ -69,6 +69,7 @@
       if (logId && document.getElementById('modal-jornada-detalle') && document.getElementById('modal-jornada-detalle').classList.contains('open') && typeof global.abrirDetalleJornadaAdmin === 'function') await global.abrirDetalleJornadaAdmin(logId);
       if (truckId && global.AuxiliosDetalleCamion && Number(global.AuxiliosDetalleCamion.abierto && global.AuxiliosDetalleCamion.abierto()) === Number(truckId)) await global.AuxiliosDetalleCamion.recargar();
     } catch (e) { console.warn('[combustible] refrescar', e); }
+    try { global.dispatchEvent(new CustomEvent('auxilios:fuel-changed', { detail: { logId: logId, truckId: truckId } })); } catch (e) { /* sin eventos */ }
   }
 
   /* ── Nueva carga desde Administración ─────────────────────────────── */

@@ -11,6 +11,8 @@
     return box;
   }
   async function refresh(r) {
+    try { global.dispatchEvent(new CustomEvent('auxilios:fuel-changed', { detail: { fuelId: r.fuel_id, truckId: r.truck_id } })); } catch (_) { /* sin eventos */ }
+    if (global.AuxCombustibleFlota && document.getElementById('screen-combustible')?.classList.contains('active')) return;
     if (Number(global.AuxiliosDetalleCamion?.abierto?.()) === Number(r.truck_id)) await global.AuxiliosDetalleCamion.recargar();
     else if (!global.AuxiliosDetalleCamion?.abierto?.()) await cargarScreenCamion();
     if (r.log_id && document.getElementById('modal-jornada-detalle')?.classList.contains('open')) await abrirDetalleJornadaAdmin(r.log_id);
