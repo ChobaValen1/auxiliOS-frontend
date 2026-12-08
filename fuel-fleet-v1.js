@@ -158,7 +158,7 @@
 
   function chofer(f) { return st.drivers[f._driver] || ''; }
   function placa(id) { var t = st.trucks[id]; return t ? t.plate : 'Móvil ' + id; }
-  function interno(id) { var t = st.trucks[id]; return t && t.numero_interno ? String(t.numero_interno) : ''; }
+  function interno(id) { var t = st.trucks[id], v = t && t.numero_interno ? String(t.numero_interno).trim() : ''; var m = v.match(/^m[oó]vil\s*(.*)$/i); return m ? 'Móvil ' + m[1] : v; }
   function patente(f) { var i = interno(f.truck_id); return placa(f.truck_id) + (i ? ' #' + i : ''); }
   function tono(id) { var ids = Object.keys(st.trucks).sort(function (a, b) { return Number(a) - Number(b); }); var i = ids.indexOf(String(id)); return TONOS[(i < 0 ? Number(id) : i) % TONOS.length]; }
   function diaCorto(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? Number(p[2]) + ' ' + MESES[Number(p[1]) - 1] : '—'; }
@@ -257,12 +257,11 @@
   function alerta(todo) {
     var c = {}, total = 0;
     todo.forEach(function (f) { var p = problemas(f); if (p.length) total++; p.forEach(function (k) { c[k] = (c[k] || 0) + 1; }); });
-    if (!total) return '<section class="cbf-alerta is-ok" aria-label="Para revisar">' + ico('check') + '<b>Todas las cargas del período están completas.</b></section>';
-    return '<section class="cbf-alerta" aria-label="Para revisar"><div class="cbf-alerta-t">' + ico('triangle-alert') +
-      '<div><b>' + total + (total === 1 ? ' carga para corregir' : ' cargas para corregir') + '</b><small>Corregilas para que el gasto y el rinde sean exactos</small></div></div>' +
-      '<div class="cbf-alerta-chips">' + ORDEN_PROBLEMA.filter(function (k) { return c[k]; }).map(function (k) {
-        return '<button type="button" class="cbf-chip ' + PROBLEMA[k][1] + (st.tab === k ? ' is-on' : '') + '" data-cbf="tab" data-k="' + k + '" title="' + esc(PROBLEMA[k][3]) + '">' + ico(PROBLEMA[k][2]) + PROBLEMA[k][0] + ' <b>' + c[k] + '</b></button>';
-      }).join('') + '<button type="button" class="cbf-link" data-cbf="tab" data-k="revisar">Ver todas ' + ico('chevron-right') + '</button></div></section>';
+    if (!total) return '<section class="cbf-alerta is-ok" aria-label="Para revisar">' + ico('check') + '<p><b>Todas las cargas del período están completas</b></p></section>';
+    var detalle = ORDEN_PROBLEMA.filter(function (k) { return c[k]; }).map(function (k) { return c[k] + ' ' + PROBLEMA[k][0].toLowerCase(); }).join(' · ');
+    return '<section class="cbf-alerta" aria-label="Para revisar">' + ico('triangle-alert') +
+      '<p><b>' + total + (total === 1 ? ' carga para corregir' : ' cargas para corregir') + '</b><span> · ' + esc(detalle) + '</span></p>' +
+      '<button type="button" class="cbf-link" data-cbf="tab" data-k="revisar" data-scroll>Revisar ahora ' + ico('chevron-right') + '</button></section>';
   }
 
   /* Gasto del período y gasto acumulado contra el período anterior. */
@@ -274,15 +273,15 @@
       '<div class="cbf-gasto-sub">' + delta(t.importe, tp && tp.importe, true) + (tp ? '<span>vs. ' + esc(moneyCorto(tp.importe)) + ' el período anterior</span>' : '') + '</div></div></div>' +
       '<div class="cbf-stats">' +
         stat('Litros', n0(t.litros) + ' L', t.cargas + ' cargas') +
-        stat('Precio promedio', t.litros ? money(t.importe / t.litros) : '—', 'por litro') +
-        stat('Rinde de la flota', rinde ? f1(rinde) + ' km/l' : '—', rindePrev ? delta(rinde, rindePrev, false) || 'igual' : 'km ÷ litros', true) +
+        stat('Precio por litro', t.litros ? money(t.importe / t.litros) : '—', 'promedio', false, tp && tp.litros ? delta(t.importe / t.litros, tp.importe / tp.litros, true) : '') +
+        stat('Rinde', rinde ? f1(rinde) + ' km/l' : '—', 'de la flota', false, rindePrev ? delta(rinde, rindePrev, false) : '') +
       '</div>' +
       '<div class="cbf-meta"><div class="cbf-meta-head"><span>Cargas con ticket</span><b>' + (t.cargas - t.sinTicket) + ' / ' + t.cargas + '</b></div>' +
       '<div class="cbf-bar" role="img" aria-label="' + pct + ' % de las cargas tienen ticket"><i style="width:' + pct + '%"></i></div></div>' +
       '</section>';
     return '<div class="cbf-hero">' + gasto + acumulado(r, todo) + '</div>';
   }
-  function stat(label, valor, sub, html) { return '<div class="cbf-stat"><small>' + label + '</small><b>' + esc(valor) + '</b><span>' + (html ? sub : esc(sub)) + '</span></div>'; }
+  function stat(label, valor, sub, html, extra) { return '<div class="cbf-stat"><small>' + label + '</small><div class="cbf-stat-v"><b>' + esc(valor) + '</b>' + (extra || '') + '</div><span>' + (html ? sub : esc(sub)) + '</span></div>'; }
 
   function acumulado(r, todo) {
     var n = Math.min(dias(r.desde, r.hasta), 92), largo = dias(r.desde, r.hasta), pd = sumarDias(r.desde, -largo);
@@ -302,7 +301,7 @@
     function linea(v) { return v.map(function (val, i) { return x(i).toFixed(1) + ',' + y(val).toFixed(1); }).join(' '); }
     var grid = '', ejes = '';
     for (var g = 0; g <= maxY + 1; g += paso) { grid += '<line x1="0" x2="' + W + '" y1="' + y(g).toFixed(1) + '" y2="' + y(g).toFixed(1) + '"/>'; ejes = '<span style="top:' + (y(g) / H * 100).toFixed(2) + '%">' + esc(moneyCorto(g).replace('$ ', '$')) + '</span>' + ejes; }
-    var area = act.length > 1 ? '<polygon class="cbf-area" points="0,' + H + ' ' + linea(act) + ' ' + x(act.length - 1).toFixed(1) + ',' + H + '"/>' : '';
+    var area = act.length > 1 ? '<defs><linearGradient id="cbf-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon class="cbf-area" fill="url(#cbf-grad)" points="0,' + H + ' ' + linea(act) + ' ' + x(act.length - 1).toFixed(1) + ',' + H + '"/>' : '';
     var puntos = act.map(function (v, i) {
       var d = sumarDias(r.desde, i), w = W / Math.max(n, 1);
       return '<rect x="' + (x(i) - w / 2).toFixed(1) + '" y="0" width="' + w.toFixed(1) + '" height="' + H + '"><title>' + esc(diaCorto(d) + ': ' + money(v) + ' acumulado' + (ant ? ' · período anterior ' + money(ant[i] || 0) : '')) + '</title></rect>';
@@ -334,10 +333,10 @@
     var prom = kml(flota);
     return '<section class="cbf-trucks" aria-label="Gasto por camión"><div class="cbf-section-head"><h2>Por camión</h2><span>Tocá un camión para filtrar sus cargas' + (prom ? ' · rinde promedio de la flota: ' + f1(prom) + ' km/l' : '') + '</span></div><div class="cbf-trucks-grid">' + ids.map(function (id) {
       var t = totales(grupos[id]), rinde = kml(t), avisos = grupos[id].filter(function (f) { return problemas(f).length; }).length, on = st.camion === String(id);
-      var bajo = rinde && prom && rinde < prom * 0.9;
+      var bajo = rinde && prom && rinde < prom * 0.9, bueno = rinde && prom && rinde >= prom;
       return '<button type="button" class="cbf-truck' + (on ? ' is-on' : '') + '" data-cbf="camion" data-id="' + esc(id) + '" aria-pressed="' + on + '">' +
         '<span class="cbf-truck-head"><span class="cbf-avatar" style="--c:' + tono(id) + '">' + ico('truck') + '</span><span><b>' + esc(placa(id)) + '</b><small>' + esc(interno(id) || 'Sin interno') + '</small></span></span>' +
-        '<span class="cbf-truck-mid"><span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span><span class="cbf-truck-kml' + (bajo ? ' is-bajo' : '') + (rinde ? '' : ' is-nada') + '" title="' + esc(bajo ? 'Rinde más de 10 % por debajo del promedio de la flota' : 'Rinde del período') + '">' + (rinde ? f1(rinde) + ' km/l' : 'Sin rinde') + '</span></span>' +
+        '<span class="cbf-truck-mid"><span class="cbf-truck-money">' + esc(moneyCorto(t.importe)) + '</span><span class="cbf-truck-kml' + (bajo ? ' is-bajo' : bueno ? ' is-bueno' : '') + (rinde ? '' : ' is-nada') + '" title="' + esc(bajo ? 'Rinde más de 10 % por debajo del promedio de la flota' : bueno ? 'Rinde igual o mejor que el promedio de la flota' : 'Rinde apenas por debajo del promedio de la flota') + '">' + (rinde ? f1(rinde) + ' km/l' : 'Sin rinde') + '</span></span>' +
         '<span class="cbf-truck-foot"><span>' + n0(t.litros) + ' L · ' + t.cargas + (t.cargas === 1 ? ' carga' : ' cargas') + '</span>' + (avisos ? '<span class="cbf-truck-alert">' + avisos + ' para corregir</span>' : '') + '</span>' +
         '</button>';
     }).join('') + '</div></section>';
@@ -368,7 +367,7 @@
     if (anulada(f)) estado = '<span class="cbf-pill is-muted">' + ico('ban') + ' Anulada</span>' + (f.void_reason ? '<small class="cbf-clip" title="' + esc(f.void_reason) + '">' + esc(f.void_reason) + '</small>' : '');
     else if (p.length) {
       var k = PROBLEMA[p[0]];
-      estado = '<span class="cbf-pill ' + k[1] + '" title="' + esc(p.map(function (x) { return PROBLEMA[x][0]; }).join(' · ')) + '">' + ico(k[2]) + ' ' + k[0] + '</span>' + (p.length > 1 ? '<small>y ' + p.slice(1).map(function (x) { return PROBLEMA[x][0].toLowerCase(); }).join(', ') + '</small>' : '');
+      estado = '<span class="cbf-pill ' + k[1] + '" title="' + esc(p.map(function (x) { return PROBLEMA[x][0]; }).join(' · ')) + '">' + ico(k[2]) + ' ' + k[0] + '</span>' + p.slice(1).map(function (x) { return '<span class="cbf-pill-mas">+ ' + PROBLEMA[x][0] + '</span>'; }).join('');
     } else estado = '<span class="cbf-pill is-ok">' + ico('check') + ' Completa</span>';
     var acciones = '';
     if (!anulada(f) && f.ticket_path) acciones += '<button type="button" class="cbf-icon" title="Ver ticket" aria-label="Ver ticket" data-fuelt-view="' + esc(f.ticket_path) + '" data-fuelt-mime="' + esc(f.ticket_mime || '') + '" data-fuel-id="' + esc(f.fuel_id) + '" data-log-id="' + esc(f.log_id || '') + '" data-truck-id="' + esc(f.truck_id) + '">' + ico('receipt') + '</button>';
@@ -380,7 +379,7 @@
       '<td data-label="Fecha" class="cbf-c-fecha"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small class="cbf-clip" title="' + esc(f.gas_station || '') + '">' + esc(f.gas_station || 'Sin estación') + '</small></td>' +
       '<td data-label="Litros" class="ax-r ax-num cbf-c-litros"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + money(f.price_per_liter) + ' / L</small></td>' +
       '<td data-label="Importe" class="ax-r ax-num cbf-c-importe"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' · ') || '—') + '</small></td>' +
-      '<td data-label="Odómetro" class="ax-r ax-num cbf-c-km">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + '</b>' : '<span class="cbf-muted">—</span>') + '<small>Carga #' + esc(f.fuel_id) + '</small></td>' +
+      '<td data-label="Odómetro" class="ax-r ax-num cbf-c-km">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small>Carga #' + esc(f.fuel_id) + '</small></td>' +
       '<td data-label="Rinde" class="ax-r ax-num cbf-c-rinde">' + rinde + '</td>' +
       '<td data-label="Estado" class="cbf-c-estado">' + estado + '</td>' +
       '<td data-label="Acciones" class="cbf-c-acc"><div class="cbf-actions">' + acciones + '</div></td></tr>';
@@ -474,7 +473,7 @@
     var b = e.target.closest('[data-cbf]');
     if (!b || b.disabled) return;
     var a = b.getAttribute('data-cbf');
-    if (a === 'tab') { st.tab = b.getAttribute('data-k'); st.page = 1; return pintar(); }
+    if (a === 'tab') { var bajar = b.hasAttribute('data-scroll'); st.tab = b.getAttribute('data-k'); st.page = 1; pintar(); var l = bajar && screen() && screen().querySelector('.cbf-list'); if (l) l.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (a === 'camion') { var c = b.getAttribute('data-id'); st.camion = st.camion === c ? '' : c; st.page = 1; return pintar(); }
     if (a === 'mas') { st.page++; return pintar(); }
     if (a === 'limpiar') { st.camion = st.chofer = st.pago = st.query = ''; st.tab = 'todas'; st.page = 1; return pintar(); }
