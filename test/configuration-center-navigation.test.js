@@ -13,7 +13,7 @@ test('configuration center remains the single backoffice navigation owner', () =
 
   assert.match(center, /BACKOFFICE_ROLES = new Set\(\['administracion', 'supervision', 'facturacion'\]\)/);
   assert.match(center, /function configureBackofficeNavigation/);
-  assert.match(center, /orderTop\(\[dashboard, canUseManagementTools\(\) \? operations : null, jornadas, camion, mantenimiento, combustible, remitos, payroll, configuration, history\]\)/);
+  assert.match(center, /orderTop\(\[dashboard, canUseManagementTools\(\) \? operations : null, jornadas, mantenimiento, combustible, remitos, payroll, configuration, history\]\)/);
   assert.match(center, /document\.getElementById\('nav-registro'\)/);
   assert.match(center, /registro\.remove\(\)/);
   assert.doesNotMatch(config, /frequent-navigation/);
@@ -26,7 +26,8 @@ test('daily administration modules stay in the main sidenav', () => {
   // El ícono ya no es un emoji literal (ahora es un SVG monocromático),
   // así que solo se verifica que el id/ruta/label sigan conectados igual.
   assert.match(center, /ensureNavNode\('nav-jornadas-admin', 'jornadas-admin', '[^']*', 'Jornadas', false\)/);
-  assert.match(center, /ensureNavNode\('nav-camion', 'camion', '[^']*', 'Camión', false\)/);
+  // Camiones salió del menú de gestión (la flota está en Mantenimiento y Combustible).
+  assert.doesNotMatch(center, /ensureNavNode\('nav-camion'/);
   assert.match(center, /ensureNavNode\('nav-remitos', 'remitos', '[^']*', 'Remitos', false\)/);
   assert.doesNotMatch(center, /moveTo\([^\n]*document\.getElementById\('nav-camion'\)/);
   assert.doesNotMatch(center, /moveTo\([^\n]*document\.getElementById\('nav-jornadas-admin'\)/);
