@@ -794,10 +794,11 @@
     var a = fila.getBoundingClientRect(), b = panel.getBoundingClientRect();
     var desde = 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + (a.width / b.width) + ',' + (a.height / b.height) + ')';
     panel.style.transformOrigin = '0 0';
-    // Resorte aproximado (stiffness 200, damping 24): sale de la fila y se asienta con un leve rebote.
-    panel.animate([{ transform: desde, opacity: 0.4, borderRadius: '10px' }, { transform: 'none', opacity: 1 }], { duration: 460, easing: 'cubic-bezier(.22,1.18,.36,1)' });
-    Array.prototype.forEach.call(panel.children, function (c, i) { c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 120 + i * 50, easing: 'ease-out', fill: 'backwards' }); });
-    back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    // Misma curva que el resto de la app (ui/ax-open-v1.js): resorte casi sin rebote, contenido escalonado, fondo que se funde.
+    var A = global.AxOpen || {};
+    panel.animate([{ transform: desde, opacity: 0.4, borderRadius: '10px' }, { transform: 'none', opacity: 1 }], { duration: A.OPEN || 460, easing: A.SPRING || 'cubic-bezier(.22,1.18,.36,1)' });
+    Array.prototype.forEach.call(panel.children, function (c, i) { c.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 120 + i * (A.STEP || 50), easing: A.EASE_OUT || 'ease-out', fill: 'backwards' }); });
+    back.animate([{ opacity: 0 }, { opacity: 1 }], { duration: A.FADE || 220, easing: 'ease-out' });
   }
   function teclaDetalle(e) {
     if (!_det) return;
@@ -833,8 +834,9 @@
     if (ya || quieto() || !fila || !d.panel.animate) return fin();
     var a = fila.getBoundingClientRect(), b = d.panel.getBoundingClientRect();
     var hacia = 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + (a.width / b.width) + ',' + (a.height / b.height) + ')';
-    d.panel.animate([{ transform: 'none', opacity: 1 }, { transform: hacia, opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
-    d.back.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).onfinish = fin;
+    var A = global.AxOpen || {};
+    d.panel.animate([{ transform: 'none', opacity: 1 }, { transform: hacia, opacity: 0 }], { duration: A.CLOSE || 240, easing: A.EASE_CLOSE || 'cubic-bezier(.4,0,.6,1)', fill: 'forwards' });
+    d.back.animate([{ opacity: 1 }, { opacity: 0 }], { duration: A.CLOSE || 240, fill: 'forwards' }).onfinish = fin;
   }
 
   function activa() { var s = screen(); return !!(s && s.classList.contains('active')); }

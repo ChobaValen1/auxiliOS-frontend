@@ -766,14 +766,14 @@
   }
 
   /* Transición tipo FLIP: la tarjeta de la grilla vuela a su lugar en el carrusel (y al revés). */
-  function flyGhost(src, r1, r2, ms) {
+  function flyGhost(src, r1, r2, ms, ease) {
     if (!src || !r1 || !r2 || !r1.width || !r2.width || !src.animate) return;
     var g = src.cloneNode(true);
     g.removeAttribute('data-mtto-truck'); g.removeAttribute('data-mfl-go'); g.setAttribute('aria-hidden', 'true');
     g.classList.add('mfl-ghost');
     g.style.cssText = 'position:fixed;left:' + r1.left + 'px;top:' + r1.top + 'px;width:' + r1.width + 'px;height:' + r1.height + 'px;margin:0;z-index:9999;pointer-events:none;transform-origin:0 0;transition:none;filter:none;opacity:1';
     document.body.appendChild(g);
-    var an = g.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: 'translate(' + (r2.left - r1.left) + 'px,' + (r2.top - r1.top) + 'px) scale(' + (r2.width / r1.width) + ',' + (r2.height / r1.height) + ')', opacity: 0 }], { duration: ms, easing: EASE, fill: 'forwards' });
+    var an = g.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: 0.6 }, { transform: 'translate(' + (r2.left - r1.left) + 'px,' + (r2.top - r1.top) + 'px) scale(' + (r2.width / r1.width) + ',' + (r2.height / r1.height) + ')', opacity: 0 }], { duration: ms, easing: ease || EASE, fill: 'forwards' });
     an.onfinish = an.oncancel = function () { g.remove(); };
   }
   function openTruckFlip(el, id) {
@@ -784,7 +784,8 @@
     if (!r1) return;
     var target = root && root.querySelector('.mfl-cc.on');
     if (!target) return;
-    flyGhost(el, r1, target.getBoundingClientRect(), 620);
+    // Misma curva de abrir que el resto de la app (ui/ax-open-v1.js): resorte casi sin rebote.
+    flyGhost(el, r1, target.getBoundingClientRect(), 620, global.AxOpen && global.AxOpen.SPRING);
     target.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, delay: 300, fill: 'backwards' });
     [].forEach.call(root.querySelectorAll('.mfl-cc:not(.on), .mfl-nav'), function (c) { c.animate([{ opacity: 0 }, { opacity: getComputedStyle(c).opacity }], { duration: 500, delay: 300, fill: 'backwards' }); });
   }
@@ -1168,14 +1169,27 @@
     openForm(review ? 'Revisar arreglo #' + r.repair_id : 'Editar arreglo #' + r.repair_id, review ? 1 : 3, 3);
   }
 
+  /* La ficha crece desde lo que se tocó («+ Cargar arreglo», la fila del arreglo) y al cerrar vuelve ahí (ui/ax-open-v1.js). */
+  var formFrom = null;
+  function formParts() { var m = document.getElementById('modal-mtto-arreglo'); return { modal: m, box: m && m.querySelector('.mtto-modal') }; }
   function openForm(title, step, max) {
     S.jobOpen = null;
     Object.assign(W, { step: step || 0, max: Math.max(max || 0, step || 0), error: '', field: '', saving: false, title: title });
+    var A = global.AxOpen, p = formParts(), was = !!(p.modal && p.modal.classList.contains('open'));
+    if (A && p.modal) p.modal.setAttribute('data-ax-open', '');
+    if (!was) formFrom = A ? A.origin() : null;
     open('modal-mtto-arreglo');
     emit();
     mountWizard();
+    if (A && p.box && !was) A.expand(p.box, formFrom, { backdrop: p.modal });
   }
-  function closeForm() { close('modal-mtto-arreglo'); S.form = null; W.saving = false; emit(); }
+  function closeForm() {
+    var A = global.AxOpen, p = formParts();
+    if (A && p.box && p.modal && p.modal.classList.contains('open')) A.ghost(p.box, formFrom, p.modal);
+    formFrom = null;
+    close('modal-mtto-arreglo'); S.form = null; W.saving = false; emit();
+    if (A && p.box) A.reset(p.box, p.modal);
+  }
 
   function kmWarning() {
     var f = S.form, t = f && truckById(f.truck_id);
