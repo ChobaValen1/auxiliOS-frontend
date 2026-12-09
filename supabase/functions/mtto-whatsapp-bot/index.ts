@@ -3,15 +3,15 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { step, newState, heuristicExtract } from "../_shared/mtto-bot-core.mjs";
 import { getProvider } from "./providers.ts";
 
-// Webhook del bot de Mantenimiento. BORRADOR: no desplegar hasta tener número y proveedor.
+// Webhook del bot de Mantenimiento (se despliega sin verify_jwt: lo llama Twilio/Meta y se autentica con la firma).
 // Secrets: BOT_PROVIDER (meta|twilio), SUPABASE_SERVICE_ROLE_KEY, y los del proveedor.
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
 async function loadCatalog() {
-  const { data, error } = await db.rpc("maint_catalog_v1");
+  const { data, error } = await db.rpc("maint_bot_catalog_v1");
   if (error) throw error;
   const c = data as any;
-  const { data: trucks } = await db.from("trucks").select("truck_id, plate").eq("is_active", true);
+  const trucks = c.trucks;
   const otro = (c.systems || []).find((s: any) => /otro/i.test(s.name));
   return {
     trucks: trucks || [], workshops: (c.workshops || []).filter((w: any) => w.is_active),

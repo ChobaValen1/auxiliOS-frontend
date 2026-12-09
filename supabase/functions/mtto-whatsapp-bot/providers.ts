@@ -46,7 +46,7 @@ const twilio: Provider = {
   async verifySignature(req, raw) {
     const sig = req.headers.get("x-twilio-signature") || "";
     const params = new URLSearchParams(raw);
-    let s = Deno.env.get("TWILIO_WEBHOOK_URL") || req.url;
+    let s = Deno.env.get("TWILIO_WEBHOOK_URL") || `${Deno.env.get("SUPABASE_URL")}/functions/v1/mtto-whatsapp-bot`;
     for (const k of [...params.keys()].sort()) s += k + params.get(k);
     const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(Deno.env.get("TWILIO_AUTH_TOKEN") || ""), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
     const mac = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(s)))));
