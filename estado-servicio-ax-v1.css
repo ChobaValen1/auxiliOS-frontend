@@ -200,3 +200,58 @@
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--ax-accent) 60%, transparent); animation: os-next-pulse 1.8s ease-out infinite; }
 @keyframes os-next-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ax-accent) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
 @media (prefers-reduced-motion: reduce) { #screen-operaciones .col-status .os-status .os-next-dot { animation: none; } }
+
+/* Quitar finalizado / anulado: confirmación al estilo de las herramientas
+   profesionales (Linear, Stripe): el cambio de estado arriba como una línea
+   «de → a» con quién lo retoma, las consecuencias en una lista compacta con
+   separadores y el motivo con atajos de un toque. Sólo tokens. */
+#os-lifecycle-modal .osl-rx-modal { width: min(520px, 100%); }
+#os-lifecycle-modal .osl-rx { display: grid; gap: var(--ax-sp-4); }
+#os-lifecycle-modal .osl-rx-flow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ax-sp-2); padding: var(--ax-sp-3) var(--ax-sp-4); border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); }
+#os-lifecycle-modal .osl-rx-state { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); white-space: nowrap; }
+#os-lifecycle-modal .osl-rx-state::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+#os-lifecycle-modal .osl-rx-state.is-from { color: var(--ax-text-3); background: var(--ax-surface-3); text-decoration: line-through; text-decoration-thickness: 1px; }
+#os-lifecycle-modal .osl-rx-state.is-to { color: var(--ax-accent); background: var(--ax-accent-soft); }
+#os-lifecycle-modal .osl-rx-arrow { display: inline-flex; color: var(--ax-text-3); }
+#os-lifecycle-modal .osl-rx-arrow .ax-icon { width: 14px; height: 14px; }
+#os-lifecycle-modal .osl-rx-crew { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+#os-lifecycle-modal .osl-rx-crew > i { display: inline-grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; background: var(--ax-surface-3); color: var(--ax-text); font-size: var(--ax-fs-xs); font-style: normal; font-weight: var(--ax-fw-bold); letter-spacing: .02em; }
+#os-lifecycle-modal .osl-rx-crew > i .ax-icon { width: 14px; height: 14px; color: var(--ax-text-3); }
+#os-lifecycle-modal .osl-rx-crew > span { display: grid; min-width: 0; line-height: 1.2; }
+#os-lifecycle-modal .osl-rx-crew b { overflow: hidden; color: var(--ax-text); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); text-overflow: ellipsis; white-space: nowrap; }
+#os-lifecycle-modal .osl-rx-crew small { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+#os-lifecycle-modal .osl-rx-list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); overflow: hidden; }
+#os-lifecycle-modal .osl-rx-row { display: flex; align-items: flex-start; gap: var(--ax-sp-3); padding: var(--ax-sp-3) var(--ax-sp-4); background: var(--ax-surface); }
+#os-lifecycle-modal .osl-rx-row + .osl-rx-row { border-top: 1px solid var(--ax-border); }
+#os-lifecycle-modal .osl-rx-ico { display: inline-grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: var(--ax-radius); background: var(--ax-accent-soft); color: var(--ax-accent); }
+#os-lifecycle-modal .osl-rx-ico .ax-icon { width: 15px; height: 15px; }
+#os-lifecycle-modal .osl-rx-row > div { display: grid; gap: 2px; padding-top: 1px; }
+#os-lifecycle-modal .osl-rx-row b { color: var(--ax-text); font-size: var(--ax-fs-md); font-weight: var(--ax-fw-semibold); }
+#os-lifecycle-modal .osl-rx-row small { color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.4; }
+#os-lifecycle-modal .osl-rx-row.is-muted .osl-rx-ico { background: var(--ax-surface-3); color: var(--ax-text-3); }
+#os-lifecycle-modal .osl-rx-row.is-muted b { color: var(--ax-text-2); font-weight: var(--ax-fw-medium); }
+#os-lifecycle-modal .osl-rx-row.is-muted small { color: var(--ax-text-3); }
+#os-lifecycle-modal .osl-rx-reason { display: grid; gap: var(--ax-sp-2); }
+#os-lifecycle-modal .osl-rx-reason-head { display: flex; align-items: baseline; justify-content: space-between; }
+#os-lifecycle-modal .osl-rx-reason-head label { color: var(--ax-text); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); }
+#os-lifecycle-modal .osl-rx-reason-head small { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+#os-lifecycle-modal .osl-rx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#os-lifecycle-modal .osl-rx-chips button { height: 28px; padding: 0 10px; border: 1px solid var(--ax-border); border-radius: 999px; background: transparent; color: var(--ax-text-2); font: inherit; font-size: var(--ax-fs-sm); cursor: pointer; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease), color var(--ax-dur-fast) var(--ax-ease); }
+#os-lifecycle-modal .osl-rx-chips button:hover { border-color: var(--ax-border-strong); color: var(--ax-text); }
+#os-lifecycle-modal .osl-rx-chips button.is-on { border-color: var(--ax-accent); background: var(--ax-accent-soft); color: var(--ax-accent); }
+#os-lifecycle-modal .osl-rx-chips button:focus-visible { outline: 2px solid var(--ax-focus); outline-offset: 2px; }
+#os-lifecycle-modal .osl-rx-reason textarea { box-sizing: border-box; width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius); background: var(--ax-bg); color: var(--ax-text); font: inherit; font-size: var(--ax-fs-md); resize: vertical; }
+#os-lifecycle-modal .osl-rx-reason textarea:focus { outline: none; border-color: var(--ax-accent); box-shadow: 0 0 0 3px var(--ax-accent-soft); }
+#os-lifecycle-modal .osl-rx-skeleton { display: grid; gap: var(--ax-sp-2); }
+#os-lifecycle-modal .osl-rx-skeleton span { height: 52px; border-radius: var(--ax-radius-lg); background: linear-gradient(90deg, var(--ax-surface-2), var(--ax-surface-3), var(--ax-surface-2)); background-size: 200% 100%; animation: osl-rx-shimmer 1.2s linear infinite; }
+#os-lifecycle-modal .osl-rx-skeleton span:first-child { height: 50px; }
+#os-lifecycle-modal .osl-rx-skeleton span:last-child { width: 70%; height: 40px; }
+@keyframes osl-rx-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+#os-lifecycle-modal .osl-rx-blocked { display: grid; justify-items: center; gap: var(--ax-sp-2); padding: var(--ax-sp-5) var(--ax-sp-4); text-align: center; }
+#os-lifecycle-modal .osl-rx-blocked-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; margin-bottom: var(--ax-sp-2); border-radius: 50%; background: var(--ax-danger-soft); color: var(--ax-danger); }
+#os-lifecycle-modal .osl-rx-blocked-ico .ax-icon { width: 20px; height: 20px; }
+#os-lifecycle-modal .osl-rx-blocked b { color: var(--ax-text); font-size: var(--ax-fs-lg); font-weight: var(--ax-fw-semibold); }
+#os-lifecycle-modal .osl-rx-blocked p { max-width: 36ch; margin: 0; color: var(--ax-text-2); font-size: var(--ax-fs-md); line-height: 1.45; }
+#os-lifecycle-modal .osl-rx-modal footer button.primary .ax-icon { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
+@media (prefers-reduced-motion: reduce) { #os-lifecycle-modal .osl-rx-skeleton span { animation: none; } }
+@media (max-width: 640px) { #os-lifecycle-modal .osl-rx-crew { width: 100%; margin-left: 0; padding-top: var(--ax-sp-2); border-top: 1px solid var(--ax-border); } }
