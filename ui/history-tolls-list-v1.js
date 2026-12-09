@@ -23,7 +23,9 @@ async function enrich(rows,db,kind){
 }
 function render(data,{heading=false,compact=false}={}){
   if(!data||data.load_error)return'<div class="hlt hlt-error">Peajes no disponibles</div>';
-  const rows=Array.isArray(data.history_tolls)?data.history_tolls:[];
+  const all=Array.isArray(data.history_tolls)?data.history_tolls:[];
+  /* Con el remito aprobado valen los peajes aprobados (lo que usa Facturación): lo previsto que no quedó ya no se cuenta. */
+  const rows=all.some(t=>t.display_status==='approved')?all.filter(t=>t.display_status==='approved'||t.display_status==='rejected'):all;
   if(!rows.length&&amount(data.accepted_toll_total)>0)return`<div class="hlt">${heading?'<span class="hlt-heading">Peajes</span>':''}<strong>${money(data.accepted_toll_total)}</strong><small>Aprobados · sin desglose</small></div>`;
   if(!rows.length)return'<div class="hlt hlt-empty">Sin peajes registrados</div>';
   const total=rows.filter(t=>t.display_status!=='rejected').reduce((n,t)=>n+amount(t.total_amount),0);
@@ -34,7 +36,10 @@ function render(data,{heading=false,compact=false}={}){
     const detail=rows.map(t=>`${t.toll_name||'Peaje'}${amount(t.quantity)>1?' ×'+amount(t.quantity):''}: ${money(t.total_amount)} · ${payerText(t,true)} (${statuses[t.display_status]||'Informado'})`).join('\n');
     return`<div class="hlt hlt-compact" data-ax-explica title="${esc(detail)}"><strong class="hlt-total">${money(total)}</strong><small>${count} peaje${count===1?'':'s'} · ${esc(payers.join(' y '))}${planned?' · incluye previstos':''}</small></div>`;
   }
-  return`<div class="hlt">${heading?'<span class="hlt-heading">Peajes</span>':''}<strong class="hlt-total">${money(total)}</strong>${planned?'<small class="hlt-note">Incluye previstos</small>':''}<ul class="hlt-list">${rows.map(t=>{
+  /* Facturación le cobra a la prestadora sólo lo que pagó la prestadora; lo del cliente se rinde aparte. */
+  const live=rows.filter(t=>t.display_status!=='rejected'),byPayer=p=>live.filter(t=>t.payer_agent===p).reduce((n,t)=>n+amount(t.total_amount),0),prov=byPayer('provider'),cust=byPayer('customer');
+  const split=prov>0&&cust>0?`<small class="hlt-note">Prestadora ${money(prov)} · Cliente ${money(cust)}</small>`:'';
+  return`<div class="hlt">${heading?'<span class="hlt-heading">Peajes</span>':''}<strong class="hlt-total">${money(total)}</strong>${planned?'<small class="hlt-note">Incluye previstos</small>':''}${split}<ul class="hlt-list">${rows.map(t=>{
     const payer=payerText(t,true);
     const qty=amount(t.quantity)>1?' ×'+amount(t.quantity):'';
     return`<li><span class="hlt-name">${esc(t.toll_name||'Peaje')}${qty}</span><span class="hlt-amount">${money(t.total_amount)}</span><small>${esc(payer)} · ${statuses[t.display_status]||'Informado'}</small></li>`;

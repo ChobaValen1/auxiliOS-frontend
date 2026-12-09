@@ -102,7 +102,7 @@ test('corrección administrativa: 8 pasadas del chofer quedan en 4 filas ×2 y s
   const wiz = read('operator-service-wizard.js');
   const fn = name => { const i = wiz.indexOf(`function ${name}(`); let depth = 0, j = wiz.indexOf('{', i); for (; j < wiz.length; j++) { if (wiz[j] === '{') depth++; else if (wiz[j] === '}' && --depth === 0) break; } return wiz.slice(i, j + 1); };
   const src = ['let n=0;const uid=()=>"id"+(++n);const num=v=>Number(v)||0;let STATE;const commercialState=()=>STATE;',
-    wiz.match(/const compareName=[^\n]*/)[0], fn('loadedCustomerPayment'), fn('administrativeState'), fn('administrativeCommercialPayload'),
+    wiz.match(/const compareName=[^\n]*/)[0], fn('loadedCustomerPayment'), fn('withDriverPayer'), fn('administrativeState'), fn('administrativeCommercialPayload'),
     'this.administrativeState=administrativeState;this.payload=()=>administrativeCommercialPayload();this.set=s=>{STATE=s};'].join('\n');
   const ctx = {}; vm.runInNewContext(src, ctx);
   const tolls = [['t1', 19600], ['t2', 9100], ['t3', 4800], ['t4', 5000]].flatMap(([toll_id, unit_amount]) => [1, 2].map(i => ({ toll_id, unit_amount, quantity: 1, payer_agent: 'customer', customer_payment_method: 'cash', toll_report_id: `${toll_id}-${i}` })));
@@ -163,4 +163,21 @@ test('corrección administrativa: el peaje «Manual / Varios» del chofer se gua
   const m = read('migrations/20261020200000_administrative_commercial_manual_toll.sql');
   assert.match(m, /if id is null then label:=left\(coalesce\(nullif\(btrim\(coalesce\(x->>'toll_name',''\)\),''\),'Manual \/ Varios'\),80\);/);
   assert.match(read('operator-service-wizard.js'), /toll_name:r\.toll_id\?null:\(String\(r\.toll_name\|\|''\)\.trim\(\)\|\|'Manual \/ Varios'\)/);
+});
+
+test('Uno y Uno: la primera corrección conserva el pagador y el medio que marcó el chofer', () => {
+  const wiz = read('operator-service-wizard.js');
+  const fn = name => { const i = wiz.indexOf(`function ${name}(`); let depth = 0, j = wiz.indexOf('{', i); for (; j < wiz.length; j++) { if (wiz[j] === '{') depth++; else if (wiz[j] === '}' && --depth === 0) break; } return wiz.slice(i, j + 1); };
+  const src = ['let n=0;const uid=()=>"id"+(++n);const num=v=>Number(v)||0;',
+    wiz.match(/const compareName=[^\n]*/)[0], fn('loadedCustomerPayment'), fn('withDriverPayer'), fn('administrativeState'),
+    'this.administrativeState=administrativeState;'].join('\n');
+  const ctx = {}; vm.runInNewContext(src, ctx);
+  // La base manda payer_agent null en «Uno y Uno» (service_administrative_commercial_v1).
+  const tolls = [{ toll_id: 'samb', unit_amount: 17100, quantity: 1, payer_agent: null, toll_report_id: 'r1' }, { toll_id: 'av6', unit_amount: 4600, quantity: 1, payer_agent: null, toll_report_id: 'r2' }];
+  const reported = { tolls: [{ toll_report_id: 'r1', payer_agent: 'customer', customer_payment_method: 'transfer' }, { toll_report_id: 'r2', payer_agent: 'customer', customer_payment_method: 'mercado_pago' }] };
+  const state = ctx.administrativeState({ toll_coverage_mode: 'mixed_manual', tolls, excess_charges: [] }, reported);
+  assert.equal(JSON.stringify(state.tolls.map(r => [r.payer_agent, r.customer_payment_method])), '[["customer","transfer"],["customer","mercado_pago"]]');
+  // Lo que ya trae pagador (correcciones guardadas o formatos fijos) no se toca.
+  const kept = ctx.administrativeState({ toll_coverage_mode: 'mixed_manual', tolls: [{ ...tolls[0], payer_agent: 'provider' }], excess_charges: [] }, reported);
+  assert.equal(kept.tolls[0].payer_agent, 'provider');
 });
