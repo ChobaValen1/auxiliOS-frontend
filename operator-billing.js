@@ -1043,13 +1043,25 @@
       ? ['data-ob-select', 'data-ob-toll-select', 'data-ob-excess-select', 'data-ob-extra-filter', 'data-ob-tab', 'data-ob']
         .map(name => active.hasAttribute(name) ? `[${name}="${CSS.escape(active.getAttribute(name))}"]` : '').find(Boolean)
       : '';
-    return { top: wrap?.scrollTop || 0, left: wrap?.scrollLeft || 0, focus: key || '', tab: S.tab };
+    // El buscador se redibuja con cada carga: se guarda dónde estaba el cursor para que
+    // se pueda seguir tipeando sin volver a tocar el campo.
+    const search = active && active.id === 'ob-search' && screen.contains(active)
+      ? { start: active.selectionStart, end: active.selectionEnd, dir: active.selectionDirection }
+      : null;
+    return { top: wrap?.scrollTop || 0, left: wrap?.scrollLeft || 0, focus: search ? '#ob-search' : (key || ''), search, tab: S.tab };
   }
   function restoreView(screen, view) {
     if (!view) return;
     const wrap = screen.querySelector('.ob-table-wrap');
     if (wrap && view.tab === S.tab) { wrap.scrollTop = view.top; wrap.scrollLeft = view.left; }
     if (view.focus) screen.querySelector(view.focus)?.focus({ preventScroll: true });
+    if (view.search) {
+      const input = screen.querySelector('#ob-search');
+      if (input && document.activeElement === input) {
+        const len = input.value.length;
+        try { input.setSelectionRange(Math.min(view.search.start ?? len, len), Math.min(view.search.end ?? len, len), view.search.dir || 'none'); } catch (_) { /* type=search sin selección */ }
+      }
+    }
   }
 
   /* Montos que cambian (selección, resumen) se deslizan del valor anterior al nuevo.
@@ -1125,8 +1137,13 @@
   }
 
   async function load() {
-    if (S.loading || !db() || !canRead()) return;
+    if (!db() || !canRead()) return;
+    // Si ya hay una carga en curso (por ejemplo, seguiste tipeando), se vuelve a buscar
+    // apenas termine, con lo último que escribiste.
+    if (S.loading) { S.reloadQueued = true; return; }
     S.loading = true;
+    S.reloadQueued = false;
+    S.searchedFor = S.search;
     window.AuxiliosKmRounding?.load();
     render();
     const bounds = window.AuxFilters ? window.AuxFilters.periodBounds(S.periodSel) : periodBounds(S.period);
@@ -1161,6 +1178,7 @@
     } finally {
       S.loading = false;
       render();
+      if (S.reloadQueued) { S.reloadQueued = false; load(); }
     }
   }
 
@@ -1436,7 +1454,18 @@
     if (event.target.id !== 'ob-search') return;
     S.search = event.target.value;
     clearTimeout(S.searchTimer);
-    S.searchTimer = setTimeout(clearAndLoad, 300);
+    if (event.isComposing) return;   // acentos/teclado del celular: se busca al terminar la letra
+    S.searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+  }
+
+  /* Se busca cuando dejás de tipear un momento (o al apretar Enter). Si el texto no
+     cambió desde la última búsqueda, no se vuelve a pedir nada. */
+  const SEARCH_DELAY_MS = 600;
+  function runSearch() {
+    clearTimeout(S.searchTimer);
+    S.searchTimer = null;
+    if ((S.search || '').trim() === (S.searchedFor ?? '').trim()) return;
+    return clearAndLoad();
   }
 
   function onChange(event) {
@@ -1538,6 +1567,7 @@
   function onKeydown(event) {
     const screen = document.getElementById('screen-facturacion');
     if (!screen?.classList.contains('active')) return;
+    if (event.target.id === 'ob-search' && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); runSearch(); return; }
     const typing = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
     if (S.detail || S.detailLoading) {
       if (S.rowAction || S.invoiceOpen || typing) return;
