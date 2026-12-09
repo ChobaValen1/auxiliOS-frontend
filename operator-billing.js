@@ -268,11 +268,43 @@
     .sort((a, b) => String(a).localeCompare(String(b), 'es'))
     .map(value => ({ value, label: value }));
 
+  /* La búsqueda se hace sobre lo que ya se trajo (período y prestadora), sin volver a la
+     base: es instantánea aunque haya muchos servicios. Sin tildes ni mayúsculas, y cada
+     palabra tiene que aparecer en algún dato de la fila (código, orden, patente, cliente,
+     origen, destino, prestadora, base, tipo, peaje, concepto…). */
+  const fold = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+  const searchTextCache = new WeakMap();
+  function rowSearchText(row) {
+    let text = searchTextCache.get(row);
+    if (text !== undefined) return text;
+    const parts = [];
+    const walk = (value, key, depth) => {
+      if (value == null || depth > 2) return;
+      if (typeof value === 'string') { if (!UUID_RE.test(value) && !/_id$/.test(key)) parts.push(value); return; }
+      if (typeof value === 'number') { if (/(number|code|numero|orden)/i.test(key)) parts.push(String(value)); return; }
+      if (Array.isArray(value)) { value.forEach(item => walk(item, key, depth + 1)); return; }
+      if (typeof value === 'object') Object.keys(value).forEach(k => walk(value[k], k, depth + 1));
+    };
+    walk(row, '', 0);
+    text = fold(parts.join(' '));
+    searchTextCache.set(row, text);
+    return text;
+  }
+  function matchesSearch(row) {
+    const words = fold(S.search).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = rowSearchText(row);
+    return words.every(word => text.includes(word));
+  }
+
   function applyLocalFilters() {
     // S.rows queda en el orden elegido (ver sorterFor): así la tabla, el detalle (‹ ›) y el Excel van en el mismo orden.
-    S.rows = sortTab('services', S.allRows.filter(row => (!S.base || row.billing_base_name === S.base) && (!S.serviceType || row.service_name === S.serviceType)));
-    S.tollRows = S.allTollRows.filter(row => !S.base || row.billing_base_name === S.base);
-    S.extraRows = (S.allExtraRows || []).filter(row => !S.base || row.billing_base_name === S.base);
+    S.rows = sortTab('services', S.allRows.filter(row => (!S.base || row.billing_base_name === S.base) && (!S.serviceType || row.service_name === S.serviceType) && matchesSearch(row)));
+    S.tollRows = S.allTollRows.filter(row => (!S.base || row.billing_base_name === S.base) && matchesSearch(row));
+    S.extraRows = (S.allExtraRows || []).filter(row => (!S.base || row.billing_base_name === S.base) && matchesSearch(row));
+    S.privRows = (S.allPrivRows || []).filter(matchesSearch);
+    S.searchedFor = S.search;
     for (const id of [...S.selected]) if (!S.rows.some(row => String(row.service_id) === id)) S.selected.delete(id);
     for (const id of [...S.selectedTolls]) if (!S.tollRows.some(row => String(row.service_toll_id) === id)) S.selectedTolls.delete(id);
     const groups = excessGroups();
@@ -1043,13 +1075,25 @@
       ? ['data-ob-select', 'data-ob-toll-select', 'data-ob-excess-select', 'data-ob-extra-filter', 'data-ob-tab', 'data-ob']
         .map(name => active.hasAttribute(name) ? `[${name}="${CSS.escape(active.getAttribute(name))}"]` : '').find(Boolean)
       : '';
-    return { top: wrap?.scrollTop || 0, left: wrap?.scrollLeft || 0, focus: key || '', tab: S.tab };
+    // El buscador se redibuja con cada carga: se guarda dónde estaba el cursor para que
+    // se pueda seguir tipeando sin volver a tocar el campo.
+    const search = active && active.id === 'ob-search' && screen.contains(active)
+      ? { start: active.selectionStart, end: active.selectionEnd, dir: active.selectionDirection }
+      : null;
+    return { top: wrap?.scrollTop || 0, left: wrap?.scrollLeft || 0, focus: search ? '#ob-search' : (key || ''), search, tab: S.tab };
   }
   function restoreView(screen, view) {
     if (!view) return;
     const wrap = screen.querySelector('.ob-table-wrap');
     if (wrap && view.tab === S.tab) { wrap.scrollTop = view.top; wrap.scrollLeft = view.left; }
     if (view.focus) screen.querySelector(view.focus)?.focus({ preventScroll: true });
+    if (view.search) {
+      const input = screen.querySelector('#ob-search');
+      if (input && document.activeElement === input) {
+        const len = input.value.length;
+        try { input.setSelectionRange(Math.min(view.search.start ?? len, len), Math.min(view.search.end ?? len, len), view.search.dir || 'none'); } catch (_) { /* type=search sin selección */ }
+      }
+    }
   }
 
   /* Montos que cambian (selección, resumen) se deslizan del valor anterior al nuevo.
@@ -1125,17 +1169,21 @@
   }
 
   async function load() {
-    if (S.loading || !db() || !canRead()) return;
+    if (!db() || !canRead()) return;
+    // Si ya hay una carga en curso (por ejemplo, seguiste tipeando), se vuelve a buscar
+    // apenas termine, con lo último que escribiste.
+    if (S.loading) { S.reloadQueued = true; return; }
     S.loading = true;
+    S.reloadQueued = false;
     window.AuxiliosKmRounding?.load();
     render();
     const bounds = window.AuxFilters ? window.AuxFilters.periodBounds(S.periodSel) : periodBounds(S.period);
     try {
       const [services, tolls, privs, extras] = await Promise.all([
-        db().rpc('list_operator_billing_services_v3_km_v1', { p_search: S.search || null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
-        db().rpc('list_operator_billing_tolls_v2', { p_search: S.search || null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
-        db().rpc('list_operator_billing_private_v1_km_v1', { p_search: S.search || null, p_period_start: bounds.start, p_period_end: bounds.end }),
-        loadExtras({ p_search: S.search || null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end })
+        db().rpc('list_operator_billing_services_v3_km_v1', { p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
+        db().rpc('list_operator_billing_tolls_v2', { p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
+        db().rpc('list_operator_billing_private_v1_km_v1', { p_search: null, p_period_start: bounds.start, p_period_end: bounds.end }),
+        loadExtras({ p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end })
       ]);
       if (services.error) throw services.error;
       if (tolls.error) throw tolls.error;
@@ -1146,7 +1194,7 @@
       };
       S.allTollRows = Array.isArray(tolls.data?.rows) ? tolls.data.rows : [];
       // Particulares y Adicionales: si su consulta falla, el resto de Facturación sigue.
-      S.privRows = !privs.error && Array.isArray(privs.data) ? privs.data : [];
+      S.allPrivRows = !privs.error && Array.isArray(privs.data) ? privs.data : [];
       S.allExtraRows = !extras.error && Array.isArray(extras.data) ? extras.data : [];
       S.tollTotal = num(tolls.data?.total_amount);
       applyLocalFilters();
@@ -1161,6 +1209,7 @@
     } finally {
       S.loading = false;
       render();
+      if (S.reloadQueued) { S.reloadQueued = false; load(); }
     }
   }
 
@@ -1436,7 +1485,19 @@
     if (event.target.id !== 'ob-search') return;
     S.search = event.target.value;
     clearTimeout(S.searchTimer);
-    S.searchTimer = setTimeout(clearAndLoad, 300);
+    if (event.isComposing) return;   // acentos/teclado del celular: se busca al terminar la letra
+    S.searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+  }
+
+  /* Se filtra cuando dejás de tipear un segundo (o al apretar Enter). No se vuelve a la
+     base: se filtra lo que ya está cargado. Si el texto no cambió, no se redibuja. */
+  const SEARCH_DELAY_MS = 1000;
+  function runSearch() {
+    clearTimeout(S.searchTimer);
+    S.searchTimer = null;
+    if (fold(S.search).trim() === fold(S.searchedFor).trim()) return;
+    applyLocalFilters();
+    render();
   }
 
   function onChange(event) {
@@ -1538,6 +1599,7 @@
   function onKeydown(event) {
     const screen = document.getElementById('screen-facturacion');
     if (!screen?.classList.contains('active')) return;
+    if (event.target.id === 'ob-search' && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); runSearch(); return; }
     const typing = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
     if (S.detail || S.detailLoading) {
       if (S.rowAction || S.invoiceOpen || typing) return;
