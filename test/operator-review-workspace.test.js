@@ -15,6 +15,27 @@ test('mixed coverage keeps provider planning when accepting the customer outboun
  assert.deepEqual(w.data.commercial_addons.tolls.map(r=>r.payer_agent).sort(),['customer','provider']);
  assert.equal(w.data.commercial_addons.toll_coverage_mode,'mixed_manual');
 });
+test('review keeps every planned pass the driver did not report (by count, not just by name)',async()=>{
+ const row={toll_report_id:reportId,toll_id:'samb',toll_name:'Samborombón',quantity:1,unit_amount:18000,payer_agent:'customer',customer_payment_method:'transfer'};
+ const planned=[{toll_id:'samb',toll_name:'Samborombón',quantity:2,unit_amount:18000,payer_agent:'provider',customer_payment_method:null,toll_report_id:null},{toll_id:'samb',toll_name:'Samborombón',quantity:1,unit_amount:18000,payer_agent:'customer',customer_payment_method:'cash',toll_report_id:null},{toll_id:'hud',toll_name:'Hudson',quantity:2,unit_amount:19600,payer_agent:'customer',customer_payment_method:'cash',toll_report_id:null}];
+ const data={...detail,service:{service_id:serviceId,toll_coverage_mode:'mixed_manual'},planned:{tolls:planned,excesses:[]},reported:{tolls:[row],excesses:[]}};
+ const app=setup(undefined,data),w=app.window.OperatorServices.S.wizard;
+ Object.assign(w,{mode:'edit',administrativeEdit:true,data:{commercial_addons:{toll_coverage_mode:'mixed_manual',tolls:[{...row}],excess_charges:[]}}});
+ await app.review.embed(serviceId);
+ const got=w.data.commercial_addons.tolls.map(r=>[r.toll_id,r.payer_agent,r.quantity,!!r.toll_report_id]).sort((a,b)=>String(a).localeCompare(String(b)));
+ // La pasada del cliente informada reemplaza la planificada; las dos de la prestadora y las dos de Hudson quedan.
+ assert.deepEqual(got,[['hud','customer',2,false],['samb','customer',1,true],['samb','provider',2,false]]);
+});
+test('a planned ×2 with only one reported pass keeps the other pass',async()=>{
+ const row={toll_report_id:reportId,toll_id:'samb',toll_name:'Samborombón',quantity:1,unit_amount:18000,payer_agent:'provider',customer_payment_method:null};
+ const data={...detail,service:{service_id:serviceId,toll_coverage_mode:'provider_roundtrip'},planned:{tolls:[{...row,toll_report_id:null,quantity:2}],excesses:[]},reported:{tolls:[row],excesses:[]}};
+ const app=setup(undefined,data),w=app.window.OperatorServices.S.wizard;
+ Object.assign(w,{mode:'edit',administrativeEdit:true,data:{commercial_addons:{toll_coverage_mode:'provider_roundtrip',tolls:[{...row}],excess_charges:[]}}});
+ await app.review.embed(serviceId);
+ const rows=w.data.commercial_addons.tolls;
+ assert.equal(rows.reduce((n,r)=>n+r.quantity,0),2);
+ assert.equal(rows.filter(r=>!r.toll_report_id).length,1);
+});
 test('cancelling finish-time prompt does not close the service',async()=>{
  const app=setup({decisions:{['toll:'+reportId]:{value:'accepted'}},note:''});
  app.window.AuxiliosFinishTime.ask=async()=>null;
