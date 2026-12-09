@@ -50,3 +50,8 @@ test('reabrir: menú de Estado y ficha del Historial',()=>{
   assert.match(panel,/data-hd="reopen"/);
   assert.match(panel,/host\.reopen\?\.\(id\)/);
 });
+
+test('reabrir: también en el menú de Acciones (tres puntos) de servicios cerrados',()=>{
+  assert.match(services,/if\(closed&&window\.OperatorServiceLifecycleV2\?\.canReopen\?\.\(s\)\)entries\.push\(\['reopen'/);
+  assert.match(services,/if\(action==='reopen'\)return window\.OperatorServiceLifecycleV2\?\.openReopen\?\.\(id\)/);
+});
