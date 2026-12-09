@@ -255,6 +255,8 @@ const SCREENS = {
 };
 
 function goTo(name) {
+  // Administración y Supervisión ya no tienen la pantalla Camiones: la flota está en Mantenimiento.
+  if (name === 'camion' && ['administracion','supervision'].includes((typeof PERFIL_USUARIO!=='undefined'?PERFIL_USUARIO:null)?.roles?.name) && document.getElementById('screen-mantenimiento')) return window.goTo('mantenimiento');
   if (name !== 'chofer') _resetJornadasMobile();
   if (typeof _menuAutomaticoServicios === 'function') _menuAutomaticoServicios(name);
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));

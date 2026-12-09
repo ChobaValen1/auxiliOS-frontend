@@ -310,11 +310,11 @@
   function inject() {
     if (document.getElementById('screen-mantenimiento')) return;
     var navHtml = '<div class="nav-item" id="nav-mantenimiento" onclick="goTo(\'mantenimiento\')" style="display:none"><span class="nav-icon">' + NAV_ICON + '</span><span class="nav-label">Mantenimiento</span></div>';
-    var camion = document.getElementById('nav-camion');
+    var ancla = document.getElementById('nav-jornadas-admin');
     var bottom = document.querySelector('.sidenav .nav-bottom');
-    // En la barra de Administración va después de Camión (configuration-center.js la ordena igual).
-    if (camion && camion.classList.contains('aux-top-nav')) {
-      camion.insertAdjacentHTML('afterend', navHtml);
+    // En la barra de Administración va después de Jornadas (configuration-center.js la ordena igual).
+    if (ancla && ancla.classList.contains('aux-top-nav')) {
+      ancla.insertAdjacentHTML('afterend', navHtml);
       document.getElementById('nav-mantenimiento').classList.add('aux-top-nav');
     } else if (bottom) bottom.insertAdjacentHTML('beforebegin', navHtml);
     var content = document.querySelector('.content');
@@ -1540,13 +1540,8 @@
     }
     return false;
   }
-  function verCamion(truckId) {
-    if (ver('camiones', truckId)) return;
-    try {
-      if (typeof goTo === 'function') goTo('camion');
-      setTimeout(function () { if (global.AuxiliosDetalleCamion && global.AuxiliosDetalleCamion.abrir) global.AuxiliosDetalleCamion.abrir(Number(truckId)); }, 60);
-    } catch (e) { /* nada */ }
-  }
+  // La pantalla Camiones ya no existe: el móvil se ve en Mantenimiento › Por camión.
+  function verCamion(truckId) { ver('camiones', truckId); }
 
   async function assignPlan(truckId) {
     var sel = document.getElementById('mtto-assign-plan'), planId = sel && sel.value;
