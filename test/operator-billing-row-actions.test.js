@@ -57,7 +57,7 @@ test('revertir y anular no obligan a entrar al servicio',()=>{
 test('confirmado se queda en Facturación en vez de saltar a Operaciones',()=>{
   const fn=billing.split('async function confirmAdminAction()')[1].split('function editServiceById')[0];
   assert.doesNotMatch(fn,/goTo\('operaciones'\)|cambiarVistaServicios/);
-  assert.match(fn,/await load\(\)/);
+  assert.match(fn,/await load\({ force: true }\)/);
   assert.match(fn,/confirmar\(/);
   // Doble click en Confirmar no dispara dos veces la RPC.
   assert.match(fn,/S\.rowAction\.busy\s*=\s*true/);
