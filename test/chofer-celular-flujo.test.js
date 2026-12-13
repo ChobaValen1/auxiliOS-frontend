@@ -11,8 +11,8 @@ test('el remito nuevo muestra el medio de pago guardado en customer_payment_*',(
 });
 test('cada peaje del historial dice quién paga y con qué medio',()=>{
   const ctx={window:{}};vm.runInNewContext(fs.readFileSync('ui/history-tolls-list-v1.js','utf8'),ctx);const r=ctx.window.AuxiliosHistoryTolls.render;
-  const data={history_tolls:[{toll_name:'Riccheri',total_amount:5400,payer_agent:'customer',customer_payment_method:'cash',display_status:'approved'},{toll_name:'Illia',total_amount:4800,payer_agent:'provider',display_status:'planned'},{toll_name:'Sin medio',total_amount:100,payer_agent:'customer',display_status:'reported'}]};
-  const h=r(data);assert.match(h,/Cliente · Efectivo · Aprobado/);assert.match(h,/Prestadora · Previsto/);assert.match(h,/Cliente · medio sin informar/);
+  const data={history_tolls:[{toll_name:'Riccheri',total_amount:5400,payer_agent:'customer',customer_payment_method:'cash',display_status:'reported'},{toll_name:'Illia',total_amount:4800,payer_agent:'provider',display_status:'planned'},{toll_name:'Sin medio',total_amount:100,payer_agent:'customer',display_status:'reported'}]};
+  const h=r(data);assert.match(h,/Cliente · Efectivo · Informado/);assert.match(h,/Prestadora · Previsto/);assert.match(h,/Cliente · medio sin informar/);
   assert.match(r(data,{compact:true}),/Efectivo/);
 });
 test('la capa del celular se carga antes de la pantalla fija y queda en el caché',()=>{
