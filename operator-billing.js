@@ -315,9 +315,19 @@
     return [S.search.trim(), S.company, S.periodSel.mode !== 'all', S.base, S.tab === 'services' && S.serviceType].filter(Boolean).length;
   }
 
+  /* «3 de 120» al lado del buscador: dice cuántos quedaron entre los cargados. */
+  function searchCountMarkup() {
+    if (!fold(S.search).trim()) return '';
+    const pairs = { tolls: [S.tollRows, S.allTollRows], extras: [S.extraRows, S.allExtraRows], private: [S.privRows, S.allPrivRows] };
+    const [rows, all] = pairs[S.tab] || [S.rows, S.allRows];
+    const shown = (rows || []).length;
+    return `<small class="ob-search-count${shown ? '' : ' is-empty'}" role="status">${shown ? `${shown} de ${(all || []).length}` : 'Sin resultados'}</small>`;
+  }
+
   function filtersMarkup() {
     const F = window.AuxFilters;
-    const searchInput = `<label class="auxf-search"><span aria-hidden="true">${ico('search')}</span><input class="ob-search" id="ob-search" type="search" autocomplete="off" placeholder="Buscar código, cliente, origen, destino…" value="${esc(S.search)}"></label>`;
+    const searchCount = searchCountMarkup();
+    const searchInput = `<label class="auxf-search${searchCount ? ' has-count' : ''}"><span aria-hidden="true">${ico('search')}</span><input class="ob-search" id="ob-search" type="search" autocomplete="off" placeholder="Buscar código, cliente, patente, origen, destino…" value="${esc(S.search)}">${searchCount}</label>`;
     if (!F) return `${searchInput}<select class="ob-filter" id="ob-company-filter">${filterOptions().companies}</select>`;
     const companies = S.filters.companies.map(item => ({ value: String(item.company_id), label: item.company_name }));
     const bases = uniqueOptions([...S.allRows, ...S.allTollRows], 'billing_base_name');
@@ -1599,7 +1609,10 @@
   function onKeydown(event) {
     const screen = document.getElementById('screen-facturacion');
     if (!screen?.classList.contains('active')) return;
-    if (event.target.id === 'ob-search' && event.key === 'Enter' && !event.isComposing) { event.preventDefault(); runSearch(); return; }
+    if (event.target.id === 'ob-search' && !event.isComposing) {
+      if (event.key === 'Enter') { event.preventDefault(); runSearch(); return; }
+      if (event.key === 'Escape' && event.target.value) { event.preventDefault(); event.target.value = ''; S.search = ''; runSearch(); return; }
+    }
     const typing = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
     if (S.detail || S.detailLoading) {
       if (S.rowAction || S.invoiceOpen || typing) return;

@@ -16,7 +16,9 @@ test('si se sigue tipeando durante una carga, se vuelve a buscar con lo último'
 test('la búsqueda espera a que dejes de tipear y Enter busca enseguida', () => {
   const delay = Number(billing.match(/SEARCH_DELAY_MS = (\d+)/)?.[1]);
   assert.ok(delay >= 900 && delay <= 1500, 'espera un segundo aprox.');
-  assert.match(billing, /event\.target\.id === 'ob-search' && event\.key === 'Enter'/);
+  assert.match(billing, /event\.target\.id === 'ob-search' && !event\.isComposing/);
+  assert.match(billing, /event\.key === 'Enter'/);
+  assert.match(billing, /event\.key === 'Escape' && event\.target\.value/);
   assert.match(billing, /event\.isComposing\) return/);
 });
 
