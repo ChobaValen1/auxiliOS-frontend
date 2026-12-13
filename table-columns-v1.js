@@ -99,7 +99,7 @@
         var item = list.splice(i, 1)[0]; list.splice(Math.max(0, Math.min(index, list.length)), 0, item);
         commit(list);
       },
-      open: function (onChange) { openPanel(api, opts, onChange); }
+      open: function (onChange, anchor) { openPanel(api, opts, onChange, anchor); }
     };
     return api;
   }
@@ -128,7 +128,7 @@
     root.querySelector('[data-tc-reset]').disabled = !current.api.isCustom();
   }
 
-  function openPanel(api, opts, onChange) {
+  function openPanel(api, opts, onChange, anchor) {
     var doc = global.document;
     if (!doc || !global.AxUI) return;
     if (!root) {
@@ -166,7 +166,26 @@
     current = { api: api, onChange: onChange };
     root.querySelector('[data-tc-sub]').textContent = opts.title || 'Elegí qué columnas ver y en qué orden. Se guarda para tu usuario en este navegador.';
     paint();
+    // Anchor: el botón que lo abrió. El panel sale de ese ícono en vez de tapar toda la pantalla.
+    var from = anchor || (doc.activeElement && doc.activeElement.closest && doc.activeElement.closest('button'));
+    var wide = global.matchMedia && global.matchMedia('(min-width: 641px)').matches;
+    root.classList.toggle('tc-anchored', !!(from && wide));
     global.AxUI.openModal(root);
+    if (from && wide) placeAnchored(from);
+  }
+
+  function placeAnchored(from) {
+    var box = root.querySelector('.tc-modal');
+    if (!box) return;
+    var a = from.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+    var vw = global.innerWidth, vh = global.innerHeight;
+    var left = Math.max(12, Math.min(a.right - w, vw - w - 12));
+    var top = a.bottom + 8;
+    if (top + h > vh - 12) top = Math.max(12, Math.min(a.top - h - 8, vh - h - 12));
+    box.style.left = left + 'px';
+    box.style.top = top + 'px';
+    box.style.maxHeight = (vh - top - 12) + 'px';
+    box.style.transformOrigin = (a.left + a.width / 2 - left) + 'px ' + (a.top + a.height / 2 - top) + 'px';
   }
 
   global.AuxiliosTableColumns = { create: create, reconcile: reconcile };

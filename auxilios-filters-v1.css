@@ -57,7 +57,7 @@
   .auxf-bar{display:grid;grid-template-columns:1fr 1fr}
   .auxf-search{grid-column:1/-1;max-width:none}
   .auxf-btn{width:100%;max-width:none}
-  .auxf-pop{position:fixed;top:auto;left:16px!important;right:16px!important;bottom:16px;width:auto;max-height:calc(100vh - 96px);overflow:auto}
+  .auxf-pop{width:min(300px,calc(100vw - 24px));max-height:min(60dvh,calc(100dvh - 160px))}
 }
 .auxf-quick{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .auxf-quick .auxf-mes{padding:0 6px}
@@ -70,3 +70,7 @@
 #screen-operaciones .auxf-label{font-size:10px;letter-spacing:.05em}
 @media(max-width:720px){#screen-operaciones #os-filter-slots{grid-column:1/-1;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}#screen-operaciones .auxf-btn{min-width:0} .auxf-opt{min-height:44px}}
 @media (prefers-reduced-motion: reduce){.auxf-pop{animation:none}}
+/* Menús proporcionales al botón: el de selección nunca es más angosto que su botón ni más ancho de lo necesario */
+.auxf-pop-select{width:max-content;min-width:max(100%,180px);max-width:min(280px,calc(100vw - 24px));padding:8px}
+.auxf-pop-select .auxf-opt{min-height:32px;white-space:nowrap}
+.auxf-pop-period{width:min(272px,calc(100vw - 24px));padding:10px}
