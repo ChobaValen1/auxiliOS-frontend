@@ -324,13 +324,6 @@
     return `<small class="ob-search-count${shown ? '' : ' is-empty'}" role="status">${shown ? `${shown} de ${(all || []).length}` : 'Sin resultados'}</small>`;
   }
 
-  /* Tres diseños de la mesa para elegir (se guarda en este navegador). Al elegir uno, se borran los otros. */
-  const LOOKS = ['a', 'b', 'c'];
-  const lookNow = () => { try { const v = localStorage.getItem('ob-look'); return LOOKS.includes(v) ? v : 'a'; } catch (_) { return 'a'; } };
-  function lookPickMarkup() {
-    const now = lookNow();
-    return `<div class="ob-look-pick" role="group" aria-label="Diseño de la mesa"><span>Diseño</span>${LOOKS.map(k => `<button type="button" data-ob-look="${k}" aria-pressed="${k === now}"${k === now ? ' class="on"' : ''}>${k.toUpperCase()}</button>`).join('')}</div>`;
-  }
 
   function filtersMarkup() {
     const F = window.AuxFilters;
@@ -1162,12 +1155,11 @@
     // derecha, que es de donde sale.
     const backdropClass = S.invoiceOpen ? ' ob-invoice-backdrop' : S.rowAction ? ' ob-confirm-backdrop' : '';
     screen.innerHTML = `<div class="ob-shell">
-      <div class="ob-toolbar">${lookPickMarkup()}<div class="ob-tabs" role="tablist" aria-label="Qué facturar">${tabButton('services', 'Servicios', serviceRows().length, S.tab === 'services' ? 0 : S.selected.size)}${tabButton('tolls', 'Peajes', S.tollRows.length, S.tab === 'tolls' ? 0 : S.selectedTolls.size)}${tabButton('extras', 'Adicionales', (S.extraRows || []).length, S.tab === 'extras' ? 0 : S.selectedExcesses.size)}${tabButton('private', 'Particulares', (S.privRows || []).length, 0)}</div>
+      <div class="ob-toolbar"><div class="ob-tabs" role="tablist" aria-label="Qué facturar">${tabButton('services', 'Servicios', serviceRows().length, S.tab === 'services' ? 0 : S.selected.size)}${tabButton('tolls', 'Peajes', S.tollRows.length, S.tab === 'tolls' ? 0 : S.selectedTolls.size)}${tabButton('extras', 'Adicionales', (S.extraRows || []).length, S.tab === 'extras' ? 0 : S.selectedExcesses.size)}${tabButton('private', 'Particulares', (S.privRows || []).length, 0)}</div>
       <div class="ob-filters auxf-bar">${filtersMarkup()}<button class="ob-button ob-columns${colsFor(S.tab).isCustom() ? ' is-custom' : ''}" type="button" data-ob="columns" title="Columnas" aria-label="Columnas">${ico('sliders-horizontal')}Columnas</button>${excelControl}<button class="ob-button ob-filter-action" type="button" data-ob="refresh" title="Actualizar" aria-label="Actualizar">${ico('refresh-cw')}Actualizar</button></div></div>
       ${selectionMarkup()}<div class="ob-table-card${S.tabChanged ? ' is-switching' : ''}">${S.loading ? '<div class="ob-empty ob-loading"><span class="ob-spinner" aria-hidden="true"></span>Actualizando Facturación…</div>' : tableMarkup()}</div>
       <div id="ob-detail-backdrop" class="ob-detail-backdrop${backdropClass}" ${overlayOpen ? '' : 'hidden'}>${overlay}</div>
     </div>`;
-    screen.dataset.obLook = lookNow();
     S.tabChanged = false;
     if (S.detailEnter && S.detailLoading) S.detailEnter = false;
     restoreView(screen, view);
@@ -1537,11 +1529,6 @@
   }
 
   function onClick(event) {
-    const lookBtn = event.target.closest('[data-ob-look]');
-    if (lookBtn) {
-      try { localStorage.setItem('ob-look', lookBtn.dataset.obLook); } catch (_) { /* sin almacenamiento */ }
-      return render();
-    }
     const rowMenu = event.target.closest('[data-ob-row-menu]');
     if (rowMenu) {
       event.stopPropagation();
