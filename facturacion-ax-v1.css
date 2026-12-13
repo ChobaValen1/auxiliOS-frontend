@@ -930,3 +930,15 @@
 @media (min-width: 721px) {
   #screen-facturacion .ob-services-table tbody td.ob-money-cell .ob-money { margin-right: 22px; }
 }
+/* Panel de columnas compacto: del ancho de un menú, no de un modal */
+@media (min-width: 641px) {
+  #tc-modal.tc-anchored .tc-modal { width: min(300px, calc(100vw - 24px)); max-height: min(420px, 70vh); }
+  #tc-modal.tc-anchored .tc-modal > header { padding: 12px 14px 10px; }
+  #tc-modal.tc-anchored .tc-modal > header h2 { font-size: var(--ax-fs-lg); }
+  #tc-modal.tc-anchored .tc-modal > header p { display: none; }
+  #tc-modal.tc-anchored .tc-body { padding: 4px 14px; }
+  #tc-modal.tc-anchored .tc-row { padding: 3px 0; gap: var(--ax-sp-2); }
+  #tc-modal.tc-anchored .tc-row .ax-switch { font-size: var(--ax-fs-sm); }
+  #tc-modal.tc-anchored .tc-lock { display: none; }
+  #tc-modal.tc-anchored .tc-modal > footer { padding: 8px 14px; }
+}

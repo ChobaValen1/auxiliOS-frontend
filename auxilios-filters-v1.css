@@ -70,3 +70,7 @@
 #screen-operaciones .auxf-label{font-size:10px;letter-spacing:.05em}
 @media(max-width:720px){#screen-operaciones #os-filter-slots{grid-column:1/-1;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}#screen-operaciones .auxf-btn{min-width:0} .auxf-opt{min-height:44px}}
 @media (prefers-reduced-motion: reduce){.auxf-pop{animation:none}}
+/* Menús proporcionales al botón: el de selección nunca es más angosto que su botón ni más ancho de lo necesario */
+.auxf-pop-select{width:max-content;min-width:max(100%,180px);max-width:min(280px,calc(100vw - 24px));padding:8px}
+.auxf-pop-select .auxf-opt{min-height:32px;white-space:nowrap}
+.auxf-pop-period{width:min(272px,calc(100vw - 24px));padding:10px}
