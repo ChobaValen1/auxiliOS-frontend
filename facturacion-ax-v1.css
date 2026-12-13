@@ -896,9 +896,37 @@
   #screen-facturacion .ob-table tfoot td { background: transparent; border-top-color: color-mix(in srgb, var(--ax-accent) 40%, transparent); }
   #screen-facturacion .ob-table tfoot .ob-money, #screen-facturacion .ob-table tfoot b { font-size: var(--ax-fs-lg); color: var(--ax-accent); text-shadow: 0 0 18px color-mix(in srgb, var(--ax-accent) 45%, transparent); }
 }
-@media (max-width: 720px) { #screen-facturacion .ob-table td.ob-actions, #screen-facturacion .ob-table thead th.ob-actions { background: transparent; box-shadow: none; }
+#screen-facturacion .ob-table td.ob-actions, #screen-facturacion .ob-table thead th.ob-actions { background: transparent; box-shadow: none; }
 #screen-facturacion .ob-table tbody tr:hover td.ob-actions, #screen-facturacion .ob-table tbody tr.selected td.ob-actions, #screen-facturacion .ob-table tfoot td.ob-actions { background: transparent; }
 
-/* Fondo de la pantalla distinto al de la tabla: la tarjeta se despega */
-:root:not([data-theme="light"]) #screen-facturacion { background: color-mix(in srgb, var(--ax-bg) 55%, rgb(0 0 0)); }
-:root[data-theme="light"] #screen-facturacion { background: color-mix(in srgb, var(--ax-bg) 82%, var(--ax-text)); }
+/* Fondo claro: un gris que despega la tabla (el oscuro es el mismo de Combustible) */
+:root[data-theme="light"] body:has(#screen-facturacion.active) { background: color-mix(in srgb, var(--ax-bg) 93%, var(--ax-text)); }
+
+/* Pie de totales: siempre opaco, así las filas no se ven por detrás al scrollear */
+@media (min-width: 721px) {
+  #screen-facturacion .ob-services-table tfoot td { background: color-mix(in srgb, var(--ax-accent) 9%, var(--ax-surface)); border-top: 1px solid color-mix(in srgb, var(--ax-accent) 40%, var(--ax-border)); box-shadow: 0 -10px 18px -12px rgb(0 0 0 / .45); }
+  #screen-facturacion .ob-services-table tfoot tr { background: transparent; }
+  #screen-facturacion .ob-services-table tfoot td.ob-actions { background: color-mix(in srgb, var(--ax-accent) 9%, var(--ax-surface)); }
+}
+
+/* «Mostrar más»: la tabla dibuja de a 100 filas */
+#screen-facturacion .ob-more { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); }
+
+/* Menús que salen del ícono (no ocupan la pantalla): el panel de columnas se ancla al botón */
+@media (min-width: 641px) {
+  #tc-modal.tc-anchored { display: block; padding: 0; background: transparent; }
+  #tc-modal.tc-anchored .tc-modal { position: fixed; width: min(420px, calc(100vw - 24px)); max-height: 70vh; border-radius: var(--ax-radius-lg); box-shadow: var(--ax-shadow-pop); }
+  #tc-modal.tc-anchored[data-anim] > .tc-modal { animation: ax-pop var(--ax-dur) var(--ax-ease-out) both; }
+  #tc-modal.tc-anchored[data-closing] > .tc-modal { animation: ax-fade-out var(--ax-dur-fast) var(--ax-ease) both; }
+}
+
+/* Transiciones suaves y limpias: una sola curva y duraciones de los tokens */
+#screen-facturacion .ob-tab, #screen-facturacion .auxf-btn, #screen-facturacion .ob-button, #screen-facturacion .auxf-search input, #screen-facturacion .ob-table tbody tr, #screen-facturacion .ob-search-count { transition: background var(--ax-dur-fast) var(--ax-ease), border-color var(--ax-dur-fast) var(--ax-ease), color var(--ax-dur-fast) var(--ax-ease), box-shadow var(--ax-dur) var(--ax-ease), opacity var(--ax-dur) var(--ax-ease); }
+#screen-facturacion .ob-table tbody tr.ob-row-in { animation: ob-fade var(--ax-dur) var(--ax-ease-out) both; }
+#screen-facturacion .ob-table-card { transition: opacity var(--ax-dur) var(--ax-ease); }
+@media (prefers-reduced-motion: reduce) {
+  #screen-facturacion *, #tc-modal * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+@media (min-width: 721px) {
+  #screen-facturacion .ob-services-table tbody td.ob-money-cell .ob-money { margin-right: 22px; }
+}

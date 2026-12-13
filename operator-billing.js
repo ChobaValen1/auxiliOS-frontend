@@ -13,6 +13,7 @@
     company: '',
     period: '',
     periodSel: { mode: 'all' },
+    limit: 100,
     base: '',
     serviceType: '',
     allRows: [],
@@ -299,6 +300,7 @@
   }
 
   function applyLocalFilters() {
+    S.limit = PAGE_ROWS;   // al buscar o filtrar se vuelve a las primeras filas
     // S.rows queda en el orden elegido (ver sorterFor): así la tabla, el detalle (‹ ›) y el Excel van en el mismo orden.
     S.rows = sortTab('services', S.allRows.filter(row => (!S.base || row.billing_base_name === S.base) && (!S.serviceType || row.service_name === S.serviceType) && matchesSearch(row)));
     S.tollRows = S.allTollRows.filter(row => (!S.base || row.billing_base_name === S.base) && matchesSearch(row));
@@ -775,7 +777,13 @@
     return `${sortMobile('services')}<div class="ob-table-wrap"><table class="ob-table ob-services-table"><thead><tr>
       <th class="ob-check"><input type="checkbox" data-ob-select-all ${allSelected ? 'checked' : ''} aria-label="Seleccionar todos"></th>
       ${headCells('services')}<th class="ob-actions"></th>
-      </tr></thead><tbody>${rowsSrv.map(rowMarkup).join('')}</tbody>${servicesFootMarkup(rowsSrv)}</table></div>`;
+      </tr></thead><tbody>${rowsSrv.slice(0, S.limit).map(rowMarkup).join('')}</tbody>${servicesFootMarkup(rowsSrv)}</table></div>${moreMarkup(rowsSrv.length)}`;
+  }
+
+  function moreMarkup(total) {
+    if (total <= S.limit) return '';
+    const next = Math.min(PAGE_ROWS, total - S.limit);
+    return `<div class="ob-more"><span>Mostrando ${S.limit} de ${total}</span><button type="button" class="ob-button" data-ob="more">Mostrar ${next} más</button></div>`;
   }
 
   /* Pie de la tabla: cuántos servicios hay, cuánto suman y cuántos tienen algo para revisar. */
@@ -818,7 +826,7 @@
     return `${sortMobile('tolls')}<div class="ob-table-wrap"><table class="ob-table"><thead><tr>
       <th class="ob-check"><input type="checkbox" data-ob-toll-select-all ${allSelected ? 'checked' : ''} aria-label="Seleccionar todos"></th>
       ${headCells('tolls')}
-      </tr></thead><tbody>${sortTab('tolls', S.tollRows).map(tollRowMarkup).join('')}</tbody></table></div>`;
+      </tr></thead><tbody>${sortTab('tolls', S.tollRows).slice(0, S.limit).map(tollRowMarkup).join('')}</tbody></table></div>${moreMarkup(S.tollRows.length)}`;
   }
 
   function tollRowMarkup(row) {
@@ -1179,16 +1187,26 @@
     return { data: v1.data.map(row => ({ ...row, line_key: row.excess_charge_id, invoiceable: false })), error: null };
   }
 
-  async function load() {
+  async function load(opts) {
     if (!db() || !canRead()) return;
+    const force = !!(opts && opts.force);
     // Si ya hay una carga en curso (por ejemplo, seguiste tipeando), se vuelve a buscar
     // apenas termine, con lo último que escribiste.
     if (S.loading) { S.reloadQueued = true; return; }
+    const bounds = window.AuxFilters ? window.AuxFilters.periodBounds(S.periodSel) : periodBounds(S.period);
+    const cacheKey = JSON.stringify([S.company || '', bounds.start || '', bounds.end || '']);
+    const hit = loadCache.get(cacheKey);
+    if (!force && hit && Date.now() - hit.at < CACHE_MS) {
+      Object.assign(S, hit.data);
+      applyLocalFilters();
+      render();
+      return;
+    }
+    if (force) loadCache.clear();
     S.loading = true;
     S.reloadQueued = false;
     window.AuxiliosKmRounding?.load();
     render();
-    const bounds = window.AuxFilters ? window.AuxFilters.periodBounds(S.periodSel) : periodBounds(S.period);
     try {
       const [services, tolls, privs, extras] = await Promise.all([
         db().rpc('list_operator_billing_services_v3_km_v1', { p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
@@ -1208,6 +1226,8 @@
       S.allPrivRows = !privs.error && Array.isArray(privs.data) ? privs.data : [];
       S.allExtraRows = !extras.error && Array.isArray(extras.data) ? extras.data : [];
       S.tollTotal = num(tolls.data?.total_amount);
+      loadCache.set(cacheKey, { at: Date.now(), data: { allRows: S.allRows, filters: S.filters, allTollRows: S.allTollRows, allPrivRows: S.allPrivRows, allExtraRows: S.allExtraRows, tollTotal: S.tollTotal } });
+      if (loadCache.size > 8) loadCache.delete(loadCache.keys().next().value);
       applyLocalFilters();
     } catch (error) {
       notify(error.message || 'No se pudo cargar Facturación', 'error');
@@ -1406,7 +1426,7 @@
         data?.excess_count ? `${data.excess_count} excedentes` : ''
       ].filter(Boolean).join(' · ');
       notify(`${data?.invoice_number || 'Factura'} creada · ${created}`, 'success');
-      await load();
+      await load({ force: true });
       if (window.OperatorInvoices?.open) window.OperatorInvoices.open(data?.invoice_id || null);
     } catch (error) {
       notify(error.message || 'No se pudo crear la factura', 'error');
@@ -1430,7 +1450,7 @@
         if (error) throw error;
         S.rowAction = null;
         clearSelection();
-        await load();
+        await load({ force: true });
         confirmar('Cerrado sin factura', `${label} salió de Facturación.`);
       } catch (error) {
         if (S.rowAction) S.rowAction.busy = false;
@@ -1448,7 +1468,7 @@
       S.rowAction = null;
       S.detail = null;
       clearSelection();
-      await load();
+      await load({ force: true });
       // Se queda en Facturación: la acción se disparó desde una fila de esta
       // mesa, y mandarlo a Operaciones lo sacaba de donde estaba trabajando.
       confirmar(
@@ -1479,7 +1499,7 @@
     clearSelection();
     S.invoiceOpen = false;
     S.invoiceForm = null;
-    return load();
+    return load({ force: true });
   }
 
   function onInput(event) {
@@ -1503,6 +1523,11 @@
   /* Se filtra cuando dejás de tipear un segundo (o al apretar Enter). No se vuelve a la
      base: se filtra lo que ya está cargado. Si el texto no cambió, no se redibuja. */
   const SEARCH_DELAY_MS = 1000;
+  // Para no dibujar miles de filas de una vez: se muestran de a PAGE_ROWS y el resto con «Mostrar más».
+  const PAGE_ROWS = 100;
+  // Lo ya traído de la base se guarda un rato: volver a un período/prestadora ya visto es instantáneo.
+  const CACHE_MS = 120000;
+  const loadCache = new Map();
   function runSearch() {
     clearTimeout(S.searchTimer);
     S.searchTimer = null;
@@ -1591,11 +1616,18 @@
     }
     if (action === 'add-related-excess') return addRelatedExcesses();
     if (action === 'refresh') return clearAndLoad();
+    if (action === 'more') {
+      const from = S.limit;
+      S.limit += PAGE_ROWS;
+      render();
+      screen.querySelectorAll('.ob-table tbody tr').forEach((tr, i) => { if (i >= from) tr.classList.add('ob-row-in'); });
+      return;
+    }
     if (action === 'clear-selection') { clearSelection(); return render(); }
     if (action === 'invoice-selection') return openInvoice();
     if (action === 'close-invoice') return closeInvoice();
     if (action === 'confirm-invoice') return createInvoice();
-    if (action === 'columns') return colsFor(S.tab).open(() => render());
+    if (action === 'columns') return colsFor(S.tab).open(() => render(), event.target.closest('[data-ob]'));
     if (action === 'close-detail') return closeDetail();
     if (action === 'map-expand') { const btn = event.target.closest('[data-service-id]'); if (btn) ensureRouteMap().then(srm => srm?.open?.(btn.dataset.serviceId, btn)); return; }
     if (action === 'detail-prev') return stepDetail(-1);

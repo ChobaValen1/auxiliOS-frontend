@@ -29,3 +29,12 @@ test('la búsqueda filtra lo cargado, sin volver a la base', () => {
   const body = billing.slice(start, billing.indexOf('\n  }', start));
   assert.doesNotMatch(body, /load\(/);
 });
+
+test('Facturación no dibuja miles de filas y recuerda lo cargado un rato',()=>{
+  assert.match(billing,/const PAGE_ROWS = 100/);
+  assert.match(billing,/slice\(0, S\.limit\)/);
+  assert.match(billing,/data-ob="more"/);
+  assert.match(billing,/const CACHE_MS/);
+  assert.match(billing,/async function load\(opts\)/);
+  assert.match(billing,/load\(\{ force: true \}\)/);
+});
