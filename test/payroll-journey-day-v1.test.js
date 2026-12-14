@@ -2,7 +2,7 @@
 const {test,before,after,beforeEach}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {PGlite}=require('@electric-sql/pglite');
 const driver='11111111-1111-4111-8111-111111111111';
-const migration=fs.readFileSync('migrations/20261209150000_sueldos_dia_de_jornada_v1.sql','utf8');
+const migration=fs.readFileSync('migrations/20261214120000_sueldos_dia_de_jornada_v1.sql','utf8');
 let db;
 before(async()=>{
   db=new PGlite();

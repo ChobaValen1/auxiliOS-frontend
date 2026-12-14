@@ -374,3 +374,25 @@ begin
  ) a;
  return result;
 end $function$;
+
+-- Aviso al aprobar una excepción sin remito: usa la misma jornada que el sueldo
+-- (antes solo miraba el día calendario de llegada y avisaba «sin jornada» en servicios de madrugada).
+create or replace function public.service_journey_match_v1(p_service_id uuid)
+ returns jsonb language plpgsql stable security definer set search_path to '' as $function$
+declare s public.operator_services%rowtype; v_driver uuid; v_day date; v_n int; v_log integer; v_trip integer; m record;
+begin
+  if auth.uid() is null or coalesce(app_private.current_auxilios_role(),'') not in ('administracion','supervision') then raise exception 'No autorizado'; end if;
+  select * into s from public.operator_services where service_id=p_service_id;
+  if not found then raise exception 'Servicio no encontrado'; end if;
+  select x.* into m from app_private.payroll_service_days_v1() x where x.service_id=p_service_id and x.log_id is not null limit 1;
+  if found then
+    return jsonb_build_object('match',case m.journey_match when 'remito' then 'trip' when 'time' then 'date' else m.journey_match end,
+      'log_id',m.log_id,'fecha',m.journey_day,'driver_id',m.driver_id);
+  end if;
+  v_driver:=coalesce(s.activation_driver_id,s.assigned_driver_id);
+  v_day:=(coalesce(s.arrived_at,s.completed_at,now()) at time zone 'America/Argentina/Buenos_Aires')::date;
+  select x.log_id into v_trip from public.trips x where x.trip_id=s.trip_id and x.log_id is not null;
+  if v_trip is not null then return jsonb_build_object('match','trip','log_id',v_trip,'fecha',v_day); end if;
+  select count(*),min(log_id) into v_n,v_log from public.daily_logs d where d.driver_id=v_driver and d.voided_at is null and d.log_date=v_day;
+  return jsonb_build_object('match',case when v_n=1 then 'date' when v_n>1 then 'ambiguous' else 'none' end,'log_id',case when v_n=1 then v_log end,'fecha',v_day,'jornadas',v_n,'driver_id',v_driver);
+end $function$;
