@@ -67,7 +67,7 @@ test('el mes anterior va del día 1 al último día', () => {
 
 test('Combustible entra en el menú después de Mantenimiento, sólo para Administración y Supervisión', () => {
   const cc = fs.readFileSync('configuration-center.js', 'utf8'), js = fs.readFileSync('fuel-fleet-v1.js', 'utf8'), cfg = fs.readFileSync('config.js', 'utf8'), sw = fs.readFileSync('sw.js', 'utf8');
-  assert.match(cc, /camion, mantenimiento, combustible, remitos/);
+  assert.match(cc, /jornadas, mantenimiento, combustible, remitos/);
   assert.match(cc, /'nav-mantenimiento', 'nav-combustible', 'nav-remitos'/);
   assert.match(js, /rol\(\) === 'administracion' \|\| rol\(\) === 'supervision'/);
   assert.match(cfg, /\/fuel-fleet-v1\.js/);

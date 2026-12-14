@@ -177,6 +177,25 @@
       st.all = [];
     }
     st.cargando = false; pintar();
+    abrirPendiente();
+  }
+
+  /* Desde otra pantalla (detalle de una jornada) se pide abrir una carga puntual. */
+  var _pendiente = null;
+  function abrirPendiente() {
+    if (_pendiente == null || st.cargando) return;
+    var id = _pendiente; _pendiente = null;
+    var fila = screen() && screen().querySelector('[data-cbf-fila="' + id + '"]');
+    if (porId(id)) detalle(id, fila);
+  }
+  function abrirCarga(fuelId, fecha) {
+    if (fuelId == null) return;
+    var r = rango(), d = String(fecha || '').slice(0, 10);
+    // Si la carga es anterior al período elegido, se amplía desde esa fecha hasta hoy.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < r.desde) { st.periodo = 'otro'; st.desde = d; st.hasta = hoy(); }
+    st.camion = ''; st.chofer = ''; st.pago = ''; st.query = ''; st.tab = 'todas'; st.page = 1;
+    _pendiente = String(fuelId);
+    if (typeof global.goTo === 'function') global.goTo('combustible');
   }
 
   function calcularRinde(cargas) {
@@ -869,8 +888,8 @@
   function inject() {
     if (document.getElementById('screen-combustible')) return;
     var html = '<div class="nav-item" id="nav-combustible" onclick="goTo(\'combustible\')" style="display:none"><span class="nav-icon">' + NAV_ICON + '</span><span class="nav-label">Combustible</span></div>';
-    // En la barra de Administración va en el bloque de la flota: después de Mantenimiento, o de Camión.
-    var ancla = document.getElementById('nav-mantenimiento') || document.getElementById('nav-camion');
+    // En la barra de Administración va en el bloque de la flota, después de Mantenimiento.
+    var ancla = document.getElementById('nav-mantenimiento');
     var bottom = document.querySelector('.sidenav .nav-bottom');
     if (ancla && ancla.classList.contains('aux-top-nav')) {
       ancla.insertAdjacentHTML('afterend', html);
@@ -901,6 +920,7 @@
 
   global.AuxCombustibleFlota = {
     abrir: function () { if (typeof global.goTo === 'function') global.goTo('combustible'); },
+    abrirCarga: abrirCarga,
     recargar: cargar,
     _test: { sinCargar: sinCargar, dudosa: dudosa, motivos: motivos, totales: totales, rango: rango, st: st, resetMediana: function () { _mediana = null; } }
   };

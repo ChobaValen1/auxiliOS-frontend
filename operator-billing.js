@@ -13,6 +13,7 @@
     company: '',
     period: '',
     periodSel: { mode: 'all' },
+    limit: 100,
     base: '',
     serviceType: '',
     allRows: [],
@@ -268,11 +269,44 @@
     .sort((a, b) => String(a).localeCompare(String(b), 'es'))
     .map(value => ({ value, label: value }));
 
+  /* La búsqueda se hace sobre lo que ya se trajo (período y prestadora), sin volver a la
+     base: es instantánea aunque haya muchos servicios. Sin tildes ni mayúsculas, y cada
+     palabra tiene que aparecer en algún dato de la fila (código, orden, patente, cliente,
+     origen, destino, prestadora, base, tipo, peaje, concepto…). */
+  const fold = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+  const searchTextCache = new WeakMap();
+  function rowSearchText(row) {
+    let text = searchTextCache.get(row);
+    if (text !== undefined) return text;
+    const parts = [];
+    const walk = (value, key, depth) => {
+      if (value == null || depth > 2) return;
+      if (typeof value === 'string') { if (!UUID_RE.test(value) && !/_id$/.test(key)) parts.push(value); return; }
+      if (typeof value === 'number') { if (/(number|code|numero|orden)/i.test(key)) parts.push(String(value)); return; }
+      if (Array.isArray(value)) { value.forEach(item => walk(item, key, depth + 1)); return; }
+      if (typeof value === 'object') Object.keys(value).forEach(k => walk(value[k], k, depth + 1));
+    };
+    walk(row, '', 0);
+    text = fold(parts.join(' '));
+    searchTextCache.set(row, text);
+    return text;
+  }
+  function matchesSearch(row) {
+    const words = fold(S.search).trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = rowSearchText(row);
+    return words.every(word => text.includes(word));
+  }
+
   function applyLocalFilters() {
+    S.limit = PAGE_ROWS;   // al buscar o filtrar se vuelve a las primeras filas
     // S.rows queda en el orden elegido (ver sorterFor): así la tabla, el detalle (‹ ›) y el Excel van en el mismo orden.
-    S.rows = sortTab('services', S.allRows.filter(row => (!S.base || row.billing_base_name === S.base) && (!S.serviceType || row.service_name === S.serviceType)));
-    S.tollRows = S.allTollRows.filter(row => !S.base || row.billing_base_name === S.base);
-    S.extraRows = (S.allExtraRows || []).filter(row => !S.base || row.billing_base_name === S.base);
+    S.rows = sortTab('services', S.allRows.filter(row => (!S.base || row.billing_base_name === S.base) && (!S.serviceType || row.service_name === S.serviceType) && matchesSearch(row)));
+    S.tollRows = S.allTollRows.filter(row => (!S.base || row.billing_base_name === S.base) && matchesSearch(row));
+    S.extraRows = (S.allExtraRows || []).filter(row => (!S.base || row.billing_base_name === S.base) && matchesSearch(row));
+    S.privRows = (S.allPrivRows || []).filter(matchesSearch);
+    S.searchedFor = S.search;
     for (const id of [...S.selected]) if (!S.rows.some(row => String(row.service_id) === id)) S.selected.delete(id);
     for (const id of [...S.selectedTolls]) if (!S.tollRows.some(row => String(row.service_toll_id) === id)) S.selectedTolls.delete(id);
     const groups = excessGroups();
@@ -283,9 +317,20 @@
     return [S.search.trim(), S.company, S.periodSel.mode !== 'all', S.base, S.tab === 'services' && S.serviceType].filter(Boolean).length;
   }
 
+  /* «3 de 120» al lado del buscador: dice cuántos quedaron entre los cargados. */
+  function searchCountMarkup() {
+    if (!fold(S.search).trim()) return '';
+    const pairs = { tolls: [S.tollRows, S.allTollRows], extras: [S.extraRows, S.allExtraRows], private: [S.privRows, S.allPrivRows] };
+    const [rows, all] = pairs[S.tab] || [S.rows, S.allRows];
+    const shown = (rows || []).length;
+    return `<small class="ob-search-count${shown ? '' : ' is-empty'}" role="status">${shown ? `${shown} de ${(all || []).length}` : 'Sin resultados'}</small>`;
+  }
+
+
   function filtersMarkup() {
     const F = window.AuxFilters;
-    const searchInput = `<label class="auxf-search"><span aria-hidden="true">${ico('search')}</span><input class="ob-search" id="ob-search" type="search" autocomplete="off" placeholder="Buscar código, cliente, origen, destino…" value="${esc(S.search)}"></label>`;
+    const searchCount = searchCountMarkup();
+    const searchInput = `<label class="auxf-search${searchCount ? ' has-count' : ''}"><span aria-hidden="true">${ico('search')}</span><input class="ob-search" id="ob-search" type="search" autocomplete="off" placeholder="Buscar cliente, patente, orden, ruta…" value="${esc(S.search)}">${searchCount}</label>`;
     if (!F) return `${searchInput}<select class="ob-filter" id="ob-company-filter">${filterOptions().companies}</select>`;
     const companies = S.filters.companies.map(item => ({ value: String(item.company_id), label: item.company_name }));
     const bases = uniqueOptions([...S.allRows, ...S.allTollRows], 'billing_base_name');
@@ -732,7 +777,13 @@
     return `${sortMobile('services')}<div class="ob-table-wrap"><table class="ob-table ob-services-table"><thead><tr>
       <th class="ob-check"><input type="checkbox" data-ob-select-all ${allSelected ? 'checked' : ''} aria-label="Seleccionar todos"></th>
       ${headCells('services')}<th class="ob-actions"></th>
-      </tr></thead><tbody>${rowsSrv.map(rowMarkup).join('')}</tbody>${servicesFootMarkup(rowsSrv)}</table></div>`;
+      </tr></thead><tbody>${rowsSrv.slice(0, S.limit).map(rowMarkup).join('')}</tbody>${servicesFootMarkup(rowsSrv)}</table></div>${moreMarkup(rowsSrv.length)}`;
+  }
+
+  function moreMarkup(total) {
+    if (total <= S.limit) return '';
+    const next = Math.min(PAGE_ROWS, total - S.limit);
+    return `<div class="ob-more"><span>Mostrando ${S.limit} de ${total}</span><button type="button" class="ob-button" data-ob="more">Mostrar ${next} más</button></div>`;
   }
 
   /* Pie de la tabla: cuántos servicios hay, cuánto suman y cuántos tienen algo para revisar. */
@@ -775,7 +826,7 @@
     return `${sortMobile('tolls')}<div class="ob-table-wrap"><table class="ob-table"><thead><tr>
       <th class="ob-check"><input type="checkbox" data-ob-toll-select-all ${allSelected ? 'checked' : ''} aria-label="Seleccionar todos"></th>
       ${headCells('tolls')}
-      </tr></thead><tbody>${sortTab('tolls', S.tollRows).map(tollRowMarkup).join('')}</tbody></table></div>`;
+      </tr></thead><tbody>${sortTab('tolls', S.tollRows).slice(0, S.limit).map(tollRowMarkup).join('')}</tbody></table></div>${moreMarkup(S.tollRows.length)}`;
   }
 
   function tollRowMarkup(row) {
@@ -1043,13 +1094,25 @@
       ? ['data-ob-select', 'data-ob-toll-select', 'data-ob-excess-select', 'data-ob-extra-filter', 'data-ob-tab', 'data-ob']
         .map(name => active.hasAttribute(name) ? `[${name}="${CSS.escape(active.getAttribute(name))}"]` : '').find(Boolean)
       : '';
-    return { top: wrap?.scrollTop || 0, left: wrap?.scrollLeft || 0, focus: key || '', tab: S.tab };
+    // El buscador se redibuja con cada carga: se guarda dónde estaba el cursor para que
+    // se pueda seguir tipeando sin volver a tocar el campo.
+    const search = active && active.id === 'ob-search' && screen.contains(active)
+      ? { start: active.selectionStart, end: active.selectionEnd, dir: active.selectionDirection }
+      : null;
+    return { top: wrap?.scrollTop || 0, left: wrap?.scrollLeft || 0, focus: search ? '#ob-search' : (key || ''), search, tab: S.tab };
   }
   function restoreView(screen, view) {
     if (!view) return;
     const wrap = screen.querySelector('.ob-table-wrap');
     if (wrap && view.tab === S.tab) { wrap.scrollTop = view.top; wrap.scrollLeft = view.left; }
     if (view.focus) screen.querySelector(view.focus)?.focus({ preventScroll: true });
+    if (view.search) {
+      const input = screen.querySelector('#ob-search');
+      if (input && document.activeElement === input) {
+        const len = input.value.length;
+        try { input.setSelectionRange(Math.min(view.search.start ?? len, len), Math.min(view.search.end ?? len, len), view.search.dir || 'none'); } catch (_) { /* type=search sin selección */ }
+      }
+    }
   }
 
   /* Montos que cambian (selección, resumen) se deslizan del valor anterior al nuevo.
@@ -1124,18 +1187,32 @@
     return { data: v1.data.map(row => ({ ...row, line_key: row.excess_charge_id, invoiceable: false })), error: null };
   }
 
-  async function load() {
-    if (S.loading || !db() || !canRead()) return;
+  async function load(opts) {
+    if (!db() || !canRead()) return;
+    const force = !!(opts && opts.force);
+    // Si ya hay una carga en curso (por ejemplo, seguiste tipeando), se vuelve a buscar
+    // apenas termine, con lo último que escribiste.
+    if (S.loading) { S.reloadQueued = true; return; }
+    const bounds = window.AuxFilters ? window.AuxFilters.periodBounds(S.periodSel) : periodBounds(S.period);
+    const cacheKey = JSON.stringify([S.company || '', bounds.start || '', bounds.end || '']);
+    const hit = loadCache.get(cacheKey);
+    if (!force && hit && Date.now() - hit.at < CACHE_MS) {
+      Object.assign(S, hit.data);
+      applyLocalFilters();
+      render();
+      return;
+    }
+    if (force) loadCache.clear();
     S.loading = true;
+    S.reloadQueued = false;
     window.AuxiliosKmRounding?.load();
     render();
-    const bounds = window.AuxFilters ? window.AuxFilters.periodBounds(S.periodSel) : periodBounds(S.period);
     try {
       const [services, tolls, privs, extras] = await Promise.all([
-        db().rpc('list_operator_billing_services_v3_km_v1', { p_search: S.search || null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
-        db().rpc('list_operator_billing_tolls_v2', { p_search: S.search || null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
-        db().rpc('list_operator_billing_private_v1_km_v1', { p_search: S.search || null, p_period_start: bounds.start, p_period_end: bounds.end }),
-        loadExtras({ p_search: S.search || null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end })
+        db().rpc('list_operator_billing_services_v3_km_v1', { p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
+        db().rpc('list_operator_billing_tolls_v2', { p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end }),
+        db().rpc('list_operator_billing_private_v1_km_v1', { p_search: null, p_period_start: bounds.start, p_period_end: bounds.end }),
+        loadExtras({ p_search: null, p_company_id: S.company || null, p_period_start: bounds.start, p_period_end: bounds.end })
       ]);
       if (services.error) throw services.error;
       if (tolls.error) throw tolls.error;
@@ -1146,9 +1223,11 @@
       };
       S.allTollRows = Array.isArray(tolls.data?.rows) ? tolls.data.rows : [];
       // Particulares y Adicionales: si su consulta falla, el resto de Facturación sigue.
-      S.privRows = !privs.error && Array.isArray(privs.data) ? privs.data : [];
+      S.allPrivRows = !privs.error && Array.isArray(privs.data) ? privs.data : [];
       S.allExtraRows = !extras.error && Array.isArray(extras.data) ? extras.data : [];
       S.tollTotal = num(tolls.data?.total_amount);
+      loadCache.set(cacheKey, { at: Date.now(), data: { allRows: S.allRows, filters: S.filters, allTollRows: S.allTollRows, allPrivRows: S.allPrivRows, allExtraRows: S.allExtraRows, tollTotal: S.tollTotal } });
+      if (loadCache.size > 8) loadCache.delete(loadCache.keys().next().value);
       applyLocalFilters();
     } catch (error) {
       notify(error.message || 'No se pudo cargar Facturación', 'error');
@@ -1161,6 +1240,7 @@
     } finally {
       S.loading = false;
       render();
+      if (S.reloadQueued) { S.reloadQueued = false; load(); }
     }
   }
 
@@ -1346,7 +1426,7 @@
         data?.excess_count ? `${data.excess_count} excedentes` : ''
       ].filter(Boolean).join(' · ');
       notify(`${data?.invoice_number || 'Factura'} creada · ${created}`, 'success');
-      await load();
+      await load({ force: true });
       if (window.OperatorInvoices?.open) window.OperatorInvoices.open(data?.invoice_id || null);
     } catch (error) {
       notify(error.message || 'No se pudo crear la factura', 'error');
@@ -1370,7 +1450,7 @@
         if (error) throw error;
         S.rowAction = null;
         clearSelection();
-        await load();
+        await load({ force: true });
         confirmar('Cerrado sin factura', `${label} salió de Facturación.`);
       } catch (error) {
         if (S.rowAction) S.rowAction.busy = false;
@@ -1388,7 +1468,7 @@
       S.rowAction = null;
       S.detail = null;
       clearSelection();
-      await load();
+      await load({ force: true });
       // Se queda en Facturación: la acción se disparó desde una fila de esta
       // mesa, y mandarlo a Operaciones lo sacaba de donde estaba trabajando.
       confirmar(
@@ -1419,7 +1499,7 @@
     clearSelection();
     S.invoiceOpen = false;
     S.invoiceForm = null;
-    return load();
+    return load({ force: true });
   }
 
   function onInput(event) {
@@ -1436,7 +1516,24 @@
     if (event.target.id !== 'ob-search') return;
     S.search = event.target.value;
     clearTimeout(S.searchTimer);
-    S.searchTimer = setTimeout(clearAndLoad, 300);
+    if (event.isComposing) return;   // acentos/teclado del celular: se busca al terminar la letra
+    S.searchTimer = setTimeout(runSearch, SEARCH_DELAY_MS);
+  }
+
+  /* Se filtra cuando dejás de tipear un segundo (o al apretar Enter). No se vuelve a la
+     base: se filtra lo que ya está cargado. Si el texto no cambió, no se redibuja. */
+  const SEARCH_DELAY_MS = 1000;
+  // Para no dibujar miles de filas de una vez: se muestran de a PAGE_ROWS y el resto con «Mostrar más».
+  const PAGE_ROWS = 100;
+  // Lo ya traído de la base se guarda un rato: volver a un período/prestadora ya visto es instantáneo.
+  const CACHE_MS = 120000;
+  const loadCache = new Map();
+  function runSearch() {
+    clearTimeout(S.searchTimer);
+    S.searchTimer = null;
+    if (fold(S.search).trim() === fold(S.searchedFor).trim()) return;
+    applyLocalFilters();
+    render();
   }
 
   function onChange(event) {
@@ -1519,11 +1616,18 @@
     }
     if (action === 'add-related-excess') return addRelatedExcesses();
     if (action === 'refresh') return clearAndLoad();
+    if (action === 'more') {
+      const from = S.limit;
+      S.limit += PAGE_ROWS;
+      render();
+      screen.querySelectorAll('.ob-table tbody tr').forEach((tr, i) => { if (i >= from) tr.classList.add('ob-row-in'); });
+      return;
+    }
     if (action === 'clear-selection') { clearSelection(); return render(); }
     if (action === 'invoice-selection') return openInvoice();
     if (action === 'close-invoice') return closeInvoice();
     if (action === 'confirm-invoice') return createInvoice();
-    if (action === 'columns') return colsFor(S.tab).open(() => render());
+    if (action === 'columns') return colsFor(S.tab).open(() => render(), event.target.closest('[data-ob]'));
     if (action === 'close-detail') return closeDetail();
     if (action === 'map-expand') { const btn = event.target.closest('[data-service-id]'); if (btn) ensureRouteMap().then(srm => srm?.open?.(btn.dataset.serviceId, btn)); return; }
     if (action === 'detail-prev') return stepDetail(-1);
@@ -1538,6 +1642,10 @@
   function onKeydown(event) {
     const screen = document.getElementById('screen-facturacion');
     if (!screen?.classList.contains('active')) return;
+    if (event.target.id === 'ob-search' && !event.isComposing) {
+      if (event.key === 'Enter') { event.preventDefault(); runSearch(); return; }
+      if (event.key === 'Escape' && event.target.value) { event.preventDefault(); event.target.value = ''; S.search = ''; runSearch(); return; }
+    }
     const typing = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
     if (S.detail || S.detailLoading) {
       if (S.rowAction || S.invoiceOpen || typing) return;
