@@ -83,7 +83,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'peajes-v758-20261213';
+window.AUXILIOS_BUILD_ID = 'tablas-v759-20261214';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -255,6 +255,8 @@ async function loadSecondaryAuxiliosModules() {
   loadAuxiliosStyle('auxilios-maintenance-config-v1-css', '/maintenance-config-v1.css');
   // Combustible: todas las cargas de la flota en una pantalla propia.
   loadAuxiliosStyle('auxilios-fuel-fleet-v1-css', '/fuel-fleet-v1.css');
+  // Formato único de tablas (el de Facturación). Va último para quedar por encima de cada pantalla.
+  loadAuxiliosStyle('auxilios-tabla-ax-v1-css', '/ui/tabla-ax-v1.css');
   await Promise.all([
     loadAuxiliosModule('auxilios-empresas-v2', '/empresas-v2.js'),
     loadAuxiliosModule('auxilios-service-types-catalog-v2', '/service-types-catalog-v2.js'),

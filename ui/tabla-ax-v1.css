@@ -1,0 +1,209 @@
+/* ══ Formato único de tablas: el de Facturación (diseño «Obsidiana», PR #120/#131/#133) ══
+   Valentin (2026-12-14): «el mismo formato visual de la tabla de facturación a todas las demás tablas».
+   Sólo estilo: no cambia columnas, orden, datos ni comportamiento. En celular (≤720px) cada tabla
+   conserva sus tarjetas, así que esto aplica en escritorio.
+
+   La lista de tablas va en :is(). `html body` + los id de pantalla le ganan a las reglas viejas de cada
+   pantalla sin usar !important. Las reglas propias más específicas (columnas fijas, alertas de fila,
+   anchos de columna) siguen mandando. Para sumar una tabla nueva: agregarla a las tres listas. */
+
+@media (min-width: 721px) {
+  /* Tarjeta que envuelve la tabla: borde de luz, esquinas de 18px y un degradé apenas visible arriba. */
+  html body :is(
+    #screen-operaciones .os-table-wrap,
+    #screen-combustible .cbf-tablebox,
+    #screen-empresas.emp-v2 .empv2-list-table-wrap,
+    #screen-sueldos .pv-table-wrap,
+    #screen-facturas .oi-table-wrap,
+    #screen-remitos .rmx-table-card,
+    #screen-mantenimiento .mtto-table-wrap
+  ) {
+    border: 1px solid color-mix(in srgb, var(--ax-text) 9%, transparent);
+    border-radius: 18px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ax-text) 4%, var(--ax-surface-2)), var(--ax-surface-2) 120px);
+  }
+
+  /* Encabezado: alto 46px, mayúsculas chicas, fondo en degradé y filete ámbar abajo. */
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-remitos .rqc-table,
+    #screen-registro .data-table,
+    #screen-camion .fcv-table,
+    #screen-mantenimiento .mtto-table,
+    #screen-peajes .tm-table,
+    #screen-config-service-types .st2-table,
+    #screen-historial-sistema .aux-history-table,
+    #screen-dashboard .rsm-tabla,
+    #modal-settings .usr-table,
+    #modal-settings .cfg-rend-table
+  ) > thead > tr > th {
+    height: 46px;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--ax-accent) 28%, var(--ax-border));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--ax-text) 6%, var(--ax-surface)), var(--ax-surface));
+    color: var(--ax-text-3);
+    font: var(--ax-fw-semibold) var(--ax-fs-xs) / 1.25 var(--ax-font);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
+
+  /* Filas: aire de 15px, letra chica, separador fino; el dato en semibold y el detalle gris debajo. */
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-remitos .rqc-table,
+    #screen-registro .data-table,
+    #screen-camion .fcv-table,
+    #screen-mantenimiento .mtto-table,
+    #screen-peajes .tm-table,
+    #screen-config-service-types .st2-table,
+    #screen-historial-sistema .aux-history-table,
+    #screen-dashboard .rsm-tabla,
+    #modal-settings .usr-table,
+    #modal-settings .cfg-rend-table
+  ) > tbody > tr > td {
+    padding-top: 15px;
+    padding-bottom: 15px;
+    border-top: 0;
+    border-bottom: 1px solid var(--ax-border);
+    color: var(--ax-text);
+    font-size: var(--ax-fs-sm);
+    vertical-align: middle;
+  }
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-remitos .rqc-table,
+    #screen-registro .data-table,
+    #screen-camion .fcv-table,
+    #screen-mantenimiento .mtto-table,
+    #screen-peajes .tm-table,
+    #screen-config-service-types .st2-table,
+    #screen-historial-sistema .aux-history-table,
+    #screen-dashboard .rsm-tabla,
+    #modal-settings .usr-table,
+    #modal-settings .cfg-rend-table
+  ) > tbody > tr:last-child > td { border-bottom: 0; }
+
+  /* Fila: sin fondo propio (se ve la tarjeta); al pasar el mouse, un velo claro y la barra ámbar a la izquierda. */
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-remitos .rqc-table,
+    #screen-registro .data-table,
+    #screen-camion .fcv-table,
+    #screen-mantenimiento .mtto-table,
+    #screen-peajes .tm-table,
+    #screen-config-service-types .st2-table,
+    #screen-historial-sistema .aux-history-table,
+    #screen-dashboard .rsm-tabla,
+    #modal-settings .usr-table,
+    #modal-settings .cfg-rend-table
+  ) > tbody > tr {
+    background: transparent;
+    transition: background var(--ax-dur-fast) var(--ax-ease), box-shadow var(--ax-dur) var(--ax-ease);
+  }
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-remitos .rqc-table,
+    #screen-registro .data-table,
+    #screen-camion .fcv-table,
+    #screen-mantenimiento .mtto-table,
+    #screen-peajes .tm-table,
+    #screen-config-service-types .st2-table,
+    #screen-historial-sistema .aux-history-table,
+    #screen-dashboard .rsm-tabla,
+    #modal-settings .usr-table,
+    #modal-settings .cfg-rend-table
+  ) > tbody > tr:hover {
+    background: color-mix(in srgb, var(--ax-text) 5%, transparent);
+    box-shadow: inset 3px 0 0 var(--ax-accent);
+  }
+  /* Servicios/Historial: la primera columna queda fija al correr la tabla de costado, así que necesita fondo
+     opaco (si no, se ve el texto de abajo). Lleva el mismo tono que la fila y, al pasar el mouse, la barra ámbar
+     salvo que la fila ya avise algo con su propio color. */
+  html body #screen-operaciones .os-table-wrap { background: var(--ax-surface-2); }
+  html body #screen-operaciones .os-table > tbody > tr > td:first-child { background: var(--ax-surface-2); }
+  html body #screen-operaciones .os-table > tbody > tr:hover > td:first-child { background: color-mix(in srgb, var(--ax-text) 5%, var(--ax-surface-2)); }
+  html body #screen-operaciones .os-table > tbody > tr:hover:not([class*="os-alert-"]):not(.os-remito-awaiting-review) > td:first-child { box-shadow: inset 3px 0 0 var(--ax-accent); }
+
+  /* La barra del hover es la de la fila: la que una celda ya pinta para avisar algo (arribado, atrasado, ticket
+     dudoso) queda por encima y no se pierde. */
+  html body :is(#screen-combustible .cbf-table) > tbody > tr:hover > td:first-child { box-shadow: none; }
+  html body :is(#screen-combustible .cbf-table) > tbody > tr.is-bad:hover > td:first-child { box-shadow: inset 3px 0 0 var(--ax-danger); }
+
+  /* Tipografía de las celdas, igual que Facturación. */
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-registro .data-table,
+    #screen-camion .fcv-table,
+    #screen-mantenimiento .mtto-table,
+    #screen-dashboard .rsm-tabla
+  ) > tbody > tr > td small:not([class]) { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+
+  /* Prestadoras: el contacto tenía letra de 9px; pasa al par dato + detalle gris de Facturación. */
+  html body #screen-empresas.emp-v2 .empv2-list-contact span { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+  html body #screen-empresas.emp-v2 .empv2-list-contact span:first-child { color: var(--ax-text); font-size: var(--ax-fs-sm); }
+
+  /* Pie de totales (Sueldos, Resumen): el mismo pie ámbar que Facturación. */
+  html body :is(
+    #screen-sueldos .pv-table,
+    #screen-dashboard .rsm-tabla,
+    #screen-facturas .oi-table
+  ) > tfoot > tr > td {
+    border-top: 1px solid color-mix(in srgb, var(--ax-accent) 40%, var(--ax-border));
+    background: color-mix(in srgb, var(--ax-accent) 9%, var(--ax-surface));
+  }
+}
+
+/* Fondo claro: el mismo gris de Facturación detrás de cada pantalla con tabla, para que la tarjeta despegue. */
+:root[data-theme="light"] body:is(
+  :has(#screen-combustible.active),
+  :has(#screen-empresas.active),
+  :has(#screen-sueldos.active),
+  :has(#screen-facturas.active),
+  :has(#screen-remitos.active),
+  :has(#screen-registro.active),
+  :has(#screen-mantenimiento.active)
+) { background: color-mix(in srgb, var(--ax-bg) 93%, var(--ax-text)); }
+
+@media (prefers-reduced-motion: reduce) {
+  html body :is(
+    #screen-operaciones .os-table,
+    #screen-combustible .cbf-table,
+    #screen-empresas.emp-v2 .empv2-table,
+    #screen-sueldos .pv-table,
+    #screen-facturas .oi-table,
+    #screen-remitos .rmx-table,
+    #screen-mantenimiento .mtto-table
+  ) > tbody > tr { transition: none; }
+}
