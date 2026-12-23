@@ -4655,6 +4655,7 @@ function _fuelTicketEstado() {
   if (hint) hint.textContent = file
     ? 'La foto se guarda con la carga'
     : (navigator.onLine ? 'Sin ticket no se puede guardar · leemos litros, precio y km' : 'Sin señal: sacá la foto igual, se sube cuando vuelva');
+  if (typeof window !== 'undefined') window.AuxLectura?.ticket(file, _fuelBusy === 'scan');
 }
 
 // El ticket que se sube: la versión liviana en JPEG (la misma que se lee). La original (2 a 5 MB) sólo
@@ -4944,7 +4945,7 @@ async function abrirCamaraTicket() {
   if (_fuelBusy) return;
   const delTelefono = () => document.getElementById('cb-ticket-input').click();
   if (!window.AuxCamara?.disponible()) { delTelefono(); return; }
-  const foto = await window.AuxCamara.abrir({ alTelefono: delTelefono, alGaleria: () => document.getElementById('cb-ticket-galeria').click() });
+  const foto = await window.AuxCamara.abrir({ destino: document.getElementById('cb-scan-btn').firstElementChild, alTelefono: delTelefono, alGaleria: () => document.getElementById('cb-ticket-galeria').click() });
   if (foto && document.getElementById('modal-combustible')?.classList.contains('open')) await leerTicketCombustible({ files: [foto], value: '' });
 }
 
@@ -7380,7 +7381,7 @@ function restablecerFotoOdometro(pre) {
   const icon = document.getElementById(pre + '-foto-icon');
   if (status) status.textContent = 'Tomar o subir foto';
   if (hint) hint.textContent = 'Que se vea el kilometraje completo.';
-  if (icon) icon.innerHTML = '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#upload"/></svg>';
+  if (icon) icon.innerHTML = '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#camera"/></svg>';
 }
 function actualizarReferenciaCamionJornada(pre, camion) {
   const modelo = document.getElementById(pre + '-camion-modelo');
@@ -10392,7 +10393,6 @@ async function procesarFotoConIA(event, contexto) {
             if (inputKmReal) inputKmReal.value = kmDetectado;
 
             if (btnConfirmar) btnConfirmar.disabled = false;
-            toast('Odómetro validado', 'success');
             return;
         }
 
@@ -10419,7 +10419,7 @@ async function procesarFotoConIA(event, contexto) {
             kmResult.style.background   = 'rgba(239,68,68,0.08)';
             kmResult.style.border       = '2px solid rgba(239,68,68,0.4)';
             kmResult.style.borderRadius = '10px';
-            if (kmStatusLbl) { kmStatusLbl.textContent = '⚠ ANOMALÍA DETECTADA'; kmStatusLbl.style.color = '#ef4444'; }
+            if (kmStatusLbl) { kmStatusLbl.textContent = '⚠ Revisá el kilometraje'; kmStatusLbl.style.color = '#ef4444'; }
             if (kmNumber)    { kmNumber.textContent = kmDetectado.toLocaleString('es-AR'); kmNumber.style.color = '#ef4444'; }
             const diff = kmDetectado - kmBaseReferencia;
             if (kmDiffEl)    { kmDiffEl.textContent = `KM inicio: ${kmBaseReferencia.toLocaleString('es-AR')} · Diferencia: ${diff.toLocaleString('es-AR')} km`; kmDiffEl.style.color = '#ef4444'; }
@@ -10431,7 +10431,7 @@ async function procesarFotoConIA(event, contexto) {
             kmResult.style.background   = 'rgba(16,185,129,0.08)';
             kmResult.style.border       = '2px solid rgba(16,185,129,0.4)';
             kmResult.style.borderRadius = '10px';
-            if (kmStatusLbl) { kmStatusLbl.textContent = '✓ LECTURA CONFIRMADA'; kmStatusLbl.style.color = '#10b981'; }
+            if (kmStatusLbl) { kmStatusLbl.textContent = '✓ Leído de tu foto'; kmStatusLbl.style.color = '#10b981'; }
             if (kmNumber)    { kmNumber.textContent = kmDetectado.toLocaleString('es-AR'); kmNumber.style.color = '#10b981'; }
             if (kmDiffEl)    { kmDiffEl.textContent = `+${difKm.toLocaleString('es-AR')} km recorridos hoy`; kmDiffEl.style.color = '#10b981'; }
             if (excSection)  excSection.style.display = 'none';
@@ -10440,7 +10440,7 @@ async function procesarFotoConIA(event, contexto) {
 
         if (inputKmReal) inputKmReal.value = kmDetectado;
 
-        toast(esAnomalía ? 'Anomalía detectada — verificá el odómetro' : 'Odómetro validado', esAnomalía ? 'error' : 'success');
+        // Sin aviso flotante: el resultado ya está a la vista y el aviso tapaba el botón.
 
     } catch (error) {
         // 5. ERROR: Manejo visual
@@ -10460,7 +10460,6 @@ async function procesarFotoConIA(event, contexto) {
         fotoStatusTxt.textContent = 'No se pudo analizar la foto';
         fotoStatusTxt.style.color = 'var(--amber)';
         if (btnConfirmar) btnConfirmar.disabled = false;
-        toast('No se pudo analizar la foto. Ingresá los kilómetros manualmente.', 'info');
     }
 }
 

@@ -7,6 +7,8 @@
   const ESPERA_MS = 12000; // sin respuesta de la cámara (o del permiso): se ofrecen las otras opciones
   const LADO_MAX = 2000;
   const ICONO_LUZ = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 5 14h6l-1 8 8-12h-6l1-8Z"/></svg>';
+  const ICONO_GALERIA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/></svg>';
+  const ICONO_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   let abierta = null;
 
   function disponible() {
@@ -21,19 +23,20 @@
 
   // Devuelve el File de la foto, o null si se cerró. alTelefono y alGaleria se llaman dentro del toque
   // del chofer, porque el navegador sólo deja abrir el selector de archivos en respuesta a un toque.
-  function abrir({ titulo = 'Foto del ticket', guia = 'Que se vea el ticket entero y con luz', nombre = 'ticket.jpg', alTelefono, alGaleria } = {}) {
+  // forma: 'alto' (ticket) o 'ancho' (tablero). destino: elemento del formulario al que va la foto.
+  function abrir({ titulo = 'Foto del ticket', guia = 'Que se vea el ticket entero y con luz', nombre = 'ticket.jpg', forma = 'alto', destino = null, alTelefono, alGaleria } = {}) {
     if (abierta) return abierta;
     const doc = global.document;
     abierta = new Promise(resolve => {
       const raiz = doc.createElement('div');
-      raiz.className = 'tcam';
+      raiz.className = 'tcam'; raiz.dataset.forma = forma;
       raiz.setAttribute('role', 'dialog');
       raiz.setAttribute('aria-modal', 'true');
       raiz.setAttribute('aria-label', titulo);
       raiz.innerHTML = `
-        <div class="tcam-top"><strong></strong><button type="button" class="tcam-x" data-t="cerrar" aria-label="Cerrar la cámara">×</button></div>
-        <div class="tcam-vista"><video playsinline muted autoplay></video><img hidden><p class="tcam-guia" role="status" aria-live="polite"></p></div>
-        <div class="tcam-pie" data-modo="camara"><button type="button" class="tcam-sec" data-t="galeria">Galería</button><button type="button" class="tcam-foto" data-t="sacar" aria-label="Sacar la foto" disabled></button><button type="button" class="tcam-sec tcam-luz" data-t="luz" aria-pressed="false" hidden>${ICONO_LUZ}Luz</button></div>
+        <div class="tcam-top"><strong></strong><button type="button" class="tcam-x" data-t="cerrar" aria-label="Cerrar la cámara">${ICONO_X}</button></div>
+        <div class="tcam-vista"><video playsinline muted autoplay></video><img hidden><div class="tcam-marco" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="tcam-destello" aria-hidden="true"></div><p class="tcam-guia" role="status" aria-live="polite"></p></div>
+        <div class="tcam-pie" data-modo="camara"><button type="button" class="tcam-sec" data-t="galeria">${ICONO_GALERIA}Galería</button><button type="button" class="tcam-foto" data-t="sacar" aria-label="Sacar la foto" disabled></button><button type="button" class="tcam-sec tcam-luz" data-t="luz" aria-pressed="false" hidden>${ICONO_LUZ}Luz</button></div>
         <div class="tcam-pie" data-modo="revisar" hidden><button type="button" class="btn btn-ghost" data-t="repetir">Repetir</button><button type="button" class="btn btn-primary" data-t="usar">Usar esta foto</button></div>
         <div class="tcam-pie tcam-otras" data-modo="error" hidden><button type="button" class="btn btn-primary" data-t="telefono">Usar la cámara del teléfono</button><button type="button" class="btn btn-ghost" data-t="galeria">Elegir una foto de la galería</button></div>`;
       const $ = sel => raiz.querySelector(sel);
@@ -42,7 +45,7 @@
       let stream = null, pedido = 0, foto = null, url = '', modo = 'camara', cerrada = false;
 
       const soltar = s => s?.getTracks().forEach(t => t.stop());
-      function apagar() { pedido++; soltar(stream); stream = null; video.srcObject = null; disparo.disabled = true; luz.hidden = true; }
+      function apagar() { pedido++; soltar(stream); stream = null; video.srcObject = null; disparo.disabled = true; luz.hidden = true; delete raiz.dataset.lista; delete raiz.dataset.saca; }
       function borrarFoto() { if (url) URL.revokeObjectURL(url); url = ''; foto = null; img.removeAttribute('src'); }
       function poner(nuevo, texto) {
         modo = nuevo;
@@ -69,7 +72,7 @@
           pista.addEventListener('ended', () => { if (n === pedido && !doc.hidden) fallo(new Error('la cámara se cortó')); });
           if (puede.focusMode?.includes?.('continuous')) pista.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
           luz.hidden = !puede.torch; luz.setAttribute('aria-pressed', 'false');
-          aviso.textContent = guia; disparo.disabled = false; disparo.focus({ preventScroll: true });
+          aviso.textContent = guia; disparo.disabled = false; raiz.dataset.lista = ''; disparo.focus({ preventScroll: true });
         } catch (error) { if (n === pedido) fallo(error); }
         finally { clearTimeout(reloj); }
       }
@@ -79,11 +82,15 @@
         const w = video.videoWidth, h = video.videoHeight;
         if (!stream || !w || !h) return;
         const n = pedido, escala = Math.min(1, LADO_MAX / Math.max(w, h)), lienzo = doc.createElement('canvas');
-        disparo.disabled = true;
+        disparo.disabled = true; raiz.dataset.saca = '';
+        const animado = new Promise(ok => setTimeout(ok, 260)); // se ve el disparo antes de pasar a revisar
+        global.navigator.vibrate?.(15);
         lienzo.width = Math.round(w * escala); lienzo.height = Math.round(h * escala);
         lienzo.getContext('2d').drawImage(video, 0, 0, lienzo.width, lienzo.height);
+        video.pause(); // queda congelada en lo que se sacó
         const blob = await new Promise(ok => lienzo.toBlob(ok, 'image/jpeg', 0.92));
         lienzo.width = lienzo.height = 0; // libera la memoria ya
+        await animado;
         if (n !== pedido) return;
         if (!blob) { fallo(new Error('no se pudo guardar la foto')); return; }
         apagar();
@@ -102,6 +109,7 @@
       function cerrar(resultado, desdeAtras) {
         if (cerrada) return;
         cerrada = true;
+        if (resultado) global.AuxLectura?.volar(resultado, img.getBoundingClientRect(), destino);
         apagar(); borrarFoto();
         doc.removeEventListener('visibilitychange', alVolver);
         doc.removeEventListener('keydown', alTeclear, true);

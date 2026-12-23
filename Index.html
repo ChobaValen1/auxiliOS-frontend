@@ -120,6 +120,7 @@
 <script src="driver-summary-v1.js?v=combustible-v759-20261223" defer></script>
 <link rel="stylesheet" href="/fuel-tickets-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/ticket-camera-v1.css?v=combustible-v759-20261223">
+<link rel="stylesheet" href="/lectura-foto-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/outsourced-providers-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/outsourced-service-cost-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/operator-service-chain-v1.css?v=combustible-v759-20261223">
@@ -408,7 +409,7 @@
           <label class="dkm-photo-label">
             <input class="dkm-photo-input" type="file" id="cj-foto-km" accept="image/*" aria-label="Tomar o subir foto del odómetro final" aria-describedby="cj-foto-hint" onclick="AuxJornadaFoto.tocar(event,'cierre')" onchange="AuxJornadaFoto.leer(event,'cierre')">
             <div id="cj-foto-box" class="photo-upload dkm-photo-action">
-              <div id="cj-foto-icon" class="dkm-photo-icon" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#upload"/></svg></div>
+              <div id="cj-foto-icon" class="dkm-photo-icon" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#camera"/></svg></div>
               <div id="cj-foto-status">Tomar o subir foto</div>
             </div>
           </label>
@@ -554,7 +555,7 @@
           <label class="dkm-photo-label">
             <input class="dkm-photo-input" type="file" id="nj-foto-km" accept="image/*" aria-label="Tomar o subir foto del odómetro inicial" aria-describedby="nj-foto-hint" onclick="AuxJornadaFoto.tocar(event,'inicio')" onchange="AuxJornadaFoto.leer(event,'inicio')">
             <div id="nj-foto-box" class="photo-upload dkm-photo-action">
-              <div id="nj-foto-icon" class="dkm-photo-icon" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#upload"/></svg></div>
+              <div id="nj-foto-icon" class="dkm-photo-icon" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#camera"/></svg></div>
               <div id="nj-foto-status">Tomar o subir foto</div>
             </div>
           </label>
@@ -563,7 +564,7 @@
 
         <!-- Estado: resultado IA (oculto hasta que IA lee) -->
         <div id="nj-km-result" style="display:none;border-radius:10px;padding:18px 16px;text-align:center;margin-bottom:8px;background:rgba(16,185,129,0.08);border:2px solid rgba(16,185,129,0.4)">
-          <div id="nj-km-status-label" style="font-size:10px;font-weight:800;letter-spacing:0.5px;margin-bottom:4px;color:#10b981">✓ LECTURA CONFIRMADA</div>
+          <div id="nj-km-status-label" style="font-size:10px;font-weight:800;letter-spacing:0.5px;margin-bottom:4px;color:#10b981">✓ Leído de tu foto</div>
           <div id="nj-km-number" style="font-size:52px;font-weight:800;line-height:1;font-family:'DM Mono','Courier New',monospace;letter-spacing:-1px;color:#10b981"></div>
           <div style="font-size:13px;opacity:0.7;margin-top:2px">kilómetros</div>
           <div id="nj-km-diff" style="font-size:12px;margin-top:8px"></div>
@@ -3824,6 +3825,7 @@
 <script src="/fuel-admin-editor.js"></script>
 <script src="/fuel-numbers-v1.js?v=combustible-v759-20261223"></script>
 <script src="/fuel-tickets-v1.js?v=combustible-v759-20261223"></script>
+<script src="/lectura-foto-v1.js?v=combustible-v759-20261223"></script>
 <script src="/ticket-camera-v1.js?v=combustible-v759-20261223"></script>
 <script src="/jornada-foto-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-providers-v1.js?v=combustible-v759-20261223"></script>

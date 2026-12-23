@@ -48,6 +48,7 @@
   // La llama closeModal: el formulario se cierra al guardar o con la X, y ahí el borrador ya no sirve.
   function borrar() {
     clave = null; leyendo = false;
+    Object.values(FORMULARIOS).forEach(f => global.AuxLectura?.odometro(f.pre, null));
     try { localStorage.removeItem(CLAVE); } catch (e) { /* no crítico */ }
     if (typeof obCacheSet === 'function') void obCacheSet(CLAVE_FOTO, null);
   }
@@ -60,9 +61,20 @@
     if (ctx === 'inicio' && !jornadaSeleccionada) return procesarFotoConIA(event, ctx); // avisa que falta el camión
     leyendo = true;
     guardar(ctx, { foto });
-    const mia = clave;
+    const mia = clave, { pre, km } = FORMULARIOS[ctx];
+    global.AuxLectura?.odometro(pre, foto, true);
     try { await procesarFotoConIA(event, ctx); }
-    finally { if (mia === clave) { leyendo = false; guardar(ctx); } }
+    finally {
+      if (mia === clave) {
+        leyendo = false; guardar(ctx);
+        global.AuxLectura?.odometro(pre, foto, false);
+        const leido = parseInt($(km)?.value), antes = parseInt(ctx === 'inicio' ? jornadaSeleccionada?.current_km : jornadaParaCerrar?.km_inicio);
+        if ($(pre + '-km-result')?.style.display === 'block') {
+          $(pre + '-foto-status').textContent = 'Foto guardada'; // si no, el estado seguía en «Leyendo el tablero…»
+          global.AuxLectura?.tambores($(pre + '-km-number'), antes, leido, leido < antes);
+        }
+      }
+    }
   }
 
   // Toque en «Tomar o subir foto». Fuera de la app de los choferes sigue el selector de archivos.
@@ -80,6 +92,7 @@
     void (async () => {
       const foto = await global.AuxCamara.abrir({
         titulo: 'Odómetro ' + FORMULARIOS[ctx].momento, guia: 'Que se vea el kilometraje completo', nombre: 'odometro.jpg',
+        forma: 'ancho', destino: $(FORMULARIOS[ctx].pre + '-foto-box'),
         alTelefono: () => elegir(true), alGaleria: () => elegir(false),
       });
       if (foto && abierto(ctx)) await leer({ target: { files: [foto], value: '' } }, ctx);
@@ -125,6 +138,7 @@
     if (horas && b.horas) { horas.value = b.horas; onHorasInput(f.pre); }
     const estado = $(f.pre + '-foto-status');
     if (estado) estado.textContent = 'Foto guardada. Tocá para cambiarla';
+    if (archivo) global.AuxLectura?.odometro(f.pre, archivo, false);
     avisar(f.pre, 'La app se reinició, pero recuperamos la foto y lo que habías cargado. Revisá los kilómetros y seguí.');
     guardar(b.ctx);
   }

@@ -31,7 +31,11 @@ const cabe=async(pg,ctx,w,h)=>{const r=await pg.evaluate(id=>{const m=document.q
 await Promise.all(['inicio','cierre'].flatMap(ctx=>{const {pre,km}=F[ctx];return[
  ...[[390,844],[360,740]].map(async([w,h])=>{const pg=await abrir(ctx,{w,h});await pg.mouse.click(w/2,4);assert.ok(await abierto(pg,ctx),'un toque afuera no lo cierra');
   await pg.click(caja(ctx));await lista(pg);await pg.waitForTimeout(700);assert.match(await pg.textContent('.tcam-top strong'),ctx==='inicio'?/inicial/:/final/);await pg.screenshot({path:`${out}/${ctx}-camara-${w}.png`});
-  await sacar(pg);await pg.waitForFunction(id=>document.getElementById(id).value==='29990',km);await cabe(pg,ctx,w,h);await pg.screenshot({path:`${out}/${ctx}-leido-${w}.png`});
+  await sacar(pg);await pg.waitForFunction(id=>document.getElementById(id).value==='29990',km);await pg.waitForTimeout(1900);await cabe(pg,ctx,w,h);
+  const odo=await pg.evaluate(({pre,km})=>{const r=document.querySelector(`#${pre}-km-result .lf-odo`).getBoundingClientRect(),c=document.getElementById(km).closest('.modal-body').getBoundingClientRect();
+   const cifras=[...document.querySelectorAll(`#${pre}-km-result .lf-tambor`)].map(t=>{const m=t.getBoundingClientRect(),y=m.top+m.height/2;return[...t.querySelectorAll('i')].find(i=>{const q=i.getBoundingClientRect();return q.top<=y&&q.bottom>y})?.textContent}).join('');
+   return{cifras,visto:r.top>=c.top&&r.bottom<=c.bottom&&r.left>=c.left&&r.right<=c.right,vuelo:document.querySelectorAll('.lf-vuelo').length,estado:document.querySelector(`#${pre}-foto-status`).textContent}},{pre,km});
+  assert.deepEqual(odo,{cifras:'029990',visto:true,vuelo:0,estado:'Foto guardada'});await pg.screenshot({path:`${out}/${ctx}-leido-${w}.png`});
   await pg.waitForTimeout(200);await reiniciar(pg,ctx);assert.ok(await abierto(pg,ctx),'vuelve a abrirse');assert.equal(await pg.inputValue('#'+km),'29990');assert.match(await pg.textContent(`#${pre}-foto-hint`),/recuperamos/);await cabe(pg,ctx,w,h);await pg.screenshot({path:`${out}/${ctx}-recuperado-${w}.png`});
   await pg.click(confirmar(ctx));await pg.waitForFunction(()=>__guardado.length===1);const g=await pg.evaluate(()=>__guardado[0]);
   assert.equal(g.kmInicioOrigen||g.kmFinalOrigen,'ia');assert.match(g.fotoKmInicio||g.fotoKmFinal,/^https/);await pg.waitForTimeout(300);assert.equal(await abierto(pg,ctx),false);
