@@ -26,7 +26,8 @@ test('la RPC de combustible valida jornada, importes, pago e idempotencia', () =
   assert.match(migration, /v_payment not in/);
   assert.match(migration, /already_saved/);
   assert.match(migration, /created_at_device = v_created_at_device/);
-  assert.match(sigma, /diferenciaDias <= 7/);
+  assert.match(sigma, /dias >= 0 && dias <= 60/, 'la fecha leída no puede ser futura ni muy vieja');
+  assert.match(sigma, /if \(fecha > _fuelHoy\(\)\)/);
   assert.match(sigma, /created_at_device: new Date\(\)\.toISOString\(\)/);
 });
 

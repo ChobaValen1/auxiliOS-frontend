@@ -355,6 +355,8 @@ async function inicializarApp() {
   const rol = PERFIL_USUARIO?.roles?.name;
   if (rol === 'chofer') {
     await _hidratarSesionChofer();
+    // Si el teléfono cerró la app en medio de una carga de combustible o de una jornada, se retoma donde quedó.
+    if (window.AuxJornadaFoto) void window.AuxJornadaFoto.retomar();
     return;
   }
   await _finalizarInicializacion();
@@ -2167,9 +2169,16 @@ async function cargarCombustible(truckId, opciones = {}) {
   }
 }
 
-async function registrarCombustible(datos) {
+async function registrarCombustible(datos, { limiteMs = 0 } = {}) {
+  let corte = null;
   try {
-    const { data, error } = await _db.rpc('create_driver_fuel_record_v1', { p_payload: datos });
+    let pedido = _db.rpc('create_driver_fuel_record_v1', { p_payload: datos });
+    if (limiteMs && typeof pedido.abortSignal === 'function') {
+      const control = new AbortController();
+      corte = setTimeout(() => control.abort(), limiteMs);
+      pedido = pedido.abortSignal(control.signal);
+    }
+    const { data, error } = await pedido;
     if (error) {
       console.error('[Combustible] Error al insertar:', error.message);
       // Error de validación/DB → no tiene sentido reintentar
@@ -2180,7 +2189,7 @@ async function registrarCombustible(datos) {
     // Error de red/conexión → se puede reintentar
     console.error('[Combustible] Error de red:', err);
     return { ok: false, isValidation: false, errorMsg: err.message };
-  }
+  } finally { clearTimeout(corte); }
 }
 
 // ── PLANES & SERVICES ────────────────────────

@@ -15,12 +15,12 @@ for(const uploadFails of [false,true])test('OCR failure retains '+(uploadFails?'
   const nodes=new Map();
   const get=id=>{if(!nodes.has(id))nodes.set(id,{style:{},textContent:'',value:'',disabled:false});return nodes.get(id);};
   const file={name:'odometro.jpg'};
-  const c=vm.createContext({document:{getElementById:get},navigator:{onLine:true},jornadaParaCerrar:{km_inicio:100},toast(){},console,
+  const c=vm.createContext({document:{getElementById:get},navigator:{onLine:true},jornadaParaCerrar:{km_inicio:100},toast(){},console,setTimeout,clearTimeout,
     subirFotoOdometro:async()=>{if(uploadFails)throw Error('offline');return 'https://example.test/photo.jpg';},
     llamarIA_Real:async()=>({success:false}),
     // Camión sin horómetro: el bloque de horas no participa.
     _horasNecesitaInicio:()=>false,_horasNecesitaCierre:()=>false,_horasReferencia:()=>null,_horasDesdeIA(){}});
-  vm.runInContext('let fotoKmFinal=null,kmIaFinal=null,kmOrigenFinal=null,horasIaInicio=null,horasOrigenInicio=null,horasIaFinal=null,horasOrigenFinal=null;'+fn('procesarFotoConIA'),c);
+  vm.runInContext('let fotoKmFinal=null,kmIaFinal=null,kmOrigenFinal=null,horasIaInicio=null,horasOrigenInicio=null,horasIaFinal=null,horasOrigenFinal=null;'+fn('_conLimite')+fn('procesarFotoConIA'),c);
   await c.procesarFotoConIA({target:{files:[file]}},'cierre');
   assert.equal(vm.runInContext('fotoKmFinal',c),uploadFails?file:'https://example.test/photo.jpg');
   assert.equal(vm.runInContext('kmOrigenFinal',c),'manual_ia_fallo');
