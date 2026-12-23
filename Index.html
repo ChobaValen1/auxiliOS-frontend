@@ -119,6 +119,7 @@
 <script src="dashboard-flota-v1.js?v=combustible-v759-20261223" defer></script>
 <script src="driver-summary-v1.js?v=combustible-v759-20261223" defer></script>
 <link rel="stylesheet" href="/fuel-tickets-v1.css?v=combustible-v759-20261223">
+<link rel="stylesheet" href="/ticket-camera-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/outsourced-providers-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/outsourced-service-cost-v1.css?v=combustible-v759-20261223">
 <link rel="stylesheet" href="/operator-service-chain-v1.css?v=combustible-v759-20261223">
@@ -198,7 +199,7 @@
    <div class="fuel-context"><strong id="cb-camion-info" title="Camión de la jornada">—</strong><label class="fuel-date" for="cb-fecha"><span class="sr-only">Fecha de la carga</span><input class="form-input" id="cb-fecha" type="date" aria-label="Fecha de la carga"></label></div>
    <input type="file" id="cb-ticket-input" accept="image/*" capture="environment" hidden onchange="leerTicketCombustible(this)">
    <input type="file" id="cb-ticket-galeria" accept="image/*" hidden onchange="leerTicketCombustible(this)">
-   <button id="cb-scan-btn" class="fuel-scan" onclick="document.getElementById('cb-ticket-input').click()"><span aria-hidden="true"><svg class="fuel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 10 2h4l2 3h4v15H4V5Z"/><circle cx="12" cy="12" r="4"/></svg></span><span><strong id="cb-scan-label">Escanear ticket</strong><small id="cb-scan-hint">Sin ticket no se puede guardar · leemos litros, precio y km</small></span></button>
+   <button id="cb-scan-btn" class="fuel-scan" onclick="abrirCamaraTicket()"><span aria-hidden="true"><svg class="fuel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5 10 2h4l2 3h4v15H4V5Z"/><circle cx="12" cy="12" r="4"/></svg></span><span><strong id="cb-scan-label">Escanear ticket</strong><small id="cb-scan-hint">Sin ticket no se puede guardar · leemos litros, precio y km</small></span></button>
    <button type="button" id="cb-galeria-btn" class="fuel-galeria" onclick="document.getElementById('cb-ticket-galeria').click()">Elegir una foto de la galería</button>
    <div id="cb-scan-status" class="fuel-status" role="status" aria-live="polite" style="display:none"></div>
    <h3 class="fuel-section">Datos de la carga</h3>
@@ -3823,6 +3824,7 @@
 <script src="/fuel-admin-editor.js"></script>
 <script src="/fuel-numbers-v1.js?v=combustible-v759-20261223"></script>
 <script src="/fuel-tickets-v1.js?v=combustible-v759-20261223"></script>
+<script src="/ticket-camera-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-providers-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-rates-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-service-cost-v1.js?v=combustible-v759-20261223"></script>

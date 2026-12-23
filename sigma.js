@@ -4934,6 +4934,16 @@ document.addEventListener('click', e => {
   _fuelBorradorGuardar({ esperando });
 });
 
+// La foto se saca con la cámara de la app (ticket-camera-v1.js) para no salir de AuxiliOS.
+// En un navegador que no la permite se abre la del teléfono, como antes.
+async function abrirCamaraTicket() {
+  if (_fuelBusy) return;
+  const delTelefono = () => document.getElementById('cb-ticket-input').click();
+  if (!window.AuxCamara?.disponible()) { delTelefono(); return; }
+  const foto = await window.AuxCamara.abrir({ alTelefono: delTelefono, alGaleria: () => document.getElementById('cb-ticket-galeria').click() });
+  if (foto && document.getElementById('modal-combustible')?.classList.contains('open')) await leerTicketCombustible({ files: [foto], value: '' });
+}
+
 async function leerTicketCombustible(input) {
   const file = input.files[0];
   if (!file || _fuelBusy) return;

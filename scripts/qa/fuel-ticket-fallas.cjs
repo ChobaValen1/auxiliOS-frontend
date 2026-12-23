@@ -50,7 +50,7 @@ await Promise.all([
   await sesion();const clave=await pg.evaluate(()=>_fuelCreatedAtDevice);
   await pg.mouse.click(195,10);assert.ok(await pg.evaluate(()=>document.getElementById('modal-combustible').classList.contains('open')),'un toque afuera no lo cierra');
   await pg.fill('#cb-km','29900');await pg.click('#cb-app');await pg.click('#cb-app-select .app-btn2:nth-child(2)');
-  let [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#cb-scan-btn')]);assert.ok(fc);
+  await pg.evaluate(()=>{AuxCamara.disponible=()=>false});let [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#cb-scan-btn')]);assert.ok(fc,'sin cámara en la app se abre la del teléfono');
   let r=await reiniciar();assert.ok(r.open);assert.equal(r.km,'29900');assert.equal(r.pago,'app');assert.equal(r.app,'YPF Ruta');assert.equal(r.clave,clave,'misma clave: no duplica');assert.equal(r.kb,0);assert.match(r.msg,/galería/);await cap(pg,'7-retomada-sin-foto');
   await pg.evaluate(async()=>{const c=document.createElement('canvas');c.width=c.height=1000;c.getContext('2d').fillRect(0,0,500,500);const bl=await new Promise(f=>c.toBlob(f,'image/jpeg'));window.obtenerAccessToken=async()=>'x';window.fetch=async()=>({ok:true,json:async()=>({success:true,litros:'57,16',precio_por_litro:'2.719',fecha:_fuelHoy()})});await leerTicketCombustible({files:[new File([bl],'t.jpg',{type:'image/jpeg'})],value:''})});
   await pg.waitForTimeout(300);r=await reiniciar();assert.ok(r.open);assert.equal(r.litros,'57,16');assert.ok(r.kb>0,'la foto también vuelve');assert.match(r.msg,/recuperamos la foto/);await cap(pg,'8-retomada-con-foto');
