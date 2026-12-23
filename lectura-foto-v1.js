@@ -18,9 +18,10 @@
     el.style.backgroundImage = `url("${url}")`;
   }
 
-  // La foto recién sacada va desde la cámara hasta su lugar en el formulario.
+  // La foto recién sacada va desde la cámara hasta su lugar en el formulario. destino puede ser una
+  // función, si ese lugar se dibuja recién al recibir la foto.
   async function volar(foto, desde, destino) {
-    if (!foto || !desde?.width || !destino?.isConnected || quieto()) return;
+    if (!foto || !desde?.width || !destino || quieto()) return;
     const vuelo = doc.createElement('div');
     vuelo.className = 'lf-vuelo';
     ponerFoto(vuelo, foto);
@@ -29,8 +30,8 @@
     doc.body.appendChild(vuelo);
     // El formulario se acomoda al recibir la foto: el lugar de llegada se mide después.
     await new Promise(ok => setTimeout(ok, 60));
-    const a = destino.getBoundingClientRect();
-    if (!a.width) { ponerFoto(vuelo, null); vuelo.remove(); return; }
+    const lugar = typeof destino === 'function' ? destino() : destino, a = lugar?.getBoundingClientRect();
+    if (!a?.width) { ponerFoto(vuelo, null); vuelo.remove(); return; }
     const anim = vuelo.animate([{ ...caja(desde, '0px'), opacity: 1 }, { ...caja(a, '12px'), opacity: 1, offset: .82 }, { ...caja(a, '12px'), opacity: 0 }], { duration: 520, easing: SALIDA, fill: 'both' });
     const fin = () => { ponerFoto(vuelo, null); vuelo.remove(); };
     anim.finished.then(fin, fin);
