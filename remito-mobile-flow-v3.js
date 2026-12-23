@@ -53,6 +53,19 @@ async function applyCompanyFieldModes(step=document.querySelector('[data-remito-
 const phoneValid=v=>/^\d{10}$/.test(String(v||'').trim());
 function validateCustomerFields(){let ok=true;for(const [key,id,errorId] of [['customer_document','rem-cuit','err-documento'],['customer_phone','rem-telefono','err-telefono']]){const row=document.querySelector(`[data-remito-field="${key}"]`),input=document.getElementById(id),error=document.getElementById(errorId),value=String(input?.value||'').trim(),noInforma=key==='customer_phone'&&!!document.getElementById('rem-telefono-no-informa')?.checked;let missing=row?.dataset.mode==='required'&&!value&&!noInforma;const invalid=key==='customer_phone'&&row?.dataset.mode!=='hidden'&&!!value&&!phoneValid(value);if(error&&key==='customer_phone')error.textContent=invalid?'Tiene que tener 10 números: código de área sin 0 y número sin 15':'Cargá el teléfono o marcá que el cliente no lo informa';missing=missing||invalid;input?.classList.toggle('rem-field-error',missing);error?.classList.toggle('visible',missing);if(missing)ok=false}return ok}
 
+/* Odómetro: se saca con la cámara de la app (ticket-camera-v1.js). Abrir la del teléfono puede hacer que
+   Android cierre AuxiliOS y se pierda el remito a medio cargar. */
+const ODOMETRO=1;
+const conCamara=()=>typeof PERFIL_USUARIO!=='undefined'&&PERFIL_USUARIO?.roles?.name==='chofer'&&typeof DataTransfer==='function'&&!!window.AuxCamara?.disponible();
+async function fotoOdometro(input){
+  const elegir=camara=>{if(camara)input.setAttribute('capture','environment');else input.removeAttribute('capture');input.click()};
+  const foto=await window.AuxCamara.abrir({titulo:'Odómetro del vehículo',guia:'Que se vea el kilometraje completo',nombre:'odometro.jpg',forma:'ancho',
+    destino:()=>document.querySelector(`#rem-evidence-list [data-evidence-thumb="${ODOMETRO}"]`),alTelefono:()=>elegir(true),alGaleria:()=>elegir(false)});
+  if(!foto||!input.isConnected)return;
+  const archivos=new DataTransfer();archivos.items.add(foto);input.files=archivos.files;
+  input.dispatchEvent(new Event('change',{bubbles:true}));
+}
+
 function evidenceStep(step){
   step.dataset.remitoEvidenceStep='1';
   step.innerHTML=`<section class="rmv-card"><header class="rmv-step-head"><span>Paso 3</span><h2>Evidencia y observaciones</h2><p>Adjuntá fotografías sólo si corresponde.</p></header><div id="rem-evidence-list" class="rmv-evidence-list"><div class="rmv-evidence-empty">Todavía no agregaste evidencia.</div></div><button id="rem-add-evidence" class="rmv-add" type="button"><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#plus"/></svg>Agregar evidencia</button><small class="rmv-hint">La evidencia es opcional.</small><div id="foto-grid" class="rmv-hidden-files" aria-hidden="true">
@@ -68,7 +81,7 @@ function evidenceStep(step){
   $('#rem-add-evidence',step)?.addEventListener('click',()=>{sheet.hidden=false;document.body.classList.add('rmv-sheet-open')});
   $('[data-close]',sheet)?.addEventListener('click',close);
   $('.rmv-sheet-backdrop',sheet)?.addEventListener('click',close);
-  $$('[data-evidence]',sheet).forEach(button=>button.addEventListener('click',()=>{const inputs=$$('#foto-grid input[type="file"]',step);inputs[Number(button.dataset.evidence)]?.click();close()}));
+  $$('[data-evidence]',sheet).forEach(button=>button.addEventListener('click',()=>{const index=Number(button.dataset.evidence),input=$$('#foto-grid input[type="file"]',step)[index];close();if(!input)return;if(index===ODOMETRO&&conCamara())void fotoOdometro(input);else input.click()}));
 }
 
 function signatureStep(step,source){
@@ -169,8 +182,9 @@ function syncEvidence(){
     const host=document.getElementById('rem-evidence-list');if(!host)return;
     const saved=window.AuxiliosRemitoAddonsV2?.getPersistedEvidence?.()||[];
     const savedRows=saved.map(item=>`<article class="rmv-evidence-saved"><span>📎</span><div><b>${item.evidence_kind==='odometer'?'Odómetro':item.evidence_kind==='vehicle_front'?'Vehículo':'Evidencia'}</b><small>${item.original_name||'Archivo guardado'}</small></div><button type="button" data-remove-saved-evidence="${item.client_evidence_id}" aria-label="Eliminar evidencia guardada">×</button></article>`);
-    const rows=[...savedRows,...$$('#foto-grid .foto-slot').map((slot,index)=>{const input=$('input[type="file"]',slot),file=input?.files?.[0];if(!file)return'';const label=slot.dataset.label||`Evidencia ${index+1}`;return`<article><span>${index===1?'🔢':'📷'}</span><div><b>${label}</b><small>${file.name}</small></div><button type="button" data-remove-evidence="${index}" aria-label="Eliminar ${label}">×</button></article>`}).filter(Boolean)];
+    const rows=[...savedRows,...$$('#foto-grid .foto-slot').map((slot,index)=>{const input=$('input[type="file"]',slot),file=input?.files?.[0];if(!file)return'';const label=slot.dataset.label||`Evidencia ${index+1}`;return`<article><img class="rmv-evidence-thumb" data-evidence-thumb="${index}" alt=""><div><b>${label}</b><small>${file.name==='odometro.jpg'?'Foto lista':file.name}</small></div><button type="button" data-remove-evidence="${index}" aria-label="Eliminar ${label}">×</button></article>`}).filter(Boolean)];
     host.innerHTML=rows.join('')||'<div class="rmv-evidence-empty">Todavía no agregaste evidencia.</div>';
+    $$('[data-evidence-thumb]',host).forEach(img=>{const url=URL.createObjectURL($$('#foto-grid input[type="file"]')[Number(img.dataset.evidenceThumb)].files[0]);img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url});
     $$('[data-remove-evidence]',host).forEach(button=>button.addEventListener('click',()=>{const input=$$('#foto-grid input[type="file"]')[Number(button.dataset.removeEvidence)];if(input){input.value='';const slot=input.closest('.foto-slot');slot?.classList.remove('loaded');slot?.querySelector('.img-preview')?.remove();syncEvidence()}}));
     $$('[data-remove-saved-evidence]',host).forEach(button=>button.addEventListener('click',()=>window.AuxiliosRemitoAddonsV2?.removePersistedEvidence?.(button.dataset.removeSavedEvidence)));
   },0);
