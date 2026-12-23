@@ -381,12 +381,16 @@ function closeModal(id) {
   m.classList.remove('open');
   m.style.display = m.classList.contains('modal-overlay') ? 'none' : '';
   document.body.style.overflow = '';
+  if (typeof window !== 'undefined') window.AuxJornadaFoto?.alCerrar(id);
 }
+
+// Un toque afuera no cierra estos formularios: el chofer perdería la foto y lo cargado.
+const MODALES_SIN_TOQUE_AFUERA = ['modal-combustible', 'modal-nueva-jornada', 'modal-cerrar-jornada'];
 
 // Cerrar con click en el backdrop
 document.querySelectorAll('.modal-backdrop').forEach(m => {
   m.addEventListener('click', e => {
-    if (e.target === m && m.id !== 'modal-combustible') closeModal(m.id); // la carga no se pierde por un toque afuera
+    if (e.target === m && !MODALES_SIN_TOQUE_AFUERA.includes(m.id)) closeModal(m.id);
   });
 });
 
@@ -3394,7 +3398,7 @@ function openModal(id) {
 
 // Close on backdrop click
 document.querySelectorAll('.modal-backdrop').forEach(m => {
-  m.addEventListener('click', e => { if (e.target === m && m.id !== 'modal-combustible') closeModal(m.id); });
+  m.addEventListener('click', e => { if (e.target === m && !MODALES_SIN_TOQUE_AFUERA.includes(m.id)) closeModal(m.id); });
 });
 
 
@@ -7724,6 +7728,12 @@ async function confirmarNuevaJornada() {
     kmInicio: kmInicio
   });
 
+  // La foto no se había podido subir al sacarla: se sube ahora. Si tampoco se puede, la jornada se inicia igual.
+  if (fotoKmInicio && typeof fotoKmInicio !== 'string') {
+    try { fotoKmInicio = await _conLimite(subirFotoOdometro(fotoKmInicio, 'inicio', jornadaSeleccionada.truck_id), 20000); }
+    catch (e) { console.warn('[Jornada] No se pudo subir la foto del odómetro:', e.message); }
+  }
+
   const resultado = await iniciarJornada({
     truckId:      jornadaSeleccionada.truck_id,
     patente:      jornadaSeleccionada.plate,
@@ -10337,7 +10347,8 @@ async function procesarFotoConIA(event, contexto) {
     try {
 
       msgStatus.innerHTML = '<span style="color: var(--amber);">⬆ Subiendo evidencia a la nube...</span>';
-        const urlPublica = await subirFotoOdometro(archivo, contexto);
+        // Con mala señal no se espera más de 20 s: los KM van a mano y la foto se sube al confirmar.
+        const urlPublica = await _conLimite(subirFotoOdometro(archivo, contexto), 20000);
         if(isInicio) fotoKmInicio=urlPublica; else fotoKmFinal=urlPublica;
         // 3. LLAMAMOS A LA IA REAL (Edge Function)
         const leerHoras = isInicio ? _horasNecesitaInicio() : _horasNecesitaCierre();

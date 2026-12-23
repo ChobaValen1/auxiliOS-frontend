@@ -406,7 +406,7 @@
         <!-- Estado: esperando foto -->
         <div id="cj-foto-area">
           <label class="dkm-photo-label">
-            <input class="dkm-photo-input" type="file" id="cj-foto-km" accept="image/*" aria-label="Tomar o subir foto del odómetro final" aria-describedby="cj-foto-hint" onchange="procesarFotoConIA(event, 'cierre')">
+            <input class="dkm-photo-input" type="file" id="cj-foto-km" accept="image/*" aria-label="Tomar o subir foto del odómetro final" aria-describedby="cj-foto-hint" onclick="AuxJornadaFoto.tocar(event,'cierre')" onchange="AuxJornadaFoto.leer(event,'cierre')">
             <div id="cj-foto-box" class="photo-upload dkm-photo-action">
               <div id="cj-foto-icon" class="dkm-photo-icon" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#upload"/></svg></div>
               <div id="cj-foto-status">Tomar o subir foto</div>
@@ -552,7 +552,7 @@
         <!-- Estado: esperando foto -->
         <div id="nj-foto-area">
           <label class="dkm-photo-label">
-            <input class="dkm-photo-input" type="file" id="nj-foto-km" accept="image/*" aria-label="Tomar o subir foto del odómetro inicial" aria-describedby="nj-foto-hint" onchange="procesarFotoConIA(event, 'inicio')">
+            <input class="dkm-photo-input" type="file" id="nj-foto-km" accept="image/*" aria-label="Tomar o subir foto del odómetro inicial" aria-describedby="nj-foto-hint" onclick="AuxJornadaFoto.tocar(event,'inicio')" onchange="AuxJornadaFoto.leer(event,'inicio')">
             <div id="nj-foto-box" class="photo-upload dkm-photo-action">
               <div id="nj-foto-icon" class="dkm-photo-icon" aria-hidden="true"><svg class="ax-icon"><use href="/ui/icons.svg#upload"/></svg></div>
               <div id="nj-foto-status">Tomar o subir foto</div>
@@ -3825,6 +3825,7 @@
 <script src="/fuel-numbers-v1.js?v=combustible-v759-20261223"></script>
 <script src="/fuel-tickets-v1.js?v=combustible-v759-20261223"></script>
 <script src="/ticket-camera-v1.js?v=combustible-v759-20261223"></script>
+<script src="/jornada-foto-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-providers-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-rates-v1.js?v=combustible-v759-20261223"></script>
 <script src="/outsourced-service-cost-v1.js?v=combustible-v759-20261223"></script>

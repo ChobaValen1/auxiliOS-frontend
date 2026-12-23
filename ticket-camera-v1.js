@@ -1,4 +1,4 @@
-/* Cámara dentro de AuxiliOS para la foto del ticket (window.AuxCamara).
+/* Cámara dentro de AuxiliOS para la foto del ticket y la del odómetro (window.AuxCamara).
    Abrir la cámara del teléfono saca a la app de pantalla y, con poca memoria, Android la cierra y se
    pierde la foto. Acá la foto se saca sin salir de la app. Si no hay permiso o la cámara falla, se
    ofrecen la cámara del teléfono y la galería. */
@@ -21,7 +21,7 @@
 
   // Devuelve el File de la foto, o null si se cerró. alTelefono y alGaleria se llaman dentro del toque
   // del chofer, porque el navegador sólo deja abrir el selector de archivos en respuesta a un toque.
-  function abrir({ titulo = 'Foto del ticket', guia = 'Que se vea el ticket entero y con luz', alTelefono, alGaleria } = {}) {
+  function abrir({ titulo = 'Foto del ticket', guia = 'Que se vea el ticket entero y con luz', nombre = 'ticket.jpg', alTelefono, alGaleria } = {}) {
     if (abierta) return abierta;
     const doc = global.document;
     abierta = new Promise(resolve => {
@@ -32,13 +32,13 @@
       raiz.setAttribute('aria-label', titulo);
       raiz.innerHTML = `
         <div class="tcam-top"><strong></strong><button type="button" class="tcam-x" data-t="cerrar" aria-label="Cerrar la cámara">×</button></div>
-        <div class="tcam-vista"><video playsinline muted autoplay></video><img alt="Foto del ticket" hidden><p class="tcam-guia" role="status" aria-live="polite"></p></div>
+        <div class="tcam-vista"><video playsinline muted autoplay></video><img hidden><p class="tcam-guia" role="status" aria-live="polite"></p></div>
         <div class="tcam-pie" data-modo="camara"><button type="button" class="tcam-sec" data-t="galeria">Galería</button><button type="button" class="tcam-foto" data-t="sacar" aria-label="Sacar la foto" disabled></button><button type="button" class="tcam-sec tcam-luz" data-t="luz" aria-pressed="false" hidden>${ICONO_LUZ}Luz</button></div>
         <div class="tcam-pie" data-modo="revisar" hidden><button type="button" class="btn btn-ghost" data-t="repetir">Repetir</button><button type="button" class="btn btn-primary" data-t="usar">Usar esta foto</button></div>
         <div class="tcam-pie tcam-otras" data-modo="error" hidden><button type="button" class="btn btn-primary" data-t="telefono">Usar la cámara del teléfono</button><button type="button" class="btn btn-ghost" data-t="galeria">Elegir una foto de la galería</button></div>`;
       const $ = sel => raiz.querySelector(sel);
       const video = $('video'), img = $('img'), aviso = $('.tcam-guia'), luz = $('.tcam-luz'), disparo = $('.tcam-foto');
-      $('strong').textContent = titulo;
+      $('strong').textContent = titulo; img.alt = titulo;
       let stream = null, pedido = 0, foto = null, url = '', modo = 'camara', cerrada = false;
 
       const soltar = s => s?.getTracks().forEach(t => t.stop());
@@ -87,7 +87,7 @@
         if (n !== pedido) return;
         if (!blob) { fallo(new Error('no se pudo guardar la foto')); return; }
         apagar();
-        foto = new File([blob], 'ticket.jpg', { type: 'image/jpeg' });
+        foto = new File([blob], nombre, { type: 'image/jpeg' });
         url = URL.createObjectURL(foto); img.src = url;
         poner('revisar', '¿Se leen los números?');
         $('[data-t="usar"]').focus({ preventScroll: true });

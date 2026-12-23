@@ -133,6 +133,6 @@ test('borrador: guarda lo escrito, vence, es de cada chofer y se borra al cerrar
   c.USUARIO_ACTUAL={id:'u2'};assert.equal(c._fuelBorradorLeer(),null,'otro chofer no lo ve');assert.equal(datos.size,0);
   c.USUARIO_ACTUAL={id:'u1'};c._fuelBorradorGuardar({foto:{size:1}});assert.equal(fotos.at(-1).clave,'clave-1');
   const k=[...datos.keys()][0];datos.set(k,JSON.stringify({...JSON.parse(datos.get(k)),at:Date.now()-61*60000}));assert.equal(c._fuelBorradorLeer(),null,'vence a la hora');
-  assert.match(fs.readFileSync('supabase.js','utf8'),/await _hidratarSesionChofer\(\);[\s\S]{0,200}fuelRetomarBorrador\(\)/);
+  assert.match(fs.readFileSync('supabase.js','utf8'),/await _hidratarSesionChofer\(\);[\s\S]{0,250}AuxJornadaFoto\.retomar\(\)/);
   assert.match(fs.readFileSync('Index.html','utf8'),/onclick="cerrarCombustible\(\)"/);
 });
