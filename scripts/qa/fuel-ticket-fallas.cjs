@@ -40,5 +40,22 @@ await Promise.all([
   await cap(pg,'6-poca-senal');await pg.waitForTimeout(1200);let e=await st(pg);assert.equal(e.open,false);
   let ops=await pg.evaluate(()=>obPendientes());assert.equal(ops.length,1);assert.equal(ops[0].estado,'pendiente','sigue pendiente, no en error');assert.ok(ops[0].intentos>=1);
   await pg.evaluate(async()=>{__caida=false;await obSync()});ops=await pg.evaluate(()=>obPendientes());assert.equal(ops.length,0);assert.equal((await st(pg)).reg,1,'no duplica la carga');console.log('ok cola')})(),
+ // Android cierra la página con la cámara abierta: al volver la app arranca de cero y retoma la carga.
+ (async()=>{const pg=await abrir(29856);
+  const sesion=()=>pg.evaluate(()=>{USUARIO_ACTUAL={id:'u1'};PERFIL_USUARIO={roles:{name:'chofer'}}});
+  const reiniciar=async()=>{await pg.reload();await pg.waitForTimeout(900);await pg.addStyleTag({content:'#pantalla-login{display:none!important}'});
+   assert.equal(await pg.evaluate(()=>document.getElementById('modal-combustible').classList.contains('open')),false,'el reinicio se lleva el formulario');
+   await sesion();await pg.evaluate(async()=>{window.iniciarPresencia=()=>{};window._hidratarSesionChofer=async()=>{};window.cargarScreenCamion=()=>{_truckActual={truck_id:2,plate:'HSF392',current_km:29856}};await inicializarApp()});
+   await pg.waitForTimeout(900);return pg.evaluate(()=>({open:document.getElementById('modal-combustible').classList.contains('open'),km:document.getElementById('cb-km').value,litros:document.getElementById('cb-litros').value,pago:selectedPayMethod,app:selectedApp,clave:_fuelCreatedAtDevice,kb:window._fuelTicketFile?.size||0,msg:document.getElementById('cb-scan-status').textContent}))};
+  await sesion();const clave=await pg.evaluate(()=>_fuelCreatedAtDevice);
+  await pg.mouse.click(195,10);assert.ok(await pg.evaluate(()=>document.getElementById('modal-combustible').classList.contains('open')),'un toque afuera no lo cierra');
+  await pg.fill('#cb-km','29900');await pg.click('#cb-app');await pg.click('#cb-app-select .app-btn2:nth-child(2)');
+  let [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#cb-scan-btn')]);assert.ok(fc);
+  let r=await reiniciar();assert.ok(r.open);assert.equal(r.km,'29900');assert.equal(r.pago,'app');assert.equal(r.app,'YPF Ruta');assert.equal(r.clave,clave,'misma clave: no duplica');assert.equal(r.kb,0);assert.match(r.msg,/galería/);await cap(pg,'7-retomada-sin-foto');
+  await pg.evaluate(async()=>{const c=document.createElement('canvas');c.width=c.height=1000;c.getContext('2d').fillRect(0,0,500,500);const bl=await new Promise(f=>c.toBlob(f,'image/jpeg'));window.obtenerAccessToken=async()=>'x';window.fetch=async()=>({ok:true,json:async()=>({success:true,litros:'57,16',precio_por_litro:'2.719',fecha:_fuelHoy()})});await leerTicketCombustible({files:[new File([bl],'t.jpg',{type:'image/jpeg'})],value:''})});
+  await pg.waitForTimeout(300);r=await reiniciar();assert.ok(r.open);assert.equal(r.litros,'57,16');assert.ok(r.kb>0,'la foto también vuelve');assert.match(r.msg,/recuperamos la foto/);await cap(pg,'8-retomada-con-foto');
+  await pg.click('#modal-combustible .modal-close');r=await reiniciar();assert.equal(r.open,false,'cerrada con la X no vuelve');
+  await pg.evaluate(async()=>{_truckActual={truck_id:2,plate:'HSF392',current_km:29856};window.registrarCombustible=async()=>({ok:true,data:{fuel_id:1}});AuxFuelTickets.attach=async()=>{};openFuelModal();window._fuelTicketFile=new File(['x'],'t.jpg',{type:'image/jpeg'});for(const [k,v] of Object.entries({litros:'57,16',precio:'2.719',km:'29.900'}))document.getElementById('cb-'+k).value=v;selectPayBtn('cb','efectivo')});
+  await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(500);r=await reiniciar();assert.equal(r.open,false,'guardada no vuelve');console.log('ok reinicio con la cámara')})(),
 ]);
 await b.close();srv.close();console.log('PASS fuel-ticket-fallas')})().catch(e=>{console.error(e);process.exit(1)});

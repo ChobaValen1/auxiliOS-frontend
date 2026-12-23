@@ -193,7 +193,7 @@
 
 <div class="modal-backdrop" id="modal-combustible">
  <div class="modal-box fuel-box">
-  <div class="modal-head"><span class="modal-head-title"><svg class="fuel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4h10v17M2 21h14M4 10h10m3-7 4 4v10a2 2 0 0 1-4 0v-5h-3"/></svg> Cargar combustible</span><button class="modal-close" aria-label="Cerrar" onclick="closeModal('modal-combustible')">×</button></div>
+  <div class="modal-head"><span class="modal-head-title"><svg class="fuel-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4h10v17M2 21h14M4 10h10m3-7 4 4v10a2 2 0 0 1-4 0v-5h-3"/></svg> Cargar combustible</span><button class="modal-close" aria-label="Cerrar" onclick="cerrarCombustible()">×</button></div>
   <div class="modal-body fuel-body">
    <div class="fuel-context"><strong id="cb-camion-info" title="Camión de la jornada">—</strong><label class="fuel-date" for="cb-fecha"><span class="sr-only">Fecha de la carga</span><input class="form-input" id="cb-fecha" type="date" aria-label="Fecha de la carga"></label></div>
    <input type="file" id="cb-ticket-input" accept="image/*" capture="environment" hidden onchange="leerTicketCombustible(this)">

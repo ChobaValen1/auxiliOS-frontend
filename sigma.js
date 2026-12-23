@@ -330,6 +330,7 @@ function openFuelModal() {
   _modalError('cb-error', '');
   _fuelMarcar(null);
   openModal('modal-combustible');
+  _fuelBorradorAplicar(_fuelBorradorLeer()); // quedó una carga sin terminar: se retoma
 }
 async function openPlanModal() {
   // 1. Verificamos que ya haya un camión seleccionado en la jornada
@@ -385,7 +386,7 @@ function closeModal(id) {
 // Cerrar con click en el backdrop
 document.querySelectorAll('.modal-backdrop').forEach(m => {
   m.addEventListener('click', e => {
-    if (e.target === m) closeModal(m.id);
+    if (e.target === m && m.id !== 'modal-combustible') closeModal(m.id); // la carga no se pierde por un toque afuera
   });
 });
 
@@ -3393,7 +3394,7 @@ function openModal(id) {
 
 // Close on backdrop click
 document.querySelectorAll('.modal-backdrop').forEach(m => {
-  m.addEventListener('click', e => { if (e.target === m) closeModal(m.id); });
+  m.addEventListener('click', e => { if (e.target === m && m.id !== 'modal-combustible') closeModal(m.id); });
 });
 
 
@@ -4635,7 +4636,7 @@ function _fuelMarcar(id) {
 }
 // Al corregir un campo marcado, se le saca la marca.
 // Los mensajes del modal quedan fijos hasta que se toca un campo.
-document.addEventListener('input', e => { if (e.target?.closest?.('#modal-combustible')) { _modalError('cb-error', ''); if (e.target.id === 'cb-fecha') _fuelFechaElegida = true; } });
+document.addEventListener('input', e => { if (e.target?.closest?.('#modal-combustible')) { _modalError('cb-error', ''); if (e.target.id === 'cb-fecha') _fuelFechaElegida = true; _fuelBorradorGuardar(); } });
 document.addEventListener('input', e => { const f = e.target?.closest?.('#modal-combustible .is-missing'); if (f) { f.classList.remove('is-missing'); e.target.removeAttribute('aria-invalid'); } });
 document.addEventListener('click', e => { const f = e.target?.closest?.('#modal-combustible .fuel-pay.is-missing, #modal-combustible #cb-app-select.is-missing'); if (f) f.classList.remove('is-missing'); });
 
@@ -4840,6 +4841,99 @@ async function _renderIndicadorOffline() {
 // El ticket es obligatorio: la foto queda adjunta aunque no se pueda leer (sin señal o ilegible).
 // Los números se leen con AuxFuelNumbers (fuel-numbers-v1.js): «1.234,50», «45,320» y «123.456 km»
 // no pierden miles ni decimales, y litros × precio se cruza con el total del ticket.
+// ── BORRADOR DE LA CARGA ──────────────────────
+// Con poca memoria, Android cierra la página mientras la cámara está abierta: al volver, la app arranca
+// de cero y el formulario desaparece. Lo escrito queda en localStorage (se graba al instante, antes de abrir
+// la cámara) y la foto en IndexedDB; al reiniciar, la carga se vuelve a abrir sola (fuelRetomarBorrador).
+const FUEL_BORRADOR = 'auxilios.combustible.borrador.v1';
+const FUEL_BORRADOR_FOTO = 'combustible_borrador_foto';
+const FUEL_BORRADOR_MS = 60 * 60 * 1000;
+const FUEL_BORRADOR_CAMPOS = ['litros', 'precio', 'km', 'estacion', 'fecha'];
+
+function _fuelBorradorLeer() {
+  try {
+    const b = JSON.parse(localStorage.getItem(FUEL_BORRADOR) || 'null');
+    if (!b) return null;
+    const vigente = Date.now() - b.at < FUEL_BORRADOR_MS && b.user === (USUARIO_ACTUAL?.id || null);
+    if (!vigente) { _fuelBorradorBorrar(); return null; }
+    return b;
+  } catch (e) { return null; }
+}
+
+// foto: el ticket recién adjuntado. esperando: 'camara' o 'galeria' mientras el chofer está fuera de la app.
+function _fuelBorradorGuardar({ foto = null, esperando = null } = {}) {
+  if (!document.getElementById('modal-combustible')?.classList?.contains('open') || !_truckActual?.truck_id) return;
+  const campos = {};
+  FUEL_BORRADOR_CAMPOS.forEach(k => { campos[k] = document.getElementById('cb-' + k)?.value || ''; });
+  try {
+    localStorage.setItem(FUEL_BORRADOR, JSON.stringify({
+      user: USUARIO_ACTUAL?.id || null, truck_id: _truckActual.truck_id, at: Date.now(), clave: _fuelCreatedAtDevice,
+      campos, pago: selectedPayMethod, app: selectedApp, fechaElegida: _fuelFechaElegida,
+      foto: !!window._fuelTicketFile, esperando,
+    }));
+  } catch (e) { /* sin espacio: se sigue sin borrador */ }
+  if (foto && typeof obCacheSet === 'function') void obCacheSet(FUEL_BORRADOR_FOTO, { clave: _fuelCreatedAtDevice, foto });
+}
+
+function _fuelBorradorBorrar() {
+  try { localStorage.removeItem(FUEL_BORRADOR); } catch (e) { /* no crítico */ }
+  if (typeof obCacheSet === 'function') void obCacheSet(FUEL_BORRADOR_FOTO, null);
+}
+
+// Cerrar con la X descarta la carga; si la app se cierra sola, el borrador queda.
+function cerrarCombustible() {
+  _fuelBorradorBorrar();
+  closeModal('modal-combustible');
+}
+
+async function _fuelBorradorAplicar(b) {
+  if (!b || Number(b.truck_id) !== Number(_truckActual?.truck_id)) return;
+  _fuelCreatedAtDevice = b.clave || _fuelCreatedAtDevice; // misma clave: si ya se había guardado, no se duplica
+  FUEL_BORRADOR_CAMPOS.forEach(k => { const el = document.getElementById('cb-' + k); if (el) el.value = b.campos?.[k] || ''; });
+  _fuelFechaElegida = !!b.fechaElegida;
+  if (b.pago) selectPayBtn('cb', b.pago);
+  if (b.pago === 'app' && b.app) {
+    const btn = [...document.querySelectorAll('#cb-app-select .app-btn2')].find(el => el.textContent.trim() === b.app);
+    if (btn) selectAppBtn(btn, b.app);
+  }
+  calcCombTotal();
+  const clave = _fuelCreatedAtDevice;
+  if (b.foto && typeof obCacheGet === 'function') {
+    const guardada = (await obCacheGet(FUEL_BORRADOR_FOTO))?.data;
+    if (clave !== _fuelCreatedAtDevice || window._fuelTicketFile || _fuelBusy) return; // el chofer ya siguió con otra foto
+    if (guardada?.foto && guardada.clave === clave) window._fuelTicketFile = guardada.foto;
+    _fuelTicketEstado();
+  }
+  const status = document.getElementById('cb-scan-status');
+  if (!status) return;
+  status.textContent = window._fuelTicketFile
+    ? 'La app se reinició, pero recuperamos la foto y lo que habías cargado. Completá lo que falte y guardá.'
+    : b.esperando === 'camara'
+      ? 'El teléfono cerró la app al abrir la cámara y la foto no llegó. Sacá la foto con la cámara del teléfono y después tocá «Elegir una foto de la galería».'
+      : 'Recuperamos lo que habías cargado. Falta la foto del ticket.';
+  Object.assign(status.style, { display: 'block', color: 'var(--amber)', background: 'var(--amber-lo)', border: '1px solid var(--amber)' });
+}
+
+// La llama inicializarApp() (supabase.js) al arrancar con un chofer.
+async function fuelRetomarBorrador() {
+  const b = _fuelBorradorLeer();
+  if (!b) return;
+  goTo('camion'); // carga _truckActual
+  for (let i = 0; i < 60; i++) {
+    if (Number(_truckActual?.truck_id) === Number(b.truck_id)) break;
+    await new Promise(r => setTimeout(r, 250));
+  }
+  if (Number(_truckActual?.truck_id) !== Number(b.truck_id)) return; // otra jornada u otro camión
+  if (!document.getElementById('screen-camion')?.classList.contains('active') || document.querySelector('.modal-backdrop.open')) return;
+  openFuelModal();
+}
+
+document.addEventListener('click', e => {
+  if (!e.target?.closest?.('#modal-combustible') || !document.getElementById('modal-combustible').classList.contains('open')) return;
+  const esperando = e.target.closest('#cb-scan-btn, #cb-ticket-input') ? 'camara' : e.target.closest('#cb-galeria-btn, #cb-ticket-galeria') ? 'galeria' : null;
+  _fuelBorradorGuardar({ esperando });
+});
+
 async function leerTicketCombustible(input) {
   const file = input.files[0];
   if (!file || _fuelBusy) return;
@@ -4892,6 +4986,7 @@ async function leerTicketCombustible(input) {
   window._fuelTicketFile = ticket; // se guarda con la carga (fuel-tickets-v1.js)
   document.getElementById('cb-scan-btn')?.classList?.remove('is-missing');
   _fuelTicketEstado();
+  _fuelBorradorGuardar({ foto: ticket });
 
   // Sin una fecha leída no se da por buena la de hoy: el ticket puede ser de otro día.
   const pedirFecha = () => {
@@ -4994,7 +5089,7 @@ async function leerTicketCombustible(input) {
   }
   } catch (error) {
     if (vigente()) mostrar('No se pudo abrir la foto. Elegí otra imagen.', 'var(--red)', 'rgba(255,59,48,0.1)');
-  } finally { input.value = ''; if (vigente()) { _setFuelBusy(''); _fuelTicketEstado(); } }
+  } finally { input.value = ''; if (vigente()) { _setFuelBusy(''); _fuelTicketEstado(); _fuelBorradorGuardar(); } }
 }
 
 // ── GUARDAR — COMBUSTIBLE ─────────────────────
@@ -5117,6 +5212,7 @@ async function guardarCombustible() {
   };
   const cerrarOk = () => {
     window._fuelTicketFile = null; _fuelCreatedAtDevice = null; _fuelKmConfirmado = null;
+    _fuelBorradorBorrar();
     closeModal('modal-combustible');
     selectedPayMethod = ''; selectedApp = '';
   };

@@ -355,6 +355,8 @@ async function inicializarApp() {
   const rol = PERFIL_USUARIO?.roles?.name;
   if (rol === 'chofer') {
     await _hidratarSesionChofer();
+    // Si el teléfono cerró la app en medio de una carga de combustible, se retoma donde quedó.
+    if (typeof fuelRetomarBorrador === 'function') void fuelRetomarBorrador();
     return;
   }
   await _finalizarInicializacion();

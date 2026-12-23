@@ -10,7 +10,7 @@ function armar(extra={},funcion='guardarCombustible'){
   const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',style:{},setAttribute(){}});return nodes.get(id)};
   const v={msg:'',campo:null,enviados:[],cola:[],cerrado:0};
   const c=vm.createContext({document:{getElementById:get,querySelectorAll:()=>[],querySelector:()=>null},console:{error(){}},navigator:{onLine:true},setTimeout,clearTimeout,AbortController,Intl,atob,File,
-    _actualizarEstadoConexion(){},_fuelTicketEstado(){},_fuelBotonConfirmar(){},_fuelMarcar:id=>{v.campo=id},_modalError:(_,m)=>{v.msg=m},
+    _actualizarEstadoConexion(){},_fuelTicketEstado(){},_fuelBotonConfirmar(){},_fuelBorradorGuardar(){},_fuelBorradorBorrar(){v.borrado=(v.borrado||0)+1},_fuelMarcar:id=>{v.campo=id},_modalError:(_,m)=>{v.msg=m},
     window:{AuxFuelNumbers:N,_fuelTicketFile:{name:'t.jpg',type:'image/jpeg'}},_truckActual:{truck_id:2,current_km:29856},_jornadasAbiertasCache:[{truck_id:2,log_id:7}],_jornadaActivaLocal:null,
     selectedPayMethod:'efectivo',selectedApp:'',_resolverLogIdLocal:async x=>x,_logIdEsTemporal:()=>false,
     registrarCombustible:async d=>{v.enviados.push(d);return {ok:true,data:{fuel_id:9}}},AuxFuelTickets:{attach:async()=>'x'},obAdd:async o=>{v.cola.push(o)},
@@ -106,7 +106,7 @@ test('si la red falla, la carga y la foto pasan a la cola con la misma clave',as
   ]){
     const {c,v,llenar,busy}=armar(extra);llenar();await c.guardarCombustible();
     assert.equal(v.cola.length,1);assert.equal(v.cola[0].payload.created_at_device,'2026-12-23T10:00:00.000Z');assert.ok(v.cola[0].blobs.ticket);
-    assert.equal(v.cerrado,1);assert.equal(busy(),'');
+    assert.equal(v.cerrado,1);assert.equal(v.borrado,1,'ya guardada: no queda borrador');assert.equal(busy(),'');
   }
   const {c,v,llenar}=armar({registrarCombustible:async()=>({ok:false,isValidation:true,errorMsg:'La jornada no corresponde'})});
   llenar();await c.guardarCombustible();assert.equal(v.cola.length,0);assert.match(v.msg,/jornada no corresponde/);assert.equal(v.cerrado,0);
@@ -117,4 +117,22 @@ test('se puede elegir cámara o galería',()=>{
   assert.match(html,/id="cb-ticket-input" accept="image\/\*" capture="environment"/);
   assert.match(html,/id="cb-ticket-galeria" accept="image\/\*" hidden/);
   assert.match(html,/id="cb-galeria-btn"/);
+});
+
+// Android cierra la página mientras la cámara está abierta: la carga se retoma al volver.
+test('borrador: guarda lo escrito, vence, es de cada chofer y se borra al cerrar',()=>{
+  const datos=new Map(),fotos=[];
+  const campos={'cb-km':{value:'29.900'},'cb-litros':{value:'57,16'},'modal-combustible':{classList:{contains:()=>true}}};
+  const c=vm.createContext({localStorage:{getItem:k=>datos.get(k)??null,setItem:(k,v)=>datos.set(k,v),removeItem:k=>datos.delete(k)},
+    document:{getElementById:id=>campos[id]||null},window:{},USUARIO_ACTUAL:{id:'u1'},_truckActual:{truck_id:2},selectedPayMethod:'efectivo',selectedApp:'',
+    _fuelCreatedAtDevice:'clave-1',_fuelFechaElegida:false,obCacheSet:async(k,v)=>{fotos.push(v)}});
+  vm.runInContext(s.slice(s.indexOf('const FUEL_BORRADOR ='),s.indexOf('function _fuelBorradorLeer('))+['_fuelBorradorLeer','_fuelBorradorGuardar','_fuelBorradorBorrar'].map(fn).join('\n'),c);
+  c._fuelBorradorGuardar({esperando:'camara'});
+  const b=c._fuelBorradorLeer();
+  assert.equal(b.campos.km,'29.900');assert.equal(b.clave,'clave-1');assert.equal(b.esperando,'camara');assert.equal(b.pago,'efectivo');
+  c.USUARIO_ACTUAL={id:'u2'};assert.equal(c._fuelBorradorLeer(),null,'otro chofer no lo ve');assert.equal(datos.size,0);
+  c.USUARIO_ACTUAL={id:'u1'};c._fuelBorradorGuardar({foto:{size:1}});assert.equal(fotos.at(-1).clave,'clave-1');
+  const k=[...datos.keys()][0];datos.set(k,JSON.stringify({...JSON.parse(datos.get(k)),at:Date.now()-61*60000}));assert.equal(c._fuelBorradorLeer(),null,'vence a la hora');
+  assert.match(fs.readFileSync('supabase.js','utf8'),/await _hidratarSesionChofer\(\);[\s\S]{0,200}fuelRetomarBorrador\(\)/);
+  assert.match(fs.readFileSync('Index.html','utf8'),/onclick="cerrarCombustible\(\)"/);
 });
