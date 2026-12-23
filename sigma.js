@@ -302,7 +302,8 @@ document.querySelectorAll('.filter-tabs').forEach(group => {
 // ── MODALS ───────────────────────────────────
 
 function openFuelModal() {
-  if (_fuelBusy) return;
+  if (_fuelBusy === 'save') { toast('Se está guardando la carga anterior. Esperá un momento.', 'info'); return; }
+  if (_fuelBusy === 'scan') { _fuelScanId++; _setFuelBusy(''); } // quedó leyendo un ticket: se descarta y se empieza de nuevo
   selectPayBtn('cb', '');
   document.querySelectorAll('.app-btn2').forEach(el => { el.setAttribute('aria-pressed','false'); el.style.borderColor='var(--border)'; el.style.background='var(--bg)'; });
   _actualizarEstadoConexion();
@@ -310,7 +311,10 @@ function openFuelModal() {
   const info = document.getElementById('cb-camion-info');
   if (info) info.textContent = _truckActual.plate || '—'; // sólo el dominio: la fila con la fecha queda compacta
   const fecha = document.getElementById('cb-fecha');
-  if (fecha) fecha.value = new Date().toISOString().slice(0, 10);
+  if (fecha) { fecha.max = _fuelHoy(); fecha.value = _fuelHoy(); }
+  _fuelFechaElegida = false;
+  const kmInput = document.getElementById('cb-km');
+  if (kmInput) kmInput.placeholder = Number(_truckActual.current_km) > 0 ? `Último: ${window.AuxFuelNumbers.miles(_truckActual.current_km)}` : 'Ej: 180240';
   ['cb-litros','cb-precio','cb-km','cb-estacion'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   const scanStatus = document.getElementById('cb-scan-status'); if (scanStatus) scanStatus.style.display = 'none';
   const total = document.getElementById('cb-total'); if (total) total.textContent = '$0';
@@ -322,6 +326,7 @@ function openFuelModal() {
   _fuelKmConfirmado = null;
   _fuelTicketEstado();
   const ticketInput = document.getElementById('cb-ticket-input'); if (ticketInput) ticketInput.value = '';
+  const galeriaInput = document.getElementById('cb-ticket-galeria'); if (galeriaInput) galeriaInput.value = '';
   _modalError('cb-error', '');
   _fuelMarcar(null);
   openModal('modal-combustible');
@@ -3404,13 +3409,14 @@ function sanitizeInt(input) {
 }
 
 // ── MODAL INLINE ERROR ──────────────────────────
-function _modalError(id, msg) {
+// opts.fijo: el mensaje queda hasta que se corrige (sin borrado a los 3 s ni aviso flotante sobre los botones).
+function _modalError(id, msg, opts) {
   const el = document.getElementById(id);
   if (!el) return;
   clearTimeout(el._autoClearTimer);
   el.textContent = msg;
   el.style.display = msg ? 'block' : 'none';
-  if (msg) {
+  if (msg && !opts?.fijo) {
     if (typeof operationFeedback === 'function') operationFeedback('Revisá los datos', msg, 'error', 2800);
     el._autoClearTimer = setTimeout(() => {
       el.textContent = '';
@@ -4491,23 +4497,25 @@ if (typeof obRegistrarHandler === 'function') {
     const { ticket_name, ...datos } = payload || {};
     let fuelId = null, ticketPath = null;
     if (datos.created_at_device) {
-      const { data: previas } = await _db
+      const { data: previas, error: errPrevias } = await _db
         .from('fuel_records')
         .select('fuel_id,ticket_path')
         .eq('truck_id', datos.truck_id)
         .eq('created_at_device', datos.created_at_device)
         .limit(1);
+      if (errPrevias) throw _fuelErrorTransitorio(new Error(errPrevias.message));
       if (previas && previas.length) { fuelId = previas[0].fuel_id; ticketPath = previas[0].ticket_path; }
     }
     if (!fuelId) {
-      const res = await registrarCombustible(datos);
-      if (!res || !res.ok) throw new Error(res?.errorMsg || 'No se pudo registrar la carga de combustible');
+      const res = await registrarCombustible(datos, { limiteMs: 30000 });
+      if (!res || !res.ok) throw _fuelErrorTransitorio(new Error(res?.errorMsg || 'No se pudo registrar la carga de combustible'), res?.isValidation === false);
       fuelId = res.data?.fuel_id;
     }
     const blob = blobs && blobs.ticket;
     if (blob && fuelId && !ticketPath && window.AuxFuelTickets) {
       const file = blob instanceof File ? blob : new File([blob], ticket_name || 'ticket.jpg', { type: blob.type || 'image/jpeg' });
-      await AuxFuelTickets.attach(fuelId, file);
+      try { await _conLimite(AuxFuelTickets.attach(fuelId, file), 90000); }
+      catch (e) { throw _fuelErrorTransitorio(e instanceof Error ? e : new Error(e?.message || String(e))); }
     }
     return {};
   });
@@ -4626,6 +4634,8 @@ function _fuelMarcar(id) {
   if (el.tagName === 'INPUT' && el.type !== 'file') { try { el.focus({ preventScroll: true }); } catch (e) { /* no crítico */ } }
 }
 // Al corregir un campo marcado, se le saca la marca.
+// Los mensajes del modal quedan fijos hasta que se toca un campo.
+document.addEventListener('input', e => { if (e.target?.closest?.('#modal-combustible')) { _modalError('cb-error', ''); if (e.target.id === 'cb-fecha') _fuelFechaElegida = true; } });
 document.addEventListener('input', e => { const f = e.target?.closest?.('#modal-combustible .is-missing'); if (f) { f.classList.remove('is-missing'); e.target.removeAttribute('aria-invalid'); } });
 document.addEventListener('click', e => { const f = e.target?.closest?.('#modal-combustible .fuel-pay.is-missing, #modal-combustible #cb-app-select.is-missing'); if (f) f.classList.remove('is-missing'); });
 
@@ -4642,16 +4652,39 @@ function _fuelTicketEstado() {
     : (navigator.onLine ? 'Sin ticket no se puede guardar · leemos litros, precio y km' : 'Sin señal: sacá la foto igual, se sube cuando vuelva');
 }
 
-// El ticket que se sube: la foto original si es válida, o la versión comprimida en JPEG.
+// El ticket que se sube: la versión liviana en JPEG (la misma que se lee). La original (2 a 5 MB) sólo
+// si el teléfono no la pudo achicar o si ya pesaba menos.
 function _fuelTicketArchivo(file, base64) {
+  if (base64) {
+    const bin = atob(base64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    if (!(file?.type === 'image/jpeg' && file.size <= bytes.length)) return new File([bytes], 'ticket.jpg', { type: 'image/jpeg' });
+  }
   try {
     if (window.AuxFuelTickets?.checkFile) { window.AuxFuelTickets.checkFile(file); return file; }
     if (file && /^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || '') && file.size <= 10 * 1024 * 1024) return file;
-  } catch (e) { /* se usa la versión comprimida */ }
-  if (!base64) return null;
-  const bin = atob(base64), bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new File([bytes], 'ticket.jpg', { type: 'image/jpeg' });
+  } catch (e) { /* formato o peso no admitido */ }
+  return null;
+}
+
+// Fecha de hoy en Argentina (toISOString da UTC: desde las 21 h ya es el día siguiente).
+function _fuelHoy() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+// Corta la espera si la red no responde. El trabajo original sigue, pero su resultado ya no se usa.
+function _conLimite(promesa, ms) {
+  let t;
+  return Promise.race([promesa, new Promise((_, rechazar) => { t = setTimeout(() => rechazar(new Error('La red tardó demasiado')), ms); })]).finally(() => clearTimeout(t));
+}
+
+// Errores de red: se reintentan solos desde la cola. Los de validación quedan en error, a la vista.
+function _fuelEsErrorDeRed(msg) {
+  return !navigator.onLine || /failed to fetch|networkerror|network request|load failed|abort|timeout|timed out|tardó demasiado|fetch failed/i.test(String(msg || ''));
+}
+function _fuelErrorTransitorio(err, forzar) {
+  if (forzar || _fuelEsErrorDeRed(err?.message)) err.transitorio = true;
+  return err;
 }
 
 // ── OFFLINE — MIGRACIÓN ONE-SHOT DE LA COLA VIEJA DE COMBUSTIBLE ───────
@@ -4810,7 +4843,10 @@ async function _renderIndicadorOffline() {
 async function leerTicketCombustible(input) {
   const file = input.files[0];
   if (!file || _fuelBusy) return;
+  const scanId = ++_fuelScanId;
+  const vigente = () => scanId === _fuelScanId; // false si se cerró y volvió a abrir el modal mientras leía
   _setFuelBusy('scan');
+  _modalError('cb-error', '');
   const status = document.getElementById('cb-scan-status');
   const mostrar = (msg, color, bg) => {
     if (!status) return;
@@ -4847,6 +4883,7 @@ async function leerTicketCombustible(input) {
     });
   } catch (e) { base64 = null; }
 
+  if (!vigente()) return;
   const ticket = _fuelTicketArchivo(file, base64);
   if (!ticket) {
     mostrar('No se pudo abrir la foto. Sacale otra foto al ticket.', 'var(--red)', 'rgba(255,59,48,0.1)');
@@ -4856,27 +4893,40 @@ async function leerTicketCombustible(input) {
   document.getElementById('cb-scan-btn')?.classList?.remove('is-missing');
   _fuelTicketEstado();
 
+  // Sin una fecha leída no se da por buena la de hoy: el ticket puede ser de otro día.
+  const pedirFecha = () => {
+    if (_fuelFechaElegida) return '';
+    const f = document.getElementById('cb-fecha'); if (f) f.value = '';
+    return ' Elegí la fecha del ticket.';
+  };
   if (!navigator.onLine || !base64) {
-    mostrar(navigator.onLine
+    const pedido = pedirFecha();
+    mostrar((navigator.onLine
       ? 'Foto del ticket adjunta. No se pudo leer: completá los datos a mano.'
-      : 'Foto del ticket adjunta. Sin señal no se puede leer: completá los datos a mano.', 'var(--amber)', 'var(--amber-lo)');
+      : 'Foto del ticket adjunta. Sin señal no se puede leer: completá los datos a mano.') + pedido, 'var(--amber)', 'var(--amber-lo)');
     return;
   }
 
   try {
     // LLAMADO A LA EDGE FUNCTION DE SUPABASE
-    const accessToken = await obtenerAccessToken();
-    const res = await fetch(`${SUPABASE_URL}/functions/v1/procesar-ticket`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${accessToken}`
-      },
-      body: JSON.stringify({ imagen_base64: base64 }),
-    });
-    const d = res.ok ? await res.json().catch(() => ({})) : {};
-    if (!res.ok || d.error || !d.success) {
-      mostrar('Foto del ticket adjunta, pero no se pudo leer. Completá los datos a mano.', 'var(--amber)', 'var(--amber-lo)');
+    // Hasta 15 s: con mala señal el formulario se libera y se completa a mano.
+    const corte = new AbortController();
+    const d = await _conLimite((async () => {
+      const accessToken = await obtenerAccessToken();
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/procesar-ticket`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${accessToken}`
+        },
+        body: JSON.stringify({ imagen_base64: base64 }),
+        signal: corte.signal,
+      });
+      return res.ok ? await res.json().catch(() => ({})) : {};
+    })(), FUEL_LECTURA_MS).finally(() => corte.abort());
+    if (!vigente()) return;
+    if (d.error || !d.success) {
+      mostrar('Foto del ticket adjunta, pero no se pudo leer. Completá los datos a mano.' + pedirFecha(), 'var(--amber)', 'var(--amber-lo)');
       return;
     }
 
@@ -4887,16 +4937,20 @@ async function leerTicketCombustible(input) {
     const km = N.km(d.km);
     set('cb-litros', c.litros != null ? N.texto(c.litros, 3) : null);
     set('cb-precio', c.precio != null ? N.texto(c.precio, 2, true) : null);
-    set('cb-km', km != null ? N.miles(km) : null);
+    // Un km imposible para este camión suele ser otro número del ticket: no se carga.
+    const odo = N.revisarOdometro(km, _truckActual?.current_km);
+    const kmSirve = km != null && !odo.error && !odo.bloquea;
+    set('cb-km', kmSirve ? N.miles(km) : null);
     set('cb-estacion', d.estacion);
-    // Un año mal leído hacía que la carga se guardara, pero desapareciera del
-    // listado reciente (que ordena por fuel_date). Solo aceptar fechas cercanas.
-    let fechaTicketValida = false;
-    if (d.fecha) {
-      const fechaDetectada = new Date(`${d.fecha}T12:00:00`);
-      const diferenciaDias = Math.abs(Date.now() - fechaDetectada.getTime()) / 86400000;
-      fechaTicketValida = Number.isFinite(fechaDetectada.getTime()) && diferenciaDias <= 7;
-      if (fechaTicketValida) set('cb-fecha', d.fecha);
+    // La fecha leída vale si no es futura ni tiene más de 60 días (año mal leído). Si no, se pide.
+    const avisos = [];
+    const dias = d.fecha ? Math.round((Date.parse(_fuelHoy()) - Date.parse(d.fecha)) / 86400000) : NaN;
+    if (dias >= 0 && dias <= 60) {
+      set('cb-fecha', d.fecha);
+      if (dias > 7) avisos.push(`El ticket parece ser de hace ${dias} días: revisá la fecha.`);
+    } else {
+      const pedido = pedirFecha().trim();
+      if (pedido) avisos.push('No pudimos leer la fecha. ' + pedido);
     }
     calcCombTotal();
 
@@ -4923,26 +4977,24 @@ async function leerTicketCombustible(input) {
       c.litros != null && `${N.texto(c.litros, 3)} L`,
       c.precio != null && `$${N.texto(c.precio, 2, true)}/L`,
       c.total  != null && `total $${N.texto(c.total, 2, true)}`,
-      km != null && `${N.miles(km)} km`,
+      kmSirve && `${N.miles(km)} km`,
     ].filter(Boolean);
-    const avisos = [];
     if (c.consistente === false) avisos.push(`Litros × precio no da el total del ticket ($${N.texto(c.total, 2)}). Revisá los números.`);
     else if (c.corregidos.length) avisos.push(`Ajustamos ${c.corregidos.join(' y ')} para que litros × precio dé el total del ticket.`);
-    const odo = N.revisarOdometro(km, _truckActual?.current_km);
-    if (odo.error || odo.aviso) avisos.push(odo.error || odo.aviso);
-    if (d.fecha && !fechaTicketValida) avisos.push(`Fecha leída descartada: ${d.fecha}.`);
+    if (kmSirve && odo.aviso) avisos.push(odo.aviso);
     const dudoso = avisos.length > 0 || (d.confianza != null && Number(d.confianza) < 60);
     mostrar(
-      (leido.length ? `Leído: ${leido.join(' · ')}. ` : '') + (avisos.length ? avisos.join(' ') + ' ' : '') + 'Revisá y corregí los campos antes de guardar.',
+      (leido.length ? `Leído: ${leido.join(' · ')}. ` : '') + (avisos.length ? avisos.join(' ') + ' ' : '') + (kmSirve ? '' : 'Falta el km del tablero. ') + 'Revisá y corregí los campos antes de guardar.',
       dudoso ? 'var(--amber)' : 'var(--green)', dudoso ? 'var(--amber-lo)' : 'rgba(52,199,89,0.1)'
     );
   } catch (err) {
-    mostrar('Foto del ticket adjunta, pero no se pudo leer. Completá los datos a mano o reintentá.', 'var(--amber)', 'var(--amber-lo)');
+    if (!vigente()) return;
+    mostrar('Foto del ticket adjunta, pero no se pudo leer por la señal. Completá los datos a mano.' + pedirFecha(), 'var(--amber)', 'var(--amber-lo)');
     console.error('[OCR]', err);
   }
   } catch (error) {
-    mostrar('No se pudo abrir la foto. Elegí otra imagen.', 'var(--red)', 'rgba(255,59,48,0.1)');
-  } finally { input.value = ''; _setFuelBusy(''); _fuelTicketEstado(); }
+    if (vigente()) mostrar('No se pudo abrir la foto. Elegí otra imagen.', 'var(--red)', 'rgba(255,59,48,0.1)');
+  } finally { input.value = ''; if (vigente()) { _setFuelBusy(''); _fuelTicketEstado(); } }
 }
 
 // ── GUARDAR — COMBUSTIBLE ─────────────────────
@@ -4978,11 +5030,14 @@ function sanitizeFuelDecimal(input) {
 }
 
 let _fuelBusy = '';
+let _fuelScanId = 0;             // cada lectura tiene su número: una vieja no pisa a la nueva
+let _fuelFechaElegida = false;   // true si el chofer eligió la fecha a mano
+const FUEL_LECTURA_MS = 15000;
 let _fuelCreatedAtDevice = null; // fijo mientras el modal está abierto: reintentar no duplica la carga
 let _fuelKmConfirmado = null;    // odómetro dudoso que el chofer ya confirmó tocando Guardar otra vez
 function _setFuelBusy(state) {
   _fuelBusy = state;
-  document.querySelectorAll('#modal-combustible button, #modal-combustible input').forEach(el => { el.disabled = !!state; });
+  document.querySelectorAll('#modal-combustible button:not(.modal-close), #modal-combustible input').forEach(el => { el.disabled = !!state; });
   const btn=document.getElementById('btn-guardar-combustible');
   if(btn) { btn.textContent=state==='save'?'Guardando carga…':'Guardar carga'; btn.style.pointerEvents=''; }
   const status=document.getElementById('cb-save-status');
@@ -4990,6 +5045,16 @@ function _setFuelBusy(state) {
   const box=document.querySelector('#modal-combustible .modal-body');
   if(box) box.setAttribute('aria-busy',String(!!state));
   if(!state) _actualizarEstadoConexion();
+}
+// Botón dentro del aviso del odómetro: confirma el km y guarda.
+function _fuelBotonConfirmar() {
+  const box = document.getElementById('cb-error');
+  if (!box?.appendChild) return;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'cb-km-confirmar'; btn.className = 'btn btn-ghost fuel-confirmar';
+  btn.textContent = 'Está bien, guardar';
+  btn.onclick = () => guardarCombustible();
+  box.appendChild(btn);
 }
 async function guardarCombustible() {
   if (_fuelBusy) return;
@@ -5003,25 +5068,32 @@ async function guardarCombustible() {
   const ticket = window._fuelTicketFile || null;
 
   // Cada error remarca el campo que falta y lo lleva a la vista.
-  const falta = (campo, msg) => { _modalError('cb-error', msg); _fuelMarcar(campo); };
+  const falta = (campo, msg) => { _modalError('cb-error', msg, { fijo: true }); _fuelMarcar(campo); };
   if (!ticket)                    return falta('cb-scan-btn', 'Sacale una foto al ticket: es obligatorio para guardar la carga');
-  if (!fecha)                     return falta('cb-fecha', 'Seleccioná la fecha');
+  if (!fecha)                     return falta('cb-fecha', 'Elegí la fecha del ticket');
+  if (fecha > _fuelHoy())         return falta('cb-fecha', 'La fecha no puede ser posterior a hoy');
   if (!litros || isNaN(litros))   return falta('cb-litros', 'Ingresá los litros cargados');
   if (litros <= 0)                return falta('cb-litros', 'Los litros deben ser un valor mayor a 0');
   if (litros > 5000)              return falta('cb-litros', 'Los litros ingresados parecen incorrectos (máx. 5000)');
   if (!precio || isNaN(precio))   return falta('cb-precio', 'Ingresá el precio por litro');
   if (precio <= 0)                return falta('cb-precio', 'El precio debe ser mayor a 0');
+  const precioRaro = N.revisarPrecio(precio);
+  if (precioRaro.error)           return falta('cb-precio', precioRaro.error);
   if (!kmTexto)                   return falta('cb-km', 'Ingresá el kilometraje del tablero: es obligatorio');
   if (km === null)                return falta('cb-km', 'El odómetro tiene que ser un número entero de km');
   if (km <= 0)                    return falta('cb-km', 'Los KM deben ser un valor mayor a 0');
   const odo = N.revisarOdometro(km, _truckActual?.current_km);
   if (odo.error)                  return falta('cb-km', odo.error);
-  if (odo.aviso && _fuelKmConfirmado !== km) {
-    _fuelKmConfirmado = km;
-    return falta('cb-km', odo.aviso + ' Revisá el tablero: si está bien, tocá Guardar carga otra vez.');
-  }
+  if (odo.bloquea)                return falta('cb-km', odo.aviso + ' Poné el mismo odómetro que usás en la jornada. Si el de la jornada está mal, avisá a Administración.');
   if (!selectedPayMethod)         return falta('cb-pay', 'Seleccioná el medio de pago');
   if (selectedPayMethod === 'app' && !selectedApp) return falta('cb-app-select', 'Seleccioná la app de pago');
+  // Va último: al confirmar el km ya no falta nada y la carga se guarda.
+  if (odo.aviso && _fuelKmConfirmado !== km) {
+    _fuelKmConfirmado = km;
+    falta('cb-km', odo.aviso + ' Fijate en el tablero.');
+    _fuelBotonConfirmar();
+    return;
+  }
   _fuelMarcar(null);
   _modalError('cb-error', '');
 
@@ -5033,7 +5105,7 @@ async function guardarCombustible() {
   const datos = {
     truck_id:        _truckActual.truck_id,
     log_id:          jornadaCombustible?.log_id || null,
-    fuel_date:       fecha || new Date().toISOString().slice(0, 10),
+    fuel_date:       fecha,
     liters:          Math.round(litros * 1000) / 1000,
     price_per_liter: Math.round(precio * 100) / 100,
     km_at_load:      km,
@@ -5066,19 +5138,25 @@ async function guardarCombustible() {
     return;
   }
 
-  const resultado = await registrarCombustible(datos);
+  // Si la red falla, la carga y la foto pasan a la cola del teléfono y se suben solas. No se duplica:
+  // created_at_device identifica la carga y la cola busca si ya quedó registrada.
+  const aLaCola = async () => {
+    await obAdd({ tipo: 'fuel', payload: { ...datos, ticket_name: ticket.name || 'ticket.jpg' }, blobs: { ticket } });
+    operationFeedback('Carga guardada', 'Hay poca señal: se termina de subir sola. No la cargues de nuevo.', 'success', 3000);
+    cerrarOk();
+  };
+  const resultado = await registrarCombustible(datos, { limiteMs: 20000 });
   if (!resultado.ok) {
-    operationFeedback('Carga inválida', resultado.errorMsg || 'No se pudo registrar la carga de combustible.', 'error', 2800);
+    if (resultado.isValidation === false || _fuelEsErrorDeRed(resultado.errorMsg)) { await aLaCola(); return; }
+    _modalError('cb-error', resultado.errorMsg || 'No se pudo registrar la carga de combustible.', { fijo: true });
     return;
   }
-  // El ticket es obligatorio: si no se sube, el modal queda abierto para reintentar
-  // (la carga ya registrada no se duplica gracias a created_at_device).
-  const fuelId = resultado.data?.fuel_id;
+  // La carga ya quedó registrada: si la foto no sube, la reintenta la cola.
   try {
-    await AuxFuelTickets.attach(fuelId, ticket);
+    await _conLimite(AuxFuelTickets.attach(resultado.data?.fuel_id, ticket), 45000);
   } catch (error) {
     console.error('[Combustible] ticket', error);
-    _modalError('cb-error', 'La carga quedó registrada, pero el ticket no se subió. Revisá la conexión y tocá Guardar carga otra vez.');
+    await aLaCola();
     return;
   }
   operationFeedback('Carga registrada', `${N.texto(litros, 3)} litros guardados con el ticket.`, 'success', 2200);
@@ -5086,7 +5164,7 @@ async function guardarCombustible() {
   cargarScreenCamion();
   } catch (error) {
     console.error('[Combustible]',error);
-    _modalError('cb-error','No se pudo guardar la carga. Revisá la conexión y reintentá.');
+    _modalError('cb-error','No se pudo guardar la carga. Revisá la conexión y reintentá con Guardar carga.', { fijo: true });
   } finally { _setFuelBusy(''); }
 }
 

@@ -15,6 +15,8 @@
     precio: [50, 50000],
     total: [50, 100000000]
   };
+  /* Precio por litro que se acepta al guardar. Hoy ronda los $2.500: ampliar si la inflación lo alcanza. */
+  var PRECIO_GUARDAR = [500, 20000];
 
   function limpiar(v) {
     return String(v == null ? '' : v).trim().replace(/[^\d.,-]/g, '').replace(/(?!^)-/g, '');
@@ -84,6 +86,11 @@
     d = d || {};
     var l = decimal(d.litros, 'litros'), p = decimal(d.precio, 'importe'), t = decimal(d.total, 'importe');
     var out = { litros: Number.isFinite(l) ? l : null, precio: Number.isFinite(p) ? p : null, total: Number.isFinite(t) ? t : null, consistente: null, corregidos: [] };
+    // El total leído como precio por litro (57,16 L a «$155.409,88»): el precio es ese total ÷ litros.
+    if (out.litros > 1 && out.precio > PRECIO_GUARDAR[1] && (out.total == null || Math.abs(out.total - out.precio) / out.precio < 0.001)) {
+      var porLitro = redondear(out.precio / out.litros, 2);
+      if (porLitro >= PRECIO_GUARDAR[0] && porLitro <= PRECIO_GUARDAR[1]) return { litros: out.litros, precio: porLitro, total: out.precio, consistente: true, corregidos: ['precio'] };
+    }
     if (out.litros != null && out.precio != null && out.total != null) {
       var mejor = null;
       variantes('litros', l).forEach(function (cl) {
@@ -114,18 +121,28 @@
     return out;
   }
 
-  /* Revisa el odómetro contra el último registrado del camión. Devuelve { error } o { aviso } o {}. */
+  /* Frena un precio por litro imposible. Devuelve { error } o {}. */
+  function revisarPrecio(p) {
+    if (p > PRECIO_GUARDAR[1]) return { error: 'El precio por litro parece muy alto ($' + texto(p, 2) + '). ¿Pusiste el total del ticket? Va el precio de un litro.' };
+    if (p < PRECIO_GUARDAR[0]) return { error: 'El precio por litro parece muy bajo ($' + texto(p, 2) + '). Revisalo en el ticket.' };
+    return {};
+  }
+
+  /* Revisa el odómetro contra el último registrado del camión (el de la jornada). Devuelve { error }, { aviso } o {}.
+     bloquea: menos de la mitad o más del doble del último, no es ese odómetro y no se puede confirmar. */
   function revisarOdometro(valor, actual) {
     if (valor == null) return {};
     if (!Number.isInteger(valor) || valor <= 0) return { error: 'El odómetro tiene que ser un número entero de km, sin decimales.' };
     if (valor > 3000000) return { error: 'El odómetro parece mal leído (' + miles(valor) + ' km). Revisalo en el tablero.' };
     var ref = Number(actual);
     if (!Number.isFinite(ref) || ref <= 0) return {};
-    if (valor < ref) {
-      if (valor * 1000 >= ref && valor * 1000 <= ref + 5000) return { aviso: 'El odómetro dice ' + miles(valor) + ' km. ¿Quisiste poner ' + miles(valor * 1000) + ' km? El último registrado es ' + miles(ref) + ' km.', sugerido: valor * 1000 };
-      return { aviso: 'El odómetro (' + miles(valor) + ' km) es menor que el último registrado del camión (' + miles(ref) + ' km).' };
+    var dif = Math.abs(valor - ref);
+    if (dif > 5000 && (valor < ref / 2 || valor > ref * 2)) {
+      if (valor * 1000 >= ref && valor * 1000 <= ref + 5000) return { aviso: 'El odómetro dice ' + miles(valor) + ' km. ¿Quisiste poner ' + miles(valor * 1000) + ' km? El último registrado es ' + miles(ref) + ' km.', sugerido: valor * 1000, bloquea: true };
+      return { aviso: 'Pusiste ' + miles(valor) + ' km y el último registrado en la jornada es ' + miles(ref) + ' km.', bloquea: true };
     }
-    if (valor - ref > 5000) return { aviso: 'El odómetro (' + miles(valor) + ' km) está ' + miles(valor - ref) + ' km por encima del último registrado (' + miles(ref) + ' km).' };
+    if (valor < ref) return { aviso: 'El odómetro (' + miles(valor) + ' km) es menor que el último registrado del camión (' + miles(ref) + ' km).' };
+    if (dif > 5000) return { aviso: 'El odómetro (' + miles(valor) + ' km) está ' + miles(dif) + ' km por encima del último registrado (' + miles(ref) + ' km).' };
     return {};
   }
 
@@ -139,5 +156,5 @@
     return (neg ? '-' : '') + miles(Number(partes[0])) + (frac ? ',' + frac : '');
   }
 
-  return { decimal: decimal, km: km, conciliar: conciliar, revisarOdometro: revisarOdometro, texto: texto, miles: miles };
+  return { decimal: decimal, km: km, conciliar: conciliar, revisarOdometro: revisarOdometro, revisarPrecio: revisarPrecio, texto: texto, miles: miles };
 });

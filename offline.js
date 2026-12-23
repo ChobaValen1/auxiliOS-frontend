@@ -213,6 +213,14 @@ async function _obEsHuerfano(payload, ops) {
   return false;
 }
 
+// Reintento de las ops que fallaron por la red (err.transitorio): siguen 'pendiente' y se
+// prueban de nuevo a los 30 s, 1 min, 2 min… hasta cada 5 min, mientras la app esté abierta.
+let _obReintentoTimer = null;
+function _obProgramarReintento(intentos) {
+  clearTimeout(_obReintentoTimer);
+  _obReintentoTimer = setTimeout(obSync, Math.min(300000, 30000 * Math.pow(2, Math.max(0, intentos - 1))));
+}
+
 // Sincroniza el outbox: reproduce las ops en orden contra los handlers.
 // Hace hasta 5 pasadas por ciclo: si en una pasada se sincronizó algo y
 // quedan pendientes (dependientes recién desbloqueados), vuelve a intentar
@@ -283,7 +291,12 @@ async function obSync() {
         } catch (err) {
           // Falla del handler: marcar error y seguir con las no-dependientes
           try {
-            op.estado = 'error';
+            if (err && err.transitorio) {
+              op.intentos = (op.intentos || 0) + 1;
+              _obProgramarReintento(op.intentos);
+            } else {
+              op.estado = 'error';
+            }
             op.errorMsg = (err && err.message) ? err.message : String(err);
             await _obStorePut('ops', op);
           } catch (e2) {

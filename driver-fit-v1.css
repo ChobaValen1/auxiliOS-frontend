@@ -192,3 +192,12 @@
   #modal-combustible .is-missing { animation: fuel-falta .32s ease-in-out 1; }
   @keyframes fuel-falta { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 }
+
+/* ---------- Combustible: foto de la galería y confirmación del odómetro dentro del aviso ---------- */
+#modal-combustible .fuel-galeria {
+  display: block; width: 100%; min-height: 40px; margin: -4px 0; padding: 6px 10px;
+  background: none; border: 0; color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+#modal-combustible .fuel-galeria:disabled { opacity: .5; }
+#modal-combustible .fuel-confirmar { color: var(--text); border-color: var(--text); display: block; width: 100%; min-height: 44px; margin-top: 8px; }
