@@ -7,6 +7,7 @@ const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const P=require('../pedidos-entrantes-v1.js');
 const Sos=require('../extension-pedidos/sos-parser.js');
 const Asist=require('../extension-pedidos/asistmanager-parser.js');
+const SosC=require('../extension-pedidos/sos-completo.js');
 const {unir}=require('../extension-pedidos/pedidos-comun.js');
 
 const SOS={patente:'EOB6XXX',vehiculo:'VOLKSWAGEN GOL 1.9 D',color:'AZUL',origen:'DIAGONAL 112 39',origen_localidad:'LA PLATA · PC1',destino_localidad:'TOLOSA · PN1',telefono:'221 555-0101',diagnostico:'GRUA',peaje:'Ida a cargo del cliente / Vuelta sin cargo.'};
@@ -41,7 +42,8 @@ test('la extensión sólo entra a los portales y a AuxiliOS, y no hace clics ni 
   assert.deepEqual(m.permissions,['storage']);
   assert.equal(m.host_permissions,undefined);
   for(const s of m.content_scripts)for(const u of s.matches)assert.doesNotMatch(u,/\/\/\*|<all_urls>/);
-  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-portal','asistmanager-parser'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|method:|XMLHttpRequest/,f);
+  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-portal','asistmanager-parser'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
+  assert.doesNotMatch(read('extension-pedidos/sos-completo.js')+read('extension-pedidos/sos-portal.js'),/btnOpc|btnServicio|btnDemo|\.click\(|\.submit\(/,'no nombra ningún botón de SOS');
   assert.doesNotMatch(read('extension-pedidos/asistmanager-portal.js'),/fetch\(/,'en AsistManager no se pide nada');
 });
 
@@ -129,6 +131,22 @@ test('estado, móvil y hora prometida del portal',()=>{
 test('formato de peajes: igual que lo cargan hoy los operadores',()=>{
   const t={customer_roundtrip:['IDA y VUELTA a cargo del Cliente','Ida y Vuelta a cargo del cliente.','A cargo del socio'],provider_roundtrip:['Sin cargo.','Peajes a cargo de SOS.','Ida y vuelta a cargo de SOS.','no abona, son a cargo de sos (ida y vuelta)'],mixed_manual:['Ida a cargo del cliente / Vuelta sin cargo.','Ida cargo del cliente / vuelta a cargo de S.O.S.'],'':['','cargado socio','Abona solo peajes de ida.','Ida a cargo del cliente, vuelta sin cargo']};
   for(const [k,l] of Object.entries(t))for(const x of l)assert.equal(P.formatoPeajes(x),k,x);
+});
+
+/* SOS de mentira: la selección es una para toda la sesión, como en el portal. */
+function sosFalso(elegido,x={}){
+  const f={elegido,posts:[],pedidos:['20261228300001','20261228300002','20261228300003']};
+  f.doc=()=>({grilla:true,elegido:f.elegido,querySelectorAll:q=>/hidden/.test(q)?[{name:'__VIEWSTATE',value:'v&='},{name:'__EVENTTARGET',value:''}]:f.pedidos.map((n,i)=>({value:n,getAttribute:()=>x.onclick||`javascript:__doPostBack('gv','Select$${i}')`}))});
+  f.pedir=async(url,cuerpo)=>{if(x.cae&&f.posts.length>=x.cae)throw new Error('red');if(/Servicio/.test(url))return{hoja:f.elegido};if(cuerpo){f.posts.push(cuerpo);f.elegido=f.pedidos[Number(new URLSearchParams(cuerpo).get('__EVENTARGUMENT').split('$')[1])];}return f.doc();};
+  f.P={leerGrilla:d=>d.grilla?[]:null,leerDetalle:d=>d.elegido?{numero:d.elegido,datos:{}}:null,leerCompleto:d=>d.hoja?{numero:d.hoja,datos:{completo:'si'}}:null};return f;
+}
+test('«Servicio Completo» solo: lee cada pedido y deja seleccionado el que estaba',async()=>{
+  const f=sosFalso('20261228300002'),r=await SosC.traer(['20261228300001','20261228300003'],f);
+  assert.deepEqual(r.leidos.filter(d=>d.datos.completo).map(d=>d.numero),['20261228300001','20261228300003']);assert.equal(r.restaurado,true);assert.equal(f.elegido,'20261228300002');
+  assert.equal(new URLSearchParams(f.posts[0]).get('__VIEWSTATE'),'v&=');
+  const mismo=sosFalso('20261228300002');await SosC.traer(['20261228300002'],mismo);assert.equal(mismo.posts.length,0,'el ya seleccionado no se toca');
+  const cae=sosFalso('20261228300002',{cae:1}),c=await SosC.traer(['20261228300001'],cae);assert.equal(c.restaurado,false,'si no pudo volver, avisa para recargar');
+  for(const onclick of ["__doPostBack('btnOpc1','')","asignar(1)"]){const o=sosFalso('',{onclick}),z=await SosC.traer(['20261228300001'],o);assert.equal(o.posts.length,0);assert.equal(z.leidos.length,0);}
 });
 
 const SETUP=`create role anon;create role authenticated;create schema auth;create schema app_private;

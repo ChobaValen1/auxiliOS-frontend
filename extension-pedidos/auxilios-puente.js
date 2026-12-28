@@ -25,6 +25,6 @@
     }
   });
   let espera = 0;
-  chrome.storage.onChanged.addListener(c => { if (Object.keys(c).some(k => !k.startsWith('enviado:'))) { clearTimeout(espera); espera = setTimeout(() => mandar().catch(() => {}), 400); } });
+  chrome.storage.onChanged.addListener(c => { if (Object.keys(c).some(k => /^(pedido|portal):/.test(k))) { clearTimeout(espera); espera = setTimeout(() => mandar().catch(() => {}), 400); } });
   window.postMessage({ canal: 'auxilios-pedidos', tipo: 'hola' }, ORIGEN);
 })();

@@ -171,11 +171,13 @@
     if (p.loaded_in) return { key: 'revisar', label: 'Ya cargado', nota: `Está en Servicios como ${p.loaded_in}: corregí la prestadora` };
     if (p.gone) return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
     const falta = faltantes(p.data || {});
-    if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: `Abrí «Servicio Completo» en ${nombrePortal(p.portal)}` };
+    // La extensión lo trae sola cuando nadie usa SOS. Si a los 10 minutos no pudo, se pide abrirlo.
+    const trayendo = p.portal === 'SOS' && E.ahora - Date.parse(p.first_seen_at) < 10 * 60000;
+    if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: trayendo ? 'Trayendo los datos de SOS' : `Abrí «Servicio Completo» en ${nombrePortal(p.portal)}` };
     // El Asignador siempre muestra patente y vehículo; la dirección, sólo si el pedido está seleccionado o la columna visible.
     if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: 'Falta la dirección: hacé clic en el pedido en AsistManager' };
     // El destino y el titular sólo están en «Servicio Completo».
-    if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: 'Falta destino: abrí «Servicio Completo» en SOS' };
+    if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: trayendo ? 'Trayendo el destino de SOS' : 'Falta destino: abrí «Servicio Completo» en SOS' };
     return { key: 'listo', label: 'Listo para cargar', nota: falta.length ? 'Falta ' + falta.join(', ') : '' };
   }
   function espera(p, ahora) {
