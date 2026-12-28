@@ -70,7 +70,6 @@
 #screen-operaciones.os-map-mode>*{flex-shrink:0}
 #screen-operaciones.os-map-mode #osm-workspace{display:flex;flex-direction:column;flex:1 1 0;min-height:0;margin-top:8px}
 #screen-operaciones.os-map-mode .os-commandbar{position:relative;z-index:10}
-#screen-operaciones.os-map-mode .os-intakes{max-height:20%;overflow:auto;overscroll-behavior:contain}
 #screen-operaciones.os-map-mode .os-results-summary{max-height:72px;overflow:auto}
 #screen-operaciones.os-map-mode .osm-toolbar,#screen-operaciones.os-map-mode .osm-notice,#screen-operaciones.os-map-mode .osm-actions,#screen-operaciones.os-map-mode .osm-detail>header,#screen-operaciones.os-map-mode .osm-sidebar>header{flex-shrink:0}
 #screen-operaciones .os-filters{display:flex;flex-wrap:wrap}

@@ -265,7 +265,7 @@ test('SQL: avisa quién lo está cargando, por ventana, y la marca vence sola',a
 });
 test('un pedido tomado por otro se muestra en curso con su nombre',()=>{
   const p={order_id:'z',portal:'SOS',order_number:N,data:{},first_seen_at:new Date().toISOString()};P.E.tomados={z:'Ana <b>'};
-  try{assert.deepEqual([P.estado(p).key,P.estado(p).nota],['tomado','Lo está cargando Ana <b>']);assert.match(P.fila(p,['status'],k=>k),/cargando Ana &lt;b&gt;/);assert.doesNotMatch(P.fila(p,['status'],k=>k),/os-alert-(warn|danger)/);}finally{P.E.tomados={};}
+  try{assert.deepEqual([P.estado(p).key,P.estado(p).nota],['tomado','Lo está cargando Ana <b>']);}finally{P.E.tomados={};}
 });
 test('SQL: guarda sin duplicar, no borra con vacíos y descarta claves desconocidas',async()=>{
   const {guardar,listar}=await base();
@@ -303,11 +303,6 @@ test('estado y espera del pedido dicen qué hacer',()=>{
   assert.deepEqual([0,14,15,30].map(m=>P.espera(a(m),ahora).nivel),['info','info','warn','danger']);
   assert.equal(P.espera(a(42),ahora).texto,'Espera 42 min');
 });
-test('la fila va en la tabla con cualquier vista y escapa lo que viene del portal',()=>{
-  const h=P.fila({order_id:'1',portal:'SOS',order_number:'123',derived_at:'2026-12-28T14:36:00Z',data:{diagnostico:'<img src=x onerror=1>',origen:'A'}},['when','code','route','status','actions'],k=>k);
-  assert.equal((h.match(/<td /g)||[]).length,5);assert.match(h,/data-inbound-id="1"/);assert.doesNotMatch(h,/data-service-id|<img/);assert.match(h,/11:36/);assert.match(h,/Portal SOS/);
-  const o=read('operator-services.js');assert.match(o,/\['inbound','Entrantes'\]/);assert.match(o,/S\.visibleRows=rows;/,'el mapa sólo recibe servicios');
-});
 test('SQL: permisos y descarte',async()=>{
   const {db,como,guardar,listar}=await base();await guardar([ped()]);const id=(await listar()).orders[0].order_id;
   await como('supervision');assert.equal((await listar()).orders.length,1);await assert.rejects(guardar([ped()]),/Sin permiso/);await assert.rejects(db.query('select public.discard_inbound_order_v1($1)',[id]),/Sin permiso/);
@@ -328,8 +323,4 @@ test('la guía dice qué falta y en qué orden',()=>{
   assert.equal(P.guia(w({primary_concept_id:'u',destination_lat:''}),P1).pasos.some(p=>p.key==='destino'),false);
   assert.equal(P.guia(w({logistics_type:'third_party'}),P1).listo,true);
   assert.equal(P.guia({...w(),portalAuto:null},P1),null,'una carga manual no cambia');assert.equal(P.guia(w({},'edit'),P1),null);
-});
-test('en «Todos» los pedidos se separan de los servicios',()=>{
-  const [a,b]=P.separar([1,2],7,9);assert.match(a,/colspan="9".*para cargar <b>2</);assert.match(b,/Servicios <b>7</);
-  assert.deepEqual([P.separar([],7,9),P.separar([1],0,9)],[['',''],['','']]);
 });

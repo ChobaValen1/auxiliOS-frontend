@@ -175,7 +175,7 @@ test('offline conserva líneas y archivos estables para reintentos',()=>{
 test('Servicios abre la revisión desde cada servicio y no duplica una bandeja de remitos',()=>{
   assert.doesNotMatch(review,/Remitos recibidos|os-remito-inbox|renderInbox/);
   assert.match(services,/Remitos a revisar/);
-  assert.match(services,/S\.status==='remito_review'\?pendingRemitoReview\(s\)/);
+  assert.match(services,/remito_review:pendingRemitoReview/);
   assert.match(review,/Planificado/);
   assert.match(review,/Informado/);
   assert.match(services,/DNI\/CUIT/);

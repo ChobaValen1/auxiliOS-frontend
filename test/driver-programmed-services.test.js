@@ -38,5 +38,6 @@ test('programados: el operador lo ve como Programado y tiene su pestaña', () =>
   assert.match(ops, /\['pending','assigned'\]\.includes\(normalizedStatus\(s\.status\)\)&&!s\.trip_id&&!isDriverActivated\(s\)/);
   assert.match(ops, /if\(isProgrammedService\(s\)\)return`<span class="os-status programmed"/);
   assert.match(ops, /\['programmed','Programados'\]/);
-  assert.match(ops, /S\.status==='programmed'\?isProgrammedService\(s\):/);
+  assert.match(ops, /programmed:/);
+  assert.match(fs.readFileSync('servicios-vista-v1.js', 'utf8'), /if \(o\.isProgrammedService\(s\)\) return \{ tono: 'programmed', texto: 'Programado'/);
 });

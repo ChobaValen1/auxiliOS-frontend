@@ -1,0 +1,103 @@
+/* Mesa de Servicios: cinco pestañas, orden por prioridad, tabla de seis columnas y paneles laterales.
+   Corre el código real en un documento mínimo; los datos son inventados. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const read = f => fs.readFileSync(f, 'utf8');
+
+function mesa(rol = 'operador') {
+  const nada = () => new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : k === Symbol.iterator ? function* () {} : nada()), apply: () => nada(), set: () => true });
+  const w = { console, Intl, Date, setTimeout: () => 0, setInterval: () => 0, clearTimeout() {}, clearInterval() {}, addEventListener() {}, postMessage() {}, navigator: {}, location: { href: 'http://x/', search: '', origin: 'http://x' },
+    localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} }, PERFIL_USUARIO: { roles: { name: rol } }, asignarServicioRapido() {}, telefonoWhatsApp: t => '549' + String(t).replace(/\D/g, ''),
+    document: { addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: null, head: null, readyState: 'loading', createElement: nada, documentElement: nada() } };
+  w.window = w; vm.createContext(w);
+  for (const f of ['servicios-texto-v1.js', 'ui/table-sort-v1.js', 'operator-intake-match-v1.js', 'operator-services.js', 'pedidos-entrantes-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) vm.runInContext(read(f), w, { filename: f });
+  w.asignarServicioRapido = () => {};
+  w.OperatorServices.S.drivers = [{ user_id: 'd', full_name: 'JOSÉ prueba' }]; w.OperatorServices.S.trucks = [{ truck_id: 't', numero_interno: '12' }];
+  return { w, O: w.OperatorServices, V: w.AuxServiciosVista, P: w.AuxPedidosEntrantes, D: w.AuxServiciosDetalle, R: w.AuxRemitosSinServicio, T: w.AuxTexto.toTitleCase };
+}
+const hace = min => new Date(Date.now() - min * 60000).toISOString();
+const con = { assigned_driver_id: 'd', assigned_truck_id: 't' };
+const S = (id, o) => ({ service_id: id, service_order_number: id, status: 'pending', scheduled_for: hace(5), document_status: 'not_started', ...o });
+const remito = { status: 'at_origin', remito_id: 'r', remito_status: 'firmado', document_status: 'submitted', ...con };
+const pedido = (id, min, o = {}) => ({ order_id: id, order_number: id, portal: 'SOS', company_id: 'c', first_seen_at: hace(min), derived_at: hace(min), data: { patente: 'AB123CD', vehiculo: 'RENAULT KANGOO', origen: 'CALLE 8 776', origen_localidad: 'LA PLATA', destino: 'CALLE 9 1', destino_localidad: 'TOLOSA', ...o } });
+const texto = h => h.replace(/<svg.*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('toTitleCase empareja marcas, personas y direcciones', () => {
+  const { T } = mesa();
+  for (const [a, b] of [['ecosport', 'Ecosport'], ['RENAULT KANGOO', 'Renault Kangoo'], ['peugeot PARTNER', 'Peugeot Partner'], ['CHEVROLET S10 4X4', 'Chevrolet S10 4x4'], ['HONDA HR-V', 'Honda HR-V'], ['calle 13 e/ 45 y 46', 'Calle 13 e/ 45 y 46'], ['AV. DE LA PLATA 1200, CABA', 'Av. de la Plata 1200, CABA'], ['maría de los angeles', 'María de los Angeles'], ['', ''], [null, '']]) assert.equal(T(a), b);
+});
+
+test('cada servicio activo cae en su pestaña de trabajo', () => {
+  const { V } = mesa();
+  const casos = { attention: [S('a'), S('b', { status: 'assigned', assigned_driver_id: 'd' }), S('c', { status: 'assigned', ...con, estimated_arrival_at: hace(10) })], en_curso: [S('d', { status: 'assigned', ...con, estimated_arrival_at: hace(-30) }), S('e', { status: 'at_origin', ...con, arrived_at: hace(90) })], por_revisar: [S('f', remito), S('g', { ...remito, document_status: 'observed' }), S('h', { status: 'assigned', driver_activated: true, ...con })] };
+  for (const [tab, lista] of Object.entries(casos)) for (const s of lista) {
+    // En curso son todos los asignados y arribados: uno atrasado figura ahí y también en Atención.
+    const esperado = tab === 'attention' && s.status === 'assigned' ? ['attention', 'en_curso'] : [tab];
+    assert.deepEqual(['attention', 'en_curso', 'por_revisar'].filter(k => V.enPestana(s, k)), esperado, s.service_id);
+    assert.equal(V.enPestana(s, 'all'), true);
+  }
+  assert.equal(V.PESTANAS.map(p => p[1]).join('|'), 'Atención|En curso|Entrantes|Por revisar|Todos');
+});
+
+test('se entra por Atención sólo si hay algo urgente', () => {
+  const { V, P } = mesa(); P.E.ahora = Date.now();
+  assert.equal(V.pestanaInicial([], []), 'all');
+  assert.equal(V.pestanaInicial([S('a')], []), 'attention');
+  assert.equal(V.pestanaInicial([S('p', { scheduled_for: hace(-60 * 20) })], []), 'all', 'uno para mañana no es una urgencia');
+  assert.equal(V.pestanaInicial([], [pedido('1', 5)]), 'all'); assert.equal(V.pestanaInicial([], [pedido('1', 45)]), 'attention');
+});
+
+test('orden por defecto: entrante vencido, sin asignar, atrasado, resto', () => {
+  const { V, P } = mesa(); P.E.ahora = Date.now();
+  const lista = V.mezclar([S('programado', { scheduled_for: hace(-1200) }), S('revisar', remito), S('asignado', { status: 'assigned', ...con, scheduled_for: hace(1) }), S('arribado', { status: 'at_origin', ...con, arrived_at: hace(3) }), S('tarde', { status: 'assigned', ...con, estimated_arrival_at: hace(9) }), S('sin-nuevo', { scheduled_for: hace(2) }), S('sin-viejo', { scheduled_for: hace(50) })], [pedido('nuevo', 2), pedido('vencido', 60)], true);
+  assert.equal(lista.map(x => (x.servicio ? x.servicio.service_id : x.pedido.order_id)).join(), 'vencido,sin-viejo,sin-nuevo,tarde,nuevo,arribado,asignado,revisar,programado');
+});
+
+test('la fila tiene seis celdas y no muestra teléfono, documento, diagnóstico ni importes en cero', () => {
+  const { V } = mesa();
+  const h = V.filaServicio(S('4463673-1', { vehicle_plate: 'ab123cd', vehicle_make_model: 'peugeot PARTNER', customer_phone: '1155550100', customer_document: '20111111113', diagnosis: 'No arranca', customer_amount_due: 0, planned_total: 0 })), t = texto(h);
+  assert.equal((h.match(/<td /g) || []).length, 6); assert.match(t, /AB123CD Peugeot Partner/); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
+  assert.match(h, /data-sv="asignar"[^>]*>Asignar</); assert.match(h, /class="sv-asignar"/);
+  const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
+  assert.match(r, /data-sv="remito"[^>]*>Ver remito</); assert.match(texto(r), /\$ ?18\.500, 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
+  assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), /35 min tarde/);
+});
+
+test('quien sólo mira no ve botones para asignar ni cargar', () => {
+  const { V, P } = mesa('supervision'); P.E.ahora = Date.now();
+  assert.doesNotMatch(V.filaServicio(S('1')), /data-sv="asignar"/); assert.doesNotMatch(V.filaPedido(pedido('1', 5)), /data-pe="cargar"|data-pe-menu/);
+});
+
+test('el pedido del portal usa la misma fila y no deja pasar HTML', () => {
+  const { V, P, D } = mesa(); P.E.ahora = Date.now();
+  const p = pedido('9', 5, { origen: '<img src=x onerror=1>', patente: '<b>x', vehiculo: '<i>y', diagnostico: '<script>', telefono: '1155550101"><img src=x>' }), h = V.filaPedido(p);
+  assert.equal((h.match(/<td /g) || []).length, 6); assert.match(h, /data-inbound-id="9"/); assert.doesNotMatch(h, /data-service-id|<img|<script|<b>x/i); assert.match(h, /data-pe="cargar"/);
+  P.E.pedidos = [p]; const det = JSON.stringify(D.modelo('pedido:9')); assert.match(det, /Diagnóstico/); assert.doesNotMatch(det, /<img|<script/i);
+  P.E.tomados = { 9: 'Ana <b>' }; const t = V.filaPedido(p); assert.match(t, /Lo está cargando Ana &lt;b&gt;/); assert.doesNotMatch(t, /class="pe-pedido is-/);
+});
+
+test('el detalle trae cliente, diagnóstico, peajes y línea de tiempo', () => {
+  const { P, D } = mesa(); P.E.ahora = Date.now();
+  P.E.pedidos = [pedido('9', 5, { cliente: 'ANA prueba', telefono: '1155550101', diagnostico: 'NO ARRANCA', movil: 'PLANCHA', peaje: 'Ida y vuelta sin cargo.' })]; const m = JSON.stringify(D.modelo('pedido:9'));
+  for (const x of [/Ana Prueba/, /WhatsApp/, /No Arranca/, /Pide/, /Plancha/, /Peajes/, /Línea de tiempo/, /Derivado por SOS/]) assert.match(m, x);
+});
+
+test('remitos sin servicio: tarjeta con lo necesario para crear o asociar', () => {
+  const { R } = mesa(), i = { intake_id: 'i1', service_code: '701', document_status: 'submitted', vehicle_plate: 'ah2201', vehicle_make_model: 'FIAT cronos', customer_name: '<b>Ana', driver_name: 'JOSÉ prueba', truck_label: '12', origin: 'La Plata', destination: 'Berisso', km_traveled: 14, created_at: hace(26 * 60) };
+  const h = R.tarjeta(i, Date.now());
+  assert.match(h, /data-tarde="true"/); assert.match(h, /data-sr="crear"/); assert.match(h, /data-sr="anular"/); assert.match(texto(h), /AH2201 Fiat Cronos/); assert.doesNotMatch(h, /<b>Ana/);
+  const sin = R.tarjeta({ ...i, document_status: 'draft' }, Date.now()); assert.match(sin, /todavía no firmó/); assert.doesNotMatch(sin, /data-sr="crear"/);
+});
+
+test('la tabla entra sin desplazarse y la mesa se carga con sus módulos', () => {
+  const css = read('servicios-vista-v1.css'), cfg = read('config.js'), sw = read('sw.js');
+  assert.match(css, /#screen-operaciones \.sv-table \{ table-layout: fixed; \}/);
+  const anchos = [...css.matchAll(/\.sv-table th\.col-\w+ \{ width: (\d+)%; \}/g)].map(m => Number(m[1])); assert.equal(anchos.length, 6); assert.equal(anchos.reduce((a, b) => a + b), 100);
+  assert.deepEqual([...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/#[0-9a-f]{3,8}\b(?![\w-])/gi)].map(m => m[0]), [], 'sólo tokens de color');
+  for (const f of ['servicios-texto-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js', 'servicios-vista-v1.css']) { assert.ok(cfg.includes('/' + f), f); assert.ok(sw.includes('/' + f), f); }
+  assert.doesNotMatch(read('operator-services.js'), /os-driver-intakes|Servicios creados por el chofer/);
+  const sprite = new Set([...read('ui/icons.svg').matchAll(/<symbol id="([a-z0-9-]+)"/g)].map(m => m[1]));
+  for (const f of ['servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) for (const m of read(f).matchAll(/\bico\('([a-z0-9-]+)'/g)) assert.ok(sprite.has(m[1]), `${f}: ${m[1]}`);
+});

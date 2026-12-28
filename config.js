@@ -83,7 +83,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'pedidos-guia-v782-20261228';
+window.AUXILIOS_BUILD_ID = 'servicios-vista-v783-20261228';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -183,10 +183,16 @@ async function loadCriticalAuxiliosModules() {
     loadAuxiliosModule('auxilios-address-parts-v1', '/address-parts-v1.js'),
     loadAuxiliosModule('auxilios-km-rounding-v1', '/km-rounding-v1.js'),
     loadAuxiliosModule('auxilios-intake-match-v1', '/operator-intake-match-v1.js'),
+    // Mesa de Servicios activos: pestañas, tabla de seis columnas y paneles laterales.
+    loadAuxiliosModule('auxilios-servicios-texto-v1', '/servicios-texto-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-vista-v1', '/servicios-vista-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-detalle-v1', '/servicios-detalle-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-remitos-v1', '/servicios-remitos-v1.js'),
     // Orden de tablas al tocar el título: lo usan Servicios, Historial y Facturación.
     loadAuxiliosModule('auxilios-table-sort-v1', '/ui/table-sort-v1.js')
   ]);
   loadAuxiliosStyle('auxilios-table-sort-v1-css', '/ui/table-sort-v1.css');
+  loadAuxiliosStyle('auxilios-servicios-vista-v1-css', '/servicios-vista-v1.css');
   await Promise.all([
     loadAuxiliosModule('auxilios-billing-bases', '/billing-bases.js'),
     loadAuxiliosModule('auxilios-operator-services', '/operator-services.js'),

@@ -160,7 +160,7 @@ async function act(kind,key,btn){const t=findTask(key);if(!t)return;
   if(kind==='call'){if(t.driver_phone)global.location.href='tel:'+String(t.driver_phone).replace(/[^\d+]/g,'');return;}
   if(kind==='open'){if(t.service_id){global.verServicioOperador?.(t.service_id);refreshAfterModal();}return;}
   if(kind==='assign'){btn&&(btn.disabled=true);try{if(!await ensureServices(t.service_id)){notify('El servicio ya no está pendiente','warning');return cargar();}await global.asignarServicioRapido?.(t.service_id);refreshAfterModal();}finally{btn&&(btn.disabled=false);}return;}
-  if(kind==='intakes'){goServices('all');const inbox=document.getElementById('os-driver-intakes');if(inbox){inbox.open=true;inbox.scrollIntoView({block:'start',behavior:reduced()?'instant':'smooth'});}return;}
+  if(kind==='intakes'){goServices('all');global.abrirRemitosSinServicio?.();return;}
   if(kind==='relay'){const ask=global.OperatorServiceLifecycleV2?.confirmAction;const from=t.driver||'El 1º chofer',to=t.extra||'el 2º chofer';
     const ok=typeof ask==='function'?await ask({title:'Registrar entrega del relevo',subtitle:'En nombre del chofer, si no pudo marcarla desde su app.',message:`${from} le entregó el vehículo a ${to}${t.origin?' en '+t.origin:''}.\nSe registra en nombre de ${from}, como si lo hubiera marcado desde su app. El servicio pasa a ${to} y a su móvil.\nQueda registrado con tu usuario en Cambios.`,confirmLabel:'Registrar entrega'}):null;
     if(ok===null){goServices('all');global.verServicioOperador?.(t.service_id);return;}if(!ok)return;

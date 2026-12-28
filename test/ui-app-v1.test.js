@@ -52,7 +52,7 @@ test('Servicios y la lista del chofer usan sólo tokens e íconos del sprite', (
   assert.match(os, /data-label="\$\{esc\(columnLabel\(k\)\)\}"/);   // tarjetas en el celular
   assert.match(os, /\$\{ico\('ellipsis'\)\}/);
   assert.match(os, /aria-label="Más acciones"/);
-  assert.match(os, /MENU_ICON=\{view:'eye',edit:'pencil','edit-closed':'pencil',finalize:'circle-check',annul:'circle-x',reopen:'rotate-ccw'\}/);
+  assert.match(os, /MENU_ICON=\{.*view:'eye',edit:'pencil','edit-closed':'pencil',finalize:'circle-check',annul:'circle-x',reopen:'rotate-ccw'\}/);
   assert.doesNotMatch(os, /icon:'🏢'|icon:'👤'|icon:'🚚'|>⋯<|>⚙<|>↻</);
   assert.doesNotMatch(filters, />🗓<|>▾<|>⌕</);
   assert.doesNotMatch(bridge, /＋ Sin asignación|aria-label="Actualizar">↻/);
@@ -65,7 +65,7 @@ test('Servicios y la lista del chofer usan sólo tokens e íconos del sprite', (
 
 test('en el celular nada de Servicios ensancha la página', () => {
   const css = read('operaciones-ax-v1.css');
-  assert.match(css, /#screen-operaciones \.os-status-tabs, #screen-operaciones \.os-table-wrap, #screen-operaciones \.os-intake-list \{ contain: inline-size; \}/);
+  assert.match(css, /#screen-operaciones \.os-status-tabs, #screen-operaciones \.os-table-wrap \{ contain: inline-size; \}/);
   assert.match(css, /@media \(max-width: 720px\)[\s\S]*#screen-operaciones \.os-table thead \{ display: none; \}/);
 });
 

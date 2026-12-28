@@ -38,9 +38,10 @@ test('Chofer: anular su ingreso desde la ficha con motivo, paso deslizable y bot
   assert.match(driverCss,/#p3-service-preview \.p3-annul-detail \{ transition: none; \}/);
 });
 
+const panel=require('node:fs').readFileSync('servicios-remitos-v1.js','utf8'),vistaCss=require('node:fs').readFileSync('servicios-vista-v1.css','utf8');
 test('Operador: Anular en la lista de ingresos y Pendientes sin chofer al vincular',()=>{
-  assert.match(services,/abrirAnularIngreso\('\$\{esc\(i\.intake_id\)\}'\)" aria-label=/);
-  assert.match(services,/data-ax-tip="Anular ingreso">\$\{ico\('trash-2'\)\}/);
+  assert.match(panel,/data-sr="anular" aria-label="Anular el ingreso/);
+  assert.match(panel,/return global\.abrirAnularIngreso\(n\)/);
   assert.match(services,/rpc\('annul_driver_service_intake_v1',\{p_intake_id:id/);
   assert.match(services,/id="os-intake-annul" hidden role="dialog" aria-modal="true"/);
   assert.match(services,/const pending=S\.services\.filter\(s=>s\.status==='pending'&&!s\.remito_id&&!s\.assigned_driver_id\)/);
@@ -49,6 +50,7 @@ test('Operador: Anular en la lista de ingresos y Pendientes sin chofer al vincul
   // Nombres globales propios: no pisar las funciones del chofer (window.confirmarAnularIngresoChofer).
   assert.doesNotMatch(services,/AnularIngresoChofer/);
   assert.match(services,/confirmarAnularIngreso:confirmIntakeAnnul/);
-  assert.match(opsCss,/#screen-operaciones \.osi-row\.is-leaving/);
+  assert.match(vistaCss,/\.sv-remito\.is-leaving/);
+  assert.match(vistaCss,/prefers-reduced-motion: reduce\) \{ \.sv-panel, \.sv-remito/);
   assert.match(opsCss,/prefers-reduced-motion: reduce\) \{\n  :is\(#os-intake-link, #os-intake-annul\)/);
 });

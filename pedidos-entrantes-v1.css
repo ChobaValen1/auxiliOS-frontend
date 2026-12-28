@@ -1,45 +1,8 @@
-/* AuxiliOS · Pedidos entrantes: filas dentro de la tabla de Servicios y alerta de lectura del portal. */
+/* AuxiliOS · Pedidos entrantes: alerta de lectura del portal, pantalla de carga y guía del formulario. Las filas: servicios-vista-v1.css. */
 .pe-panel { margin-bottom: var(--ax-sp-2); border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface-2); overflow: hidden; }
 .pe-panel[hidden] { display: none; }
 .pe-alerta { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 14px; background: var(--ax-danger-soft); color: var(--ax-danger); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); }
 .pe-alerta .ax-icon { flex: 0 0 auto; width: 16px; height: 16px; }
-
-/* Vía por la que entró: debajo del código, en pedidos y servicios. */
-#screen-operaciones .os-table .pe-via { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); white-space: nowrap; }
-#screen-operaciones .os-table .pe-via .ax-icon { width: 12px; height: 12px; flex: 0 0 12px; }
-.pe-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* Pedido: le toca al operador, por eso ámbar, igual que «Sin asignar» (ver «Jerarquía de color» en operaciones-ax-v1.css). */
-#screen-operaciones .os-table td.col-status .pe-estado { width: fit-content !important; min-width: 0 !important; padding: 3px 9px 3px 8px; border-radius: var(--ax-radius-pill); background: var(--ax-warn-soft) !important; color: var(--ax-warn); cursor: inherit; }
-#screen-operaciones .os-table td.col-status .pe-estado::before { background: var(--ax-warn); }
-/* Lo tiene otro operador: en curso, azul. */
-#screen-operaciones .os-table td.col-status .pe-estado.is-tomado { background: var(--ax-info-soft) !important; color: var(--ax-info); }
-#screen-operaciones .os-table td.col-status .pe-estado.is-tomado::before { background: var(--ax-info); }
-#screen-operaciones .os-table td.col-status .pe-estado.is-fuera { background: transparent !important; color: var(--ax-text-2); border: 1px solid var(--ax-border-strong); }
-#screen-operaciones .os-table td.col-status .pe-estado.is-fuera::before { background: var(--ax-text-3); }
-#screen-operaciones .os-table .pe-pedido .os-alert-time.is-info { color: var(--ax-text-2) !important; }
-#screen-operaciones .os-table .pe-pedido .os-alert-time { max-width: 170px; white-space: normal; line-height: 1.35; }
-#screen-operaciones .os-table .pe-pedido small.pe-nota { display: block; max-width: 158px; margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; }
-#screen-operaciones .os-table small.pe-diag { display: block; max-width: 170px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
-#screen-operaciones .os-table .pe-pedido small.pe-dato { display: block; margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; }
-#screen-operaciones .pe-cargar { display: inline-flex; border: 1px solid var(--ax-border-strong); background: transparent; color: var(--ax-text); align-items: center; gap: 6px; white-space: nowrap; }
-#screen-operaciones .pe-cargar:is(:hover, :focus-visible) { border-color: var(--ax-accent); background: var(--ax-accent-soft); color: var(--ax-text); }
-#screen-operaciones .pe-cargar .ax-icon { width: 15px; height: 15px; }
-#screen-operaciones td.col-status .pe-cargar { margin-top: 6px; }
-#screen-operaciones .pe-descartar { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--ax-radius-sm); background: transparent; color: var(--ax-text-3); cursor: pointer; }
-#screen-operaciones .pe-descartar:hover { background: var(--ax-danger-soft); color: var(--ax-danger); }
-@media (max-width: 720px) {
-  #screen-operaciones .os-table tr.pe-pedido > td:is(.col-amount_due, .col-arrival, .col-finish, .col-base, .col-km, .col-mobile, .col-maps) { display: none; }
-  #screen-operaciones .os-table tr.pe-pedido > td:is(.col-crew, .col-driver) { grid-column: 1 / -1; order: 9; }
-  #screen-operaciones .os-table tr.pe-pedido > td:is(.col-crew, .col-driver)::before { display: none; }
-  #screen-operaciones .os-table .pe-pedido :is(small.pe-nota, small.pe-diag, small.pe-dato) { max-width: none; }
-  #screen-operaciones .pe-cargar { width: 100%; min-height: 44px; justify-content: center; }
-  #screen-operaciones .pe-descartar { width: 44px; height: 44px; }
-}
-
-/* Cotizado y esperando respuesta: no le toca al operador. */
-#screen-operaciones .os-table td.col-status .pe-estado.is-esperando { background: var(--ax-info-soft) !important; color: var(--ax-info); }
-#screen-operaciones .os-table td.col-status .pe-estado.is-esperando::before { background: var(--ax-info); }
 
 /* Cargando el servicio: tapa todo hasta que esté validado. */
 #pe-cargando { position: fixed; inset: 0; z-index: 100000; display: grid; place-items: center; padding: 16px; background: var(--ax-bg); outline: 0; }
@@ -83,11 +46,6 @@
 #modal-operador-wizard .osv4-reactive label.pe-falta :is(select, input, .ax-select-btn), #modal-operador-wizard .osv4-reactive .osv4-address-input.pe-falta { border-color: var(--ax-warn); }
 #modal-operador-wizard .osv4-reactive .osca-format.pe-falta { padding: var(--ax-sp-2); border-radius: var(--ax-radius); box-shadow: 0 0 0 1px var(--ax-warn); }
 
-/* Títulos que separan los pedidos de los servicios en «Todos». */
-#screen-operaciones .os-table tr.pe-separador > th { position: static; height: auto; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--ax-border); background: var(--ax-surface); color: var(--ax-text-2); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); letter-spacing: 0; text-align: left; text-transform: none; }
-#screen-operaciones .os-table tr.pe-separador > th > span { position: sticky; left: 14px; display: inline-flex; gap: 8px; }
-#screen-operaciones .os-table tr.pe-separador b { color: var(--ax-text-3); font-weight: var(--ax-fw-medium); }
-#screen-operaciones .os-table tr.pe-separador.is-pedidos > th { color: var(--ax-text); }
 @media (max-width: 720px) {
   .pe-guia { padding: 10px var(--ax-sp-3); }
   .pe-guia ul { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }

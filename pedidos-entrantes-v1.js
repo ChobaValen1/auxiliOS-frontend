@@ -102,6 +102,7 @@
     return partes.every(x => x === 'c') ? 'customer_roundtrip' : partes.every(x => x === 'p') ? 'provider_roundtrip' : 'mixed_manual';
   }
   const PEAJES = { customer_roundtrip: 'Peajes a cargo del cliente', provider_roundtrip: 'Peajes a cargo de la prestadora', mixed_manual: 'Peajes: uno y uno' };
+  const textoPeajes = v => PEAJES[formatoPeajes(v)] || '';
   const movilTexto = v => (/^\d+$/.test(v) ? 'Móvil ' + v : v);
 
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
@@ -408,54 +409,9 @@
 
   /* ── Pantalla ───────────────────────────────────────────────────────── */
 
-  const fecha = (iso, op) => new Date(iso).toLocaleString('es-AR', Object.assign({ timeZone: TZ }, op));
-  const dia = iso => fecha(iso, { day: '2-digit', month: '2-digit', year: '2-digit' });
-  const hora = iso => fecha(iso, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-  const llegada = p => p.derived_at || p.first_seen_at;
-
-  function viaHtml(v) {
-    const icono = v === 'MANUAL' ? 'pencil' : v === 'CHOFER' ? 'user' : 'download';
-    return `<small class="pe-via" data-via="${v === 'MANUAL' || v === 'CHOFER' ? v.toLowerCase() : 'portal'}">${ico(icono)}<span><span class="pe-sr">Vía: </span>${esc(viaTexto(v))}</span></small>`;
-  }
   /* Vía de un servicio ya creado. Mientras no se haya leído la base no se afirma nada. */
   const viaDe = s => (E.leido ? E.vias[String(s.service_id)] || 'MANUAL' : '');
 
-  const lugar = (sit, tipo) => `<div class="os-route-line"><span class="os-hist-place ${tipo === 'Origen' ? 'from' : 'to'}"><i aria-hidden="true"></i><span class="os-route-text">${esc(sit.calle && sit.localidad ? sit.calle + ' · ' + sit.localidad : sit.texto || tipo + ' sin informar')}</span></span></div>`;
-  const nada = '<b class="os-muted-value">—</b>';
-
-  /* Una celda por columna de la tabla de Servicios, en vista compacta o amplia. */
-  function celda(k, p) {
-    const d = p.data || {}, desde = sitio(d.origen, d.origen_localidad), hasta = sitio(d.destino, d.destino_localidad), iso = llegada(p);
-    const movil = d.movil_asignado && enPortal(d) !== 'libre' ? `<small class="pe-dato">${esc(movilTexto(d.movil_asignado))} en ${esc(nombrePortal(p.portal))}</small>` : '';
-    if (k === 'when' || k === 'datetime') return `<b>${esc(dia(iso))}</b><small class="os-scheduled-time">${esc(hora(iso))}</small>`;
-    if (k === 'company' || k === 'provider') return `<b>${esc(nombrePortal(p.portal))}</b>`;
-    if (k === 'type') return d.diagnostico || d.movil ? `<small class="pe-diag"><span class="pe-sr">Diagnóstico: </span>${esc([d.diagnostico, d.movil && 'Pide ' + d.movil.toLowerCase()].filter(Boolean).join(' · '))}</small>` : nada;
-    if (k === 'code') return `<b class="os-service-code">${esc(p.order_number)}</b>${viaHtml(p.portal)}`;
-    if (k === 'route') return desde.texto || hasta.texto ? `<div class="os-hist-route">${lugar(desde, 'Origen')}${!hasta.texto && enElLugar(d) ? '<span class="os-muted-value">Se atiende en el lugar</span>' : lugar(hasta, 'Destino')}</div>${PEAJES[formatoPeajes(d.peaje)] ? `<small class="pe-dato">${esc(PEAJES[formatoPeajes(d.peaje)])}</small>` : ''}` : '<span class="os-muted-value">Sin datos todavía</span>';
-    if (k === 'origin' || k === 'destination') { const s = k === 'origin' ? desde : hasta; return s.texto ? `<b>${esc(s.calle || s.localidad)}</b>${s.calle && s.localidad ? `<small class="os-location-locality">${esc(s.localidad)}</small>` : ''}` : nada; }
-    if (k === 'client') return d.patente || d.vehiculo ? `<b>${esc(d.patente || 'Sin patente')}</b><small>${esc([d.vehiculo || 'Sin marca / modelo', d.color].filter(Boolean).join(' · '))}</small>${d.cliente || d.telefono ? `<small class="pe-dato">${esc([d.cliente, d.telefono].filter(Boolean).join(' · '))}</small>` : ''}` : nada;
-    if (k === 'status') {
-      const e = estado(p), t = reloj(p, E.ahora);
-      return `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${p.gone || oferta(p) === 'esperando' ? '' : `<small class="os-alert-time is-${t.nivel}" data-alert="inbound">${ico('clock')}<span>${esc(t.texto)}</span></small>`}${e.nota ? `<small class="pe-nota">${esc(e.nota)}</small>` : ''}`;
-    }
-    if (k === 'delay') { const m = demoraPrometida(p); return m ? `<b>${m} min</b><small>Hasta ${esc(hora(d.prometida))}</small>` : nada; }
-    if ((k === 'crew' || k === 'driver' || k === 'mobile') && !(puedeCargar() && k !== 'mobile' && !oferta(p))) return movil || nada;
-    if (k === 'crew' || k === 'driver') return `<button type="button" class="btn pe-cargar" data-pe="cargar" data-id="${esc(p.order_id)}" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>${movil}`;
-    if (k === 'actions') return puedeCargar() ? `<button type="button" class="pe-descartar" data-pe="descartar" data-id="${esc(p.order_id)}" aria-label="Descartar el pedido ${esc(p.order_number)}" data-ax-tip="Descartar">${ico('x')}</button>` : '';
-    return nada;
-  }
-  /* data-inbound-id y no data-service-id: los menús de estado, el mapa y el resto sólo actúan sobre servicios. */
-  function fila(p, columnas, titulo) {
-    const cols = columnas.slice();
-    // Si ocultaron Chofer, «Cargar» va debajo del estado: el pedido siempre se puede cargar.
-    const sinLugar = !cols.includes('crew') && !cols.includes('driver');
-    return `<tr class="pe-pedido is-${estado(p).key}${p.gone || E.tomados[p.order_id] || oferta(p) === 'esperando' ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() && !oferta(p) ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
-  }
-  /* En «Todos», un título separa lo que falta cargar de los servicios. */
-  function separar(pedidos, servicios, columnas) {
-    const titulo = (texto, n, clase) => `<tr class="pe-separador ${clase}"><th scope="colgroup" colspan="${columnas}"><span>${texto} <b>${n}</b></span></th></tr>`;
-    return pedidos.length && servicios ? [titulo('Pedidos de los portales para cargar', pedidos.length, 'is-pedidos'), titulo('Servicios', servicios, 'is-servicios')] : ['', ''];
-  }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
   const lista = () => (E.activo && puedeVer() ? E.pedidos.filter(p => { const of = oferta(p); return of !== 'cerrada' && !(p.gone && of); }) : []);
   /* Opciones del filtro Vía: sólo las que hay. */
@@ -572,7 +528,7 @@
   async function abrir(id) {
     if (abriendo) return;
     abriendo = true;
-    try { await abrirPedido(id); } finally { abriendo = false; }
+    try { await abrirPedido(id); } catch (e) { avisar(e.message || 'No se pudo abrir el pedido.', 'error'); } finally { abriendo = false; }
   }
   async function abrirPedido(id) {
     let p = buscar(id); const o = O();
@@ -668,10 +624,9 @@
     document.addEventListener('click', ev => {
       const ir = ev.target.closest && ev.target.closest('[data-pe-ir]');
       if (ir) return irA(ir.dataset.peIr);
-      const tr = ev.target.closest && ev.target.closest('#os-table-body tr[data-inbound-id]');
-      if (!tr || !puedeCargar()) return;
-      const b = ev.target.closest('[data-pe]');
-      (b && b.dataset.pe === 'descartar' ? descartar : abrir)(tr.dataset.inboundId).catch(e => avisar(e.message || 'No se pudo abrir el pedido.', 'error'));
+      // El botón carga; tocar el resto de la fila abre el detalle (servicios-vista-v1.js).
+      const b = ev.target.closest && ev.target.closest('#os-table-body [data-pe="cargar"]');
+      if (b && puedeCargar()) abrir(b.closest('tr').dataset.inboundId);
     });
     const saludar = () => { if (puedeCargar() && E.activo) global.postMessage({ canal: 'auxilios-pedidos', tipo: 'listo' }, location.origin); };
     global.addEventListener('message', ev => {
@@ -692,7 +647,7 @@
     }, 15000);
   }
 
-  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, separar, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
