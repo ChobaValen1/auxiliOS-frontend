@@ -284,11 +284,19 @@
 
   async function recibir(msg) {
     if (!E.activo || !puedeCargar() || typeof _db === 'undefined') return;
-    const pedidos = Array.isArray(msg.pedidos) ? msg.pedidos.slice(0, 50) : [], portales = Array.isArray(msg.portales) ? msg.portales.slice(0, 10) : [];
-    const { error } = await _db.rpc('save_inbound_orders_v1', {
+    let pedidos = Array.isArray(msg.pedidos) ? msg.pedidos.slice(0, 50) : [];
+    const portales = Array.isArray(msg.portales) ? msg.portales.slice(0, 10) : [];
+    const guardar = (pedidos, portales) => _db.rpc('save_inbound_orders_v1', {
       p_orders: pedidos.map(p => ({ portal: p.portal, numero: p.numero, derivado: p.derivado || null, datos: p.datos || {} })),
       p_portals: portales.map(p => ({ portal: p.portal, sesion: !!p.sesion, leido: p.leido || null, numeros: p.numeros || [] }))
     });
+    let { error } = await guardar(pedidos, portales);
+    // La base todavía no acepta 24siete (migración 20261228210000): que no frene a los demás portales.
+    if (error && !sinFuncion(error) && [...pedidos, ...portales].some(p => /\d/.test(p.portal))) {
+      const sin = l => l.filter(p => !/\d/.test(p.portal));
+      pedidos = sin(pedidos);
+      ({ error } = await guardar(pedidos, sin(portales)));
+    }
     if (sinFuncion(error)) { E.activo = false; return; }
     if (error) return; // sin confirmar: la extensión lo vuelve a mandar
     if (pedidos.length) global.postMessage({ canal: 'auxilios-pedidos', tipo: 'guardados', guardados: pedidos.map(p => ({ clave: p.clave, firma: p.firma })) }, location.origin);
