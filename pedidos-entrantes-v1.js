@@ -121,78 +121,8 @@
   }
   /* ── Lo que sugiere el sistema ── */
 
-  const plano = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  /* Localidades del partido de La Plata: Google las nombra a veces por su nombre y a veces «La Plata». */
-  const LA_PLATA = ['la plata', 'villa elvira', 'tolosa', 'los hornos', 'city bell', 'gonnet', 'manuel b gonnet', 'ringuelet', 'san carlos', 'altos de san lorenzo', 'melchor romero', 'lisandro olmos', 'olmos', 'abasto', 'angel etcheverry', 'etcheverry', 'villa elisa', 'jose hernandez', 'gorina', 'joaquin gorina', 'arturo segui'];
-  /* Tratamientos y tipos de calle: cada uno los escribe a su manera, no distinguen una dirección de otra. */
-  const SOBRA = /^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|pte|presidente|cnel|coronel|bv|blvd|boulevard|int|intendente|gob|gdor|gobernador|ing|ingeniero|alte|almirante|cap|capitan|tte|teniente|cte|cdte|comandante|brig|brigadier|prof|profesor|sgto|sargento)$/;
-  const calleClave = v => plano(v).replace(/\bp\.?\s?º\.?/g, 'paseo ').replace(/\bdiag(onal)?\b\.?/g, 'diag').replace(/\b(pje|psje)\b\.?/g, 'pasaje').split(/[^a-z0-9]+/).filter(x => x && !SOBRA.test(x));
-  const zonaClave = v => plano(v).replace(/[^a-z0-9]+/g, ' ').trim().replace(/^[a-z]\d{4}[a-z]{0,3} /, '').replace(/\b(gral|gdor|gob|pte|int|cnel|ing|sta|sto|cdad)\b/g, x => ({ gral: 'general', gdor: 'gobernador', gob: 'gobernador', pte: 'presidente', int: 'intendente', cnel: 'coronel', ing: 'ingeniero', sta: 'santa', sto: 'santo', cdad: 'ciudad' }[x]));
-  /* Localidades que el portal y Google nombran distinto. */
-  const OTRO_NOMBRE = { 'general madariaga': 'general juan madariaga', 'ciudad autonoma de buenos aires': 'caba' };
-  /* Posición de la sugerencia de Google que es, sin duda, la dirección del pedido: misma calle, misma altura y misma
-     localidad, y una sola que cumpla. Si no, -1 y la elige el operador: la dirección define los km y el precio. */
-  const VIA_NUMERADA = /^(diag|ruta|rn|rp|autopista|au|paseo|alameda|pasaje|camino)$/;
-  /* «Calle 607 & Calle 10»: las dos calles, sin importar el orden. null = no es una esquina. */
-  function esquina(v) {
-    const lado = x => {
-      const k = calleClave(x), n = k.length;
-      // «Calle 149 1100 & Calle 13»: en una esquina la altura sobra.
-      if (n > 1 && /^\d+$/.test(k[n - 1]) && (/^\d+$/.test(k[n - 2]) || (Number(k[n - 1]) >= 100 && !VIA_NUMERADA.test(k[n - 2])))) k.pop();
-      return k.join(' ');
-    };
-    const p = plano(v).split(/&|\besq(?:uina)?\b\.?|\sy\s/).map(lado).filter(Boolean);
-    return p.length === 2 ? p.sort().join('|') : null;
-  }
-  /* «V. Fair» es «Vicente Fair»: una inicial vale por su palabra, si además coincide una palabra entera. */
-  function mismasPalabras(quiero, hay) {
-    const letra = x => /^[a-z]$/.test(x), igual = (x, y) => x === y || (letra(x) && /^[a-z]/.test(y) && y[0] === x) || (letra(y) && /^[a-z]/.test(x) && x[0] === y);
-    return quiero.every(x => hay.some(y => igual(x, y))) && quiero.slice(0, -1).some(x => !letra(x) && hay.includes(x));
-  }
-  function mismaAltura(calle, hay) {
-    // «Los Laureles - 502 2534»: la calle con sus dos nombres. Alcanza con uno.
-    const dos = calle.match(/^(.+?)\s+-\s+(.+?)\s+(\d+)$/), formas = [calle, ...(dos ? [`${dos[1]} ${dos[3]}`, `${dos[2]} ${dos[3]}`] : [])];
-    return formas.some(f => {
-      const quiero = calleClave(f), alt = quiero[quiero.length - 1];
-      if (quiero.length === 2 && VIA_NUMERADA.test(quiero[0])) return false; // «RUTA 74» o «PASEO 128»: es el nombre de la calle, falta la altura
-      return quiero.length > 1 && /^\d+$/.test(alt) && hay[hay.length - 1] === alt && mismasPalabras(quiero, hay) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x));
-    });
-  }
-  function enZona(sit, s) {
-    const loc = zonaClave(sit.localidad), nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc, OTRO_NOMBRE[loc]].filter(Boolean);
-    const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(zonaClave);
-    // La ciudad de Buenos Aires a veces viene sola como «Buenos Aires»; en la provincia, antes va la localidad.
-    return !!loc && (partes.some(x => nombres.includes(x)) || (nombres.includes('caba') && partes[0] === 'buenos aires'));
-  }
-  function direccionSegura(sit, sugerencias) {
-    const cruce = esquina(sit.calle);
-    const sirven = (sugerencias || []).map((s, i) => {
-      const titulo = s.mainText || String(s.text || '').split(',')[0], otra = esquina(titulo);
-      // Una esquina no es una altura: «607 y 10» no es «Calle 607 número 10».
-      const igual = cruce || otra ? cruce === otra : mismaAltura(sit.calle, calleClave(titulo));
-      return igual && enZona(sit, s) ? i : -1;
-    }).filter(i => i >= 0);
-    return sirven.length === 1 ? sirven[0] : -1;
-  }
-  /* Google a veces acepta «C. 467 158» y ubica sólo la calle: sin la altura, el punto puede quedar a varias cuadras. */
-  function tieneAltura(sit, encontrada) {
-    const k = calleClave(sit.calle), alt = k[k.length - 1], cruce = esquina(sit.calle);
-    // Una esquina que vuelve como «Melchor Romero» es el centro de la localidad, no la esquina.
-    if (cruce) { const calle = String(encontrada).split(',')[0], hay = calleClave(calle); return !!esquina(calle) || cruce.split('|').some(x => x.split(' ').every(y => hay.includes(y))); }
-    return !/^\d+$/.test(alt || '') || calleClave(encontrada).includes(alt);
-  }
-  /* Cómo se le pregunta a Google. Si la primera no alcanza: la esquina dada vuelta y con la ciudad, o el lugar que nombra la referencia de una ruta. */
-  function consultas(sit, provincia, referencia) {
-    const armar = (...x) => x.filter(Boolean).join(', ').slice(0, 180), lista = [armar(sit.texto, provincia)], cruce = esquina(sit.calle);
-    if (cruce) {
-      const [a, b] = cruce.split('|').map(x => (/^\d+$/.test(x) ? 'Calle ' + x : x)), ciudad = LA_PLATA.includes(zonaClave(sit.localidad)) ? 'La Plata' : sit.localidad;
-      lista.push(armar(`${a} & ${b}`, ciudad, provincia), armar(`${b} & ${a}`, ciudad, provincia));
-    } else if (/^(ruta|rn|rp|autopista)\b/i.test(sit.calle)) {
-      const punto = String(referencia || '').split(/[>;|]|\/\/|\.\s/).map(x => x.trim()).filter(x => x.length > 5 && !/^(ruta|mano|vhc|vh|veh|entre|e\/)/i.test(x))[0];
-      if (punto) lista.push(armar(punto.replace(/^(fte|frente|al lado)\.?\s+(a|al|de|del)\s+/i, '').replace(/\bserv\b\.?/i, 'servicio'), sit.localidad, provincia));
-    }
-    return [...new Set(lista)];
-  }
+  /* Las direcciones se reconocen en direcciones-v1.js. */
+  const { plano, calleClave, esquina, enZona, direccionSegura, tieneAltura, consultas, reconocer } = global.AuxDirecciones || require('./direcciones-v1.js');
   /* Debajo de una dirección sin validar: lo que dice el portal, para elegir el punto sin volver a abrirlo. */
   function pista(w, kind) {
     const t = w && w.portalAuto && w.portalAuto.pistas && w.portalAuto.pistas[kind];
@@ -601,19 +531,21 @@
     // El destino va primero: al validar el origen se elige la base y el recorrido se calcula una sola vez.
     const uno = !!(w.items || []).find(x => x.concept_id === w.data.primary_concept_id && x.single_address);
     const validar = async (kind, sit, provincia, referencia, mostrar) => {
-      const lista = consultas(sit, provincia, referencia);
-      for (let i = 0; i < lista.length && O().S.wizard === w; i++) {
-        const elegir = l => {
-          // Buscando por la referencia: se ofrecen sólo los lugares de esa localidad, y elige el operador.
-          if (i && !esquina(sit.calle)) { l.splice(0, l.length, ...l.filter(x => enZona(sit, x))); return -1; }
-          const n = direccionSegura(sit, l); if (n >= 0 && mostrar) carga.paso('km');
-          return n;
-        };
-        if (await R.autoAddress(kind, lista[i], elegir, mostrar && i === lista.length - 1, f => tieneAltura(sit, f))) return;
-      }
+      const lado = kind === 'origin' ? 'origen' : 'destino', geo = d[lado + '_geo'];
+      const r = await reconocer(sit, provincia, referencia, geo, auto().MAPA).catch(() => null);
+      if (O().S.wizard !== w) return;
+      // Lo probable se ofrece en la lista con su motivo, y lo elige el operador: la dirección define los km y el precio.
+      if (r && r.nivel !== 'segura') w.portalAuto.pistas[kind] = [r.porque, referencia].filter(Boolean).join('. ');
+      const elegir = l => {
+        if (!r || r.nivel !== 'segura') return -1;
+        const n = r.elegida ? l.findIndex(x => x.placeId === r.elegida) : l.length ? 0 : -1;
+        if (n >= 0 && mostrar) carga.paso('km');
+        return n;
+      };
+      await R.autoAddress(kind, r ? r.consulta : consultas(sit, provincia)[0], elegir, mostrar, () => true);
     };
-    if (hasta.calle && !uno) await validar('destination', hasta, d.destino_provincia, w.portalAuto.pistas.destination, false);
-    if (o.S.wizard === w && desde.calle) await validar('origin', desde, d.origen_provincia, w.portalAuto.pistas.origin, true);
+    if ((hasta.calle || d.destino_geo) && !uno) await validar('destination', hasta, d.destino_provincia, w.portalAuto.pistas.destination, false);
+    if (o.S.wizard === w && (desde.calle || d.origen_geo)) await validar('origin', desde, d.origen_provincia, w.portalAuto.pistas.origin, true);
     return w;
   }
 

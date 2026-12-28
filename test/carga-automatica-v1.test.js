@@ -16,7 +16,8 @@ const DATOS = { patente: 'AB123CD', vehiculo: 'VOLKSWAGEN GOL', origen: 'CALLE 8
 const pedido = (o = {}, d = {}) => ({ order_id: 'p1', portal: 'SOS', company_id: 'c', order_number: '20261228300001', derived_at: hace(2), first_seen_at: hace(1), data: { ...DATOS, ...d }, ...o });
 
 function mundo({ mapa = true, contexto = {}, crear } = {}) {
-  for (const k of ['../carga-automatica-v1.js', '../pedidos-entrantes-v1.js']) delete require.cache[require.resolve(k)];
+  for (const k of ['../direcciones-v1.js', '../carga-automatica-v1.js', '../pedidos-entrantes-v1.js']) delete require.cache[require.resolve(k)];
+  require('../direcciones-v1.js');
   const P = require('../pedidos-entrantes-v1.js'), C = require('../carga-automatica-v1.js'), m = { llamadas: [], maps: 0, avisos: [], mapa };
   global.document = { getElementById: () => null, visibilityState: 'hidden' };
   global.OperatorServices = { S: {}, canManage: () => true, role: () => 'operador', notify: t => m.avisos.push(t), renderServices() {} };
@@ -24,7 +25,7 @@ function mundo({ mapa = true, contexto = {}, crear } = {}) {
     functions: { invoke: async (_, { body }) => {
       m.maps++;
       if (!m.mapa) return { error: { message: 'red' } };
-      if (body.action === 'route') return { data: { distanceMeters: 21340, durationSeconds: 1800, provider: 'google_routes', legs: [], toll: { amount: 0, currencyCode: 'ARS' } } };
+      if (body.action === 'route') return { data: { distanceMeters: 21340, durationSeconds: 1800, provider: 'google_routes', legs: m.legs || [], toll: { amount: 0, currencyCode: 'ARS' } } };
       if (body.action === 'place') { const l = Object.values(LUGARES).find(x => x.placeId === body.placeId); return { data: { formattedAddress: `${l.mainText}, ${l.secondaryText}`, placeId: l.placeId, location: { latitude: l.at[0], longitude: l.at[1] } } }; }
       const k = Object.keys(LUGARES).find(x => body.input.toUpperCase().startsWith(x)); return { data: { suggestions: k ? [{ ...LUGARES[k], text: `${LUGARES[k].mainText}, ${LUGARES[k].secondaryText}` }] : [] } };
     } },
@@ -47,6 +48,16 @@ test('pedido completo: direcciones, base más cercana, km y peajes, sin nada par
   assert.equal(s.origin_lat, -34.91); assert.equal(s.destination_place_id, 'd'); assert.equal(s.commercial_addons.toll_coverage_mode, 'provider_roundtrip');
   assert.equal(s.vehicle_plate, 'AB123CD'); assert.ok(s.granted_delay_minutes > 0);
   assert.equal('assigned_driver_id' in s || 'assigned_truck_id' in s, false, 'chofer y móvil los elige el operador');
+});
+test('los km que informa SOS se cruzan con el recorrido', async () => {
+  const x = mundo(); x.m.legs = [{ distanceMeters: 5000 }, { distanceMeters: 12000 }, { distanceMeters: 4000 }];
+  assert.deepEqual((await x.C.armar(pedido({}, { kms: '12' }))).falta, []);
+  const mal = await x.C.armar(pedido({}, { kms: '30' })); assert.deepEqual(mal.falta, ['recorrido']); assert.match(mal.notas[0], /30 km de traslado y el recorrido da 12/);
+  assert.deepEqual((await x.C.armar(pedido({}, { kms: '0' }))).falta, []);
+});
+test('con las coordenadas del portal se completan punto, km y base aunque Google no conozca la dirección', async () => {
+  const { C } = mundo(), { payload: s, falta } = await C.armar(pedido({}, { destino: 'RUTA 2 KM 40', destino_localidad: 'ETCHEVERRY', destino_geo: '-35.010000,-58.050000' }));
+  assert.deepEqual(falta, []); assert.equal(s.destination_lat, -35.01); assert.match(s.destination, /RUTA 2 KM 40/i); assert.equal(s.estimated_distance_km, 21.3);
 });
 test('lo que no se pudo validar entra con el texto del portal y queda marcado', async () => {
   const { C } = mundo(), { payload: s, falta } = await C.armar(pedido({}, { destino: 'RUTA 2 KM 40', destino_localidad: 'ETCHEVERRY', peaje: '', prometida: '' }));
@@ -138,6 +149,17 @@ test('SQL: las marcas se van al completar el dato, al guardar o al darlo por bue
   await b.db.query('update public.operator_services set origin_lat=-34,billing_base_id=$1', [U(5)]); assert.deepEqual(await falta(), ['km', 'tipo']);
   await b.db.query('select public.review_auto_loaded_service_v1($1,false)', [sid]); assert.deepEqual(await falta(), ['km'], 'guardar no inventa los km');
   await b.db.query('select public.review_auto_loaded_service_v1($1,true)', [sid]); assert.deepEqual(await falta(), []);
+});
+test('SQL: una dirección probable queda marcada con su motivo hasta que la revisan', async () => {
+  const b = await base(); await b.prender(); const id = await b.llega();
+  const sid = (await b.una('select public.create_service_from_inbound_v1($1,$2,$3,$4,$5) r', [id, 'a', JSON.stringify({ ...PAGO, origin_lat: '-34', estimated_distance_km: 10 }), ['destino', 'recorrido'], ['Destino: es lo más parecido']])).service_id;
+  const v = async () => { const x = (await b.ver()).services[sid]; return [x.pending, x.notes]; };
+  assert.deepEqual(await v(), [['destino', 'recorrido'], ['Destino: es lo más parecido']]);
+  await b.db.query('select public.review_auto_loaded_service_v1($1,false)', [sid]); assert.deepEqual(await v(), [[], []]);
+});
+test('SQL: las coordenadas del portal se guardan con el pedido', async () => {
+  const b = await base('CARDINAL', '4400001-1'); await b.db.query('select public.save_inbound_orders_v1($1,$2)', [JSON.stringify([{ portal: 'CARDINAL', numero: '4400001-1', datos: { origen_geo: '-34.900000,-57.900000', otra: 'x' } }]), '[]']);
+  assert.deepEqual(await b.una('select data r from public.inbound_service_orders'), { origen_geo: '-34.900000,-57.900000' });
 });
 
 /* ── Las conexiones ── */

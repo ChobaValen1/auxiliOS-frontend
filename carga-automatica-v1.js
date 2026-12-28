@@ -7,11 +7,12 @@
   'use strict';
   const O = () => global.OperatorServices;
   const P = () => global.AuxPedidosEntrantes;
+  const D = () => global.AuxDirecciones;
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const A = { activo: true, prendida: false, desde: 0, servicios: {}, fallos: {}, ahora: '', corriendo: false };
   const MIN = 60000, ESPERA_DATOS = 10 * MIN, INTENTOS = 3;
   const SIN_DATO = 'Sin informar';
-  const NOMBRES = { origen: 'el origen', destino: 'el destino', km: 'los km', tipo: 'el tipo', base: 'la base', demora: 'la demora', peajes: 'los peajes', vehiculo: 'el vehículo' };
+  const NOMBRES = { origen: 'el origen', destino: 'el destino', km: 'los km', recorrido: 'el recorrido', tipo: 'el tipo', base: 'la base', demora: 'la demora', peajes: 'los peajes', vehiculo: 'el vehículo' };
   const enumerar = l => (l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1] : l[0] || '');
   const sinFuncion = e => e && (e.code === 'PGRST202' || /schema cache|does not exist/i.test(e.message || ''));
 
@@ -30,19 +31,7 @@
     if (!Number.isFinite(l.latitude) || !Number.isFinite(l.longitude)) return null;
     return { texto: d.formattedAddress || sugerencia.text || sugerencia.mainText, id: d.placeId || sugerencia.placeId, lat: l.latitude, lng: l.longitude };
   }
-  /* La dirección, sólo si es sin duda la del pedido. null = la tiene que elegir una persona. */
-  async function ubicar(sit, provincia, referencia) {
-    if (!sit.calle) return null;
-    const lista = P().consultas(sit, provincia, referencia), t = token();
-    for (let i = 0; i < lista.length; i++) {
-      if (i && !P().esquina(sit.calle)) return null; // lo que sigue es un lugar que nombra la referencia: no se adivina
-      const s = await buscar(lista[i], t), n = P().direccionSegura(sit, s);
-      if (n < 0) continue;
-      const p = await punto(s[n], t);
-      return p && P().tieneAltura(sit, p.texto) ? p : null;
-    }
-    return null;
-  }
+  const MAPA = { buscar: t => buscar(t, token()), punto: s => punto(s, token()) };
   /* Sin origen validado, la base se elige desde la localidad y queda para revisar. */
   async function baseAproximada(bases, sit, provincia) {
     if (sit.localidad) {
@@ -52,11 +41,11 @@
     return bases[0].base_id;
   }
 
-  /* { payload, falta }: el mismo contenido que guarda el formulario. Tira error si la prestadora no está lista para cargar. */
+  /* { payload, falta, notas }: el mismo contenido que guarda el formulario. Tira error si la prestadora no está lista para cargar. */
   async function armar(p, sinMapa) {
     // Después de varios cortes del mapa se sigue sin él: esa parte queda para completar.
     const conMapa = f => (sinMapa ? f().catch(() => null) : f());
-    const A2 = P(), d = p.data || {}, falta = [], derivado = Date.parse(p.derived_at);
+    const A2 = P(), d = p.data || {}, falta = [], notas = [], derivado = Date.parse(p.derived_at);
     const cuando = new Date(derivado && (derivado <= Date.now() || p.portal === '24SIETE') ? derivado : Date.now()).toISOString();
     const { data: ctx, error } = await _db.rpc('get_operator_service_form_context_v2', { p_company_id: p.company_id, p_scheduled_for: cuando });
     if (error || !ctx) throw new Error('No se pudo leer la configuración de la prestadora');
@@ -70,10 +59,8 @@
     if (!sugerido) falta.push('tipo');
 
     const uno = !!tipo.single_address, desde = A2.lugarDe(d, 'origen'), hasta = A2.lugarDe(d, 'destino');
-    const origen = await conMapa(() => ubicar(desde, d.origen_provincia, A2.referenciaDe(d, 'origen')));
-    const destino = uno ? origen : await conMapa(() => ubicar(hasta, d.destino_provincia, A2.referenciaDe(d, 'destino')));
-    if (!origen) falta.push('origen');
-    if (!uno && !destino) falta.push('destino');
+    const origen = await conMapa(() => D().reconocer(desde, d.origen_provincia, A2.referenciaDe(d, 'origen'), d.origen_geo, MAPA));
+    const destino = uno ? origen : await conMapa(() => D().reconocer(hasta, d.destino_provincia, A2.referenciaDe(d, 'destino'), d.destino_geo, MAPA));
 
     const cerca = origen && A2.baseCercana(bases, origen.lat, origen.lng);
     const base = cerca ? cerca.id : bases.length === 1 ? bases[0].base_id : await conMapa(() => baseAproximada(bases, desde, d.origen_provincia)) || bases[0].base_id;
@@ -87,6 +74,14 @@
     }
     const km = ruta ? Math.round((Number(ruta.distanceMeters) || 0) / 100) / 10 : 0;
     if (!(km > 0)) falta.push('km');
+    // Los km del traslado que informa SOS prueban las dos puntas a la vez: si dan, lo probable queda confirmado.
+    const tramo = ruta && (ruta.legs || [])[/^base_/.test(modo) ? 1 : 0], dan = tramo && !uno ? D().kmCoinciden(d.kms, tramo.distanceMeters / 1000) : null;
+    if (dan === false) { falta.push('recorrido'); notas.push(`${A2.nombrePortal(p.portal)} informa ${d.kms} km de traslado y el recorrido da ${Math.round(tramo.distanceMeters / 1000)}: revisá las direcciones`); }
+    for (const [k, x] of [['origen', origen], ['destino', destino]]) {
+      if (uno && k === 'destino') continue;
+      if (!x || (x.nivel !== 'segura' && !dan)) falta.push(k);
+      if (x && x.nivel !== 'segura' && !dan) notas.push(`${k === 'origen' ? 'Origen' : 'Destino'}: ${x.porque}`);
+    }
 
     const demora = A2.demoraPrometida(p), peajes = A2.formatoPeajes(d.peaje), c = A2.campos(p), modelo = [c.vehicle_make, c.vehicle_model].filter(Boolean).join(' ');
     if (!demora) falta.push('demora');
@@ -103,7 +98,7 @@
       commercial_addons: { toll_coverage_mode: peajes || null, tolls: [], excess_charges: [], customer_payment: { primary: null, secondary: null, secondary_amount: null } }
     };
     if (km > 0) Object.assign(payload, { route_distance_meters: Math.round(ruta.distanceMeters), route_duration_seconds: Math.round(Number(ruta.durationSeconds) || 0), route_toll_estimate: Number(ruta.toll && ruta.toll.amount) || 0, route_toll_currency: (ruta.toll && ruta.toll.currencyCode) || '', route_provider: ruta.provider || 'google_routes', route_calculated_at: new Date().toISOString(), route_legs: ruta.legs || [] });
-    return { payload, falta };
+    return { payload, falta, notas };
   }
 
   /* ── Qué pedidos entran ── */
@@ -128,8 +123,8 @@
     A.ahora = p.order_id;
     if (O().renderServices) O().renderServices();
     try {
-      const { payload, falta } = await armar(p, ((A.fallos[p.order_id] || {}).mapa || 0) >= INTENTOS - 1);
-      const { data, error } = await _db.rpc('create_service_from_inbound_v1', { p_order_id: p.order_id, p_token: P().VENTANA, p_payload: payload, p_pending: falta });
+      const { payload, falta, notas } = await armar(p, ((A.fallos[p.order_id] || {}).mapa || 0) >= INTENTOS - 1);
+      const { data, error } = await _db.rpc('create_service_from_inbound_v1', { p_order_id: p.order_id, p_token: P().VENTANA, p_payload: payload, p_pending: falta, p_notes: notas });
       if (error && !/PRESTACION_DUPLICADA/.test(error.message || '')) throw new Error(error.message || 'No se pudo guardar');
       if (data && data.motivo === 'apagada') A.prendida = false;
       if (data && data.ok) { delete A.fallos[p.order_id]; return true; }
@@ -170,6 +165,7 @@
 
   const de = id => A.servicios[String(id)] || null;
   const falta = id => (de(id) || {}).pending || [];
+  const notasDe = id => (de(id) || {}).notes || [];
   const textoFalta = id => enumerar(falta(id).map(k => NOMBRES[k] || k));
   /* Qué decir en la fila de un pedido que todavía no entró. */
   function estado(p) {
@@ -211,7 +207,7 @@
     document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-sv-auto]')) cambiar(); });
   }
 
-  const api = { A, armar, apto, procesar, leer, de, falta, textoFalta, estado, render, cambiar, revisado, SIN_DATO };
+  const api = { A, MAPA, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, estado, render, cambiar, revisado, SIN_DATO };
   global.AuxCargaAutomatica = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

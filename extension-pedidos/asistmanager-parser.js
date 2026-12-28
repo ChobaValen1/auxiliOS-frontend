@@ -19,6 +19,12 @@
     return { provincia: p[0], localidad: p[1], calle: limpio(p[2].split(',')[0]), nota: limpio(p.slice(3).join(' ').replace(/[*-]+$/, '')) };
   }
 
+  /* «lat,lng,lat,lng» de las columnas OrigenGeo y DestinoGeo: el punto exacto que marcó la prestadora. */
+  function punto(v) {
+    const m = limpio(v).match(/^(-\d{2}\.\d+),(-\d{2}\.\d+)/);
+    return m ? `${Number(m[1]).toFixed(6)},${Number(m[2]).toFixed(6)}` : '';
+  }
+
   const FECHA = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2})/;
   function iso(v) {
     const h = limpio(v).match(FECHA), t = h ? `${h[1]}-${h[2]}-${h[3]}T${h[4]}:00-03:00` : '';
@@ -32,8 +38,8 @@
     const v = valor(c.vehiculo).split(' / '), lugar = x => valor(String(x || '').replace(/^\s*[?!]\s*/, ''));
     const datos = {
       patente: valor(c.patente), vehiculo: v.length === 2 ? limpio(v[1] + ' ' + v[0]) : v.join(' '), color: valor(c.color),
-      origen: desde.calle, origen_localidad: desde.localidad || lugar(c.localidad), origen_provincia: desde.provincia,
-      destino: hasta.calle, destino_localidad: hasta.localidad || lugar(c.destinolocalidad), destino_provincia: hasta.provincia,
+      origen: desde.calle, origen_localidad: desde.localidad || lugar(c.localidad), origen_provincia: desde.provincia, origen_geo: punto(c.origengeo),
+      destino: hasta.calle, destino_localidad: hasta.localidad || lugar(c.destinolocalidad), destino_provincia: hasta.provincia, destino_geo: punto(c.destinogeo),
       cliente: valor(c.titular) || valor(c.denunciante), telefono: valor(c.telefono), diagnostico: valor(c.desperfecto), tipo: valor(c.tiposervicioinicial),
       referencia: [desde.nota && 'Origen: ' + desde.nota, hasta.nota && 'Destino: ' + hasta.nota].filter(Boolean).join('. '),
       // Lo que sigue a «Cia.» y «Geo.» es el registro interno de AsistManager.

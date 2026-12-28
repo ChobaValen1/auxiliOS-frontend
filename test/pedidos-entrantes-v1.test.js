@@ -135,6 +135,11 @@ test('lector de Cardinal: la lista trae lo que muestra y el detalle completa',()
   assert.equal('telefono' in d,false);assert.equal(d.observaciones,'Llave en guantera');assert.equal(d.referencia,'Origen: CALLE 530 / CALLE 171 Y CALLE 172. Destino: 9h a 18h.');
   assert.equal(Asist.pedido({...AM,empresa:'Otra'}),null);assert.equal(Asist.pedido({...AM,identifier:'x'}),null);assert.deepEqual(Asist.direccion('Sin Destino'),{});
 });
+test('lector de Cardinal: las coordenadas de la lista, sólo si son un punto',()=>{
+  const g=(a,b)=>{const d=Asist.pedido({...AM,origengeo:a,destinogeo:b}).datos;return [d.origen_geo,d.destino_geo];};
+  assert.deepEqual(g('-34.9,-57.9,-34.9,-57.9','-35.0123456789,-58.1,-35.0,-58.1'),['-34.900000,-57.900000','-35.012346,-58.100000']);
+  assert.deepEqual(g(',,,','[object Object]'),[undefined,undefined]);
+});
 test('un pedido de Cardinal: estado, tipo y campos',()=>{
   const p=x=>({portal:'CARDINAL',order_number:'4400001-1',data:Asist.pedido({...AM,...x}).datos}),I=[{concept_id:'u',name:'UML',single_address:true},{concept_id:'s',name:'Semipesado'}].map(x=>({...x,can_be_primary:true,available:true,has_price:true}));
   assert.deepEqual([P.estado(p({})).label,P.estado(p(AMD)).label,P.estado(p(AMD)).nota],['Nuevo','Listo para cargar','']);

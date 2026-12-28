@@ -37,7 +37,7 @@
     const C = global.AuxCargaAutomatica, x = C && C.de(s.service_id);
     if (!x) return '';
     const falta = C.textoFalta(s.service_id), portal = P().nombrePortal(x.portal), tapada = P().patenteTapada(s.vehicle_plate);
-    const texto = [`Entró desde ${portal} a las ${O().fmtTime(x.created_at)}.`, x.gone && `Ya no figura en ${portal}: verificá si lo anularon.`, falta ? `Falta validar ${falta}.` : 'No queda nada sin validar.', tapada && `${portal} manda la patente tapada.`].filter(Boolean).join(' ');
+    const texto = [`Entró desde ${portal} a las ${O().fmtTime(x.created_at)}.`, x.gone && `Ya no figura en ${portal}: verificá si lo anularon.`, falta ? `Falta validar ${falta}.` : 'No queda nada sin validar.', ...C.notasDe(s.service_id).map(n => n + '.'), tapada && `${portal} manda la patente tapada.`].filter(Boolean).join(' ');
     return seccion('Cargado solo', `<div class="hd-note"><p>${esc(texto)}</p></div>${falta && gestiona ? `<button type="button" class="hd-pill" data-hd="revisado" title="Quita la marca y deja los datos como están">${ico('check')}Está bien así</button>` : ''}`);
   }
 

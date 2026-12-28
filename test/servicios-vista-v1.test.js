@@ -12,7 +12,7 @@ function mesa(rol = 'operador') {
     localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} }, PERFIL_USUARIO: { roles: { name: rol } }, asignarServicioRapido() {}, telefonoWhatsApp: t => '549' + String(t).replace(/\D/g, ''),
     document: { addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: null, head: null, readyState: 'loading', createElement: nada, documentElement: nada() } };
   w.window = w; vm.createContext(w);
-  for (const f of ['servicios-texto-v1.js', 'ui/table-sort-v1.js', 'operator-intake-match-v1.js', 'operator-services.js', 'pedidos-entrantes-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) vm.runInContext(read(f), w, { filename: f });
+  for (const f of ['servicios-texto-v1.js', 'ui/table-sort-v1.js', 'operator-intake-match-v1.js', 'operator-services.js', 'direcciones-v1.js', 'pedidos-entrantes-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) vm.runInContext(read(f), w, { filename: f });
   w.asignarServicioRapido = () => {};
   w.OperatorServices.S.drivers = [{ user_id: 'd', full_name: 'JOSÉ prueba' }]; w.OperatorServices.S.trucks = [{ truck_id: 't', numero_interno: '12' }];
   return { w, O: w.OperatorServices, V: w.AuxServiciosVista, P: w.AuxPedidosEntrantes, D: w.AuxServiciosDetalle, R: w.AuxRemitosSinServicio, T: w.AuxTexto.toTitleCase };
