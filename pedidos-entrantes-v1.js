@@ -189,7 +189,7 @@
     if (fase === 'llegada') return { nivel: 'info', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}` };
     if (fase === 'asignado') {
       if (!Number.isFinite(falta)) return { nivel: 'info', texto: `Asignado en ${donde}` };
-      return falta < 0 ? { nivel: 'danger', texto: `Demora vencida ${edad(d.prometida, ahora)}` } : { nivel: falta <= 15 ? 'warn' : 'info', texto: `Asignado en ${donde}, vence en ${duracion(falta)}` };
+      return falta < 0 ? { nivel: 'danger', texto: `Demora vencida ${edad(d.prometida, ahora)}` } : { nivel: falta <= 15 ? 'warn' : 'info', texto: `Asignado, vence en ${duracion(falta)}` };
     }
     return espera(p, ahora);
   }

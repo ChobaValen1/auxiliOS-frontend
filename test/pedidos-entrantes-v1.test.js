@@ -118,7 +118,7 @@ test('estado, móvil y hora prometida del portal',()=>{
   assert.equal(P.demoraPrometida(d({derivado:'23:50',llegada:'00:40',demora:'-20'})),30,'cruza la medianoche');
   assert.equal(P.demoraPrometida(d({demora:''})),0);
   assert.equal(P.reloj(d({}),A).texto,'Arribado en SOS 14:53');
-  assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado en SOS, vence en 16 min'});
+  assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado, vence en 16 min'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'-70',estado:'ASIGNADO'}),A),{nivel:'danger',texto:'Demora vencida hace 1 h 10 min'});
   assert.match(P.reloj(d({llegada:'',estado:'ACEPTADO'}),A).texto,/^Espera/);
   const c=Asist.pedido({...AM,movil:'Movil 120',horaprometida:'2026/12/28 12:38',horallegada:''}).datos;assert.deepEqual([c.estado,c.movil_asignado,c.prometida],['ASIGNADO','Movil 120','2026-12-28T12:38:00-03:00']);

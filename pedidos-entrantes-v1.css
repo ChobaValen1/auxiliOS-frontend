@@ -15,6 +15,7 @@
 #screen-operaciones .os-table td.col-status .pe-estado.is-fuera { background: transparent !important; color: var(--ax-text-2); border: 1px solid var(--ax-border-strong); }
 #screen-operaciones .os-table td.col-status .pe-estado.is-fuera::before { background: var(--ax-text-3); }
 #screen-operaciones .os-table .pe-pedido .os-alert-time.is-info { color: var(--ax-text-2) !important; }
+#screen-operaciones .os-table .pe-pedido .os-alert-time { max-width: 170px; white-space: normal; line-height: 1.35; }
 #screen-operaciones .os-table .pe-pedido small.pe-nota { display: block; max-width: 158px; margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; }
 #screen-operaciones .os-table small.pe-diag { display: block; max-width: 170px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 #screen-operaciones .os-table .pe-pedido small.pe-dato { display: block; margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; }
