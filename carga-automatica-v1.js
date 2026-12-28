@@ -31,7 +31,9 @@
     if (!Number.isFinite(l.latitude) || !Number.isFinite(l.longitude)) return null;
     return { texto: d.formattedAddress || sugerencia.text || sugerencia.mainText, id: d.placeId || sugerencia.placeId, lat: l.latitude, lng: l.longitude };
   }
-  const MAPA = { buscar: t => buscar(t, token()), punto: s => punto(s, token()) };
+  // Las búsquedas y el punto que se elige van en una misma sesión de Google, que se cobra una sola vez.
+  let sesion = '';
+  const MAPA = { buscar: t => buscar(t, sesion = sesion || token()), punto: s => { const t = sesion || token(); sesion = ''; return punto(s, t); } };
   /* Sin origen validado, la base se elige desde la localidad y queda para revisar. */
   async function baseAproximada(bases, sit, provincia) {
     if (sit.localidad) {
