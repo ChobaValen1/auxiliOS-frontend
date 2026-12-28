@@ -12,6 +12,9 @@
 /* Pedido: le toca al operador, por eso ámbar, igual que «Sin asignar» (ver «Jerarquía de color» en operaciones-ax-v1.css). */
 #screen-operaciones .os-table td.col-status .pe-estado { width: fit-content !important; min-width: 0 !important; padding: 3px 9px 3px 8px; border-radius: var(--ax-radius-pill); background: var(--ax-warn-soft) !important; color: var(--ax-warn); cursor: inherit; }
 #screen-operaciones .os-table td.col-status .pe-estado::before { background: var(--ax-warn); }
+/* Lo tiene otro operador: en curso, azul. */
+#screen-operaciones .os-table td.col-status .pe-estado.is-tomado { background: var(--ax-info-soft) !important; color: var(--ax-info); }
+#screen-operaciones .os-table td.col-status .pe-estado.is-tomado::before { background: var(--ax-info); }
 #screen-operaciones .os-table td.col-status .pe-estado.is-fuera { background: transparent !important; color: var(--ax-text-2); border: 1px solid var(--ax-border-strong); }
 #screen-operaciones .os-table td.col-status .pe-estado.is-fuera::before { background: var(--ax-text-3); }
 #screen-operaciones .os-table .pe-pedido .os-alert-time.is-info { color: var(--ax-text-2) !important; }

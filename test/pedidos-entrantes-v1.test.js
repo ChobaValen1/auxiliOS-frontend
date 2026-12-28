@@ -152,11 +152,12 @@ test('«Servicio Completo» solo: lee cada pedido y deja seleccionado el que est
 const SETUP=`create role anon;create role authenticated;create schema auth;create schema app_private;
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('t.uid',true),'')::uuid$$;
 create function app_private.current_auxilios_role() returns text language sql as $$select current_setting('t.role',true)$$;
+create table public.users(user_id uuid,full_name text);insert into public.users values('11111111-1111-1111-1111-111111111111','Ana Prueba');
 create table public.companies(company_id uuid primary key default gen_random_uuid(),trade_name text,legal_name text,status text default 'active',is_test boolean default false,created_at timestamptz default now());
 create table public.operator_services(service_id uuid default gen_random_uuid(),company_id uuid,service_order_number text,status text default 'pending',created_at timestamptz default now());
 create table public.driver_service_intakes(intake_id uuid default gen_random_uuid(),linked_service_id uuid,created_at timestamptz default now());
 insert into public.companies(trade_name,legal_name) values('SOS','Sos'),('Cardinal','Cardinal');`;
-async function base(){const db=new PGlite();await db.exec(SETUP);for(const m of ['20261228170000_pedidos_entrantes_v1','20261228190000_pedidos_entrantes_v2'])await db.exec(read(`migrations/${m}.sql`));
+async function base(){const db=new PGlite();await db.exec(SETUP);for(const m of ['20261228170000_pedidos_entrantes_v1','20261228190000_pedidos_entrantes_v2','20261228200000_pedidos_entrantes_tomado_v1'])await db.exec(read(`migrations/${m}.sql`));
   const como=r=>db.query(`select set_config('t.role',$1,false),set_config('t.uid','11111111-1111-1111-1111-111111111111',false)`,[r]);await como('operador');
   return{db,como,guardar:(o,p=[])=>db.query('select public.save_inbound_orders_v1($1,$2) r',[JSON.stringify(o),JSON.stringify(p)]),listar:async()=>(await db.query('select public.list_inbound_orders_v1() r')).rows[0].r};}
 test('SQL: un pedido de Cardinal se guarda con su empresa y sale al cargar el servicio',async()=>{
@@ -171,6 +172,20 @@ test('SQL: avisa si el número está cargado en otra prestadora y reconoce el -1
 });
 const N='20261228302141',ped=(datos={},numero=N)=>({portal:'SOS',numero,derivado:'2026-12-28T11:36:00-03:00',datos});
 
+test('SQL: avisa quién lo está cargando, por ventana, y la marca vence sola',async()=>{
+  const {db,como,guardar,listar}=await base();await guardar([ped()]);const id=(await listar()).orders[0].order_id;
+  const toma=async(t,c=true,f=false)=>(await db.query('select public.claim_inbound_order_v1($1,$2,$3,$4) r',[id,t,c,f])).rows[0].r,ver=async t=>(await db.query('select public.list_inbound_claims_v1($1) r',[t])).rows[0].r;
+  assert.equal((await toma('ventana-a')).ok,true);assert.deepEqual(await ver('ventana-a'),{});assert.deepEqual(await ver('ventana-b'),{[id]:'Ana Prueba'});
+  assert.deepEqual(await toma('ventana-b'),{ok:false,por:'Ana Prueba'});await toma('ventana-b',false);assert.deepEqual(await ver('ventana-b'),{[id]:'Ana Prueba'},'nadie suelta lo ajeno');
+  assert.equal((await toma('ventana-b',true,true)).ok,true);assert.equal((await toma('ventana-a')).ok,false);
+  await db.exec("update public.inbound_service_orders set claimed_at=now()-interval '4 minutes'");assert.deepEqual(await ver('ventana-a'),{});assert.equal((await toma('ventana-a')).ok,true);
+  await toma('ventana-a',false);assert.deepEqual(await ver('ventana-b'),{});
+  await como('chofer');await assert.rejects(toma('ventana-a'));await assert.rejects(ver('ventana-a'));
+});
+test('un pedido tomado por otro se muestra en curso con su nombre',()=>{
+  const p={order_id:'z',portal:'SOS',order_number:N,data:{},first_seen_at:new Date().toISOString()};P.E.tomados={z:'Ana <b>'};
+  try{assert.deepEqual([P.estado(p).key,P.estado(p).nota],['tomado','Lo está cargando Ana <b>']);assert.match(P.fila(p,['status'],k=>k),/cargando Ana &lt;b&gt;/);assert.doesNotMatch(P.fila(p,['status'],k=>k),/os-alert-(warn|danger)/);}finally{P.E.tomados={};}
+});
 test('SQL: guarda sin duplicar, no borra con vacíos y descarta claves desconocidas',async()=>{
   const {guardar,listar}=await base();
   await guardar([ped({patente:'EOB6XXX',clave:'x'})]);await guardar([ped({patente:' ',color:'AZUL'})]);

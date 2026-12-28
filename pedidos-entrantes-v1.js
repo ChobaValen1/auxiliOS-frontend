@@ -15,7 +15,8 @@
   const puedeCargar = () => ['administracion', 'operador'].includes(rol());
   const puedeVer = () => puedeCargar() || rol() === 'supervision';
   const avisar = (m, t) => typeof global.toast === 'function' ? global.toast(m, t || 'info') : undefined;
-  const E = { pedidos: [], portales: [], vias: {}, ahora: 0, activo: true, leido: false, cargando: false, vistos: null };
+  const E = { pedidos: [], portales: [], vias: {}, ahora: 0, activo: true, leido: false, cargando: false, vistos: null, tomados: {}, sinTomar: false };
+  const VENTANA = Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join('');
   const VIEJA = 5 * 60000;
   /* Espera desde que la prestadora lo derivó: ámbar a los 15 min, rojo a los 30. */
   const ESPERA_AVISO = 15, ESPERA_ROJO = 30;
@@ -168,6 +169,8 @@
 
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
   function estado(p) {
+    const quien = E.tomados[p.order_id];
+    if (quien && !p.loaded_in) return { key: 'tomado', label: 'Cargando', nota: `Lo está cargando ${quien}` };
     if (p.loaded_in) return { key: 'revisar', label: 'Ya cargado', nota: `Está en Servicios como ${p.loaded_in}: corregí la prestadora` };
     if (p.gone) return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
     const falta = faltantes(p.data || {});
@@ -228,9 +231,42 @@
       if (error) return;
       E.pedidos = (data && data.orders) || []; E.portales = (data && data.portals) || []; E.vias = (data && data.sources) || {};
       E.ahora = Date.parse(data && data.now) || Date.now(); E.leido = true;
+      await leerTomados();
       avisarNuevos();
       if (document.getElementById('os-table-body') && O() && O().renderServices) O().renderServices(); else render();
     } finally { E.cargando = false; }
+  }
+
+  /* ── Quién lo está cargando ─────────────────────────────────────────── */
+
+  async function leerTomados() {
+    if (E.sinTomar || !E.pedidos.length) { E.tomados = {}; return false; }
+    const { data, error } = await _db.rpc('list_inbound_claims_v1', { p_token: VENTANA });
+    if (sinFuncion(error)) E.sinTomar = true;
+    if (error) return false;
+    const antes = JSON.stringify(E.tomados);
+    E.tomados = data || {};
+    return antes !== JSON.stringify(E.tomados);
+  }
+  /* { ok } o { ok:false, por }. Sin red o sin la función se deja cargar igual: el número repetido se rechaza al guardar. */
+  async function tomar(id, tomarlo, forzar) {
+    if (E.sinTomar) return { ok: true };
+    try {
+      const { data, error } = await _db.rpc('claim_inbound_order_v1', { p_order_id: id, p_token: VENTANA, p_claim: tomarlo, p_force: !!forzar });
+      if (sinFuncion(error)) E.sinTomar = true;
+      return error || !data ? { ok: true } : data;
+    } catch (e) { return { ok: true }; }
+  }
+  /* Mientras el formulario siga abierto se renueva la marca; al cerrarlo o guardarlo, se suelta. */
+  function mantener(id, w) {
+    let renovado = Date.now(), avisado = false;
+    const t = setInterval(async () => {
+      if (!O() || O().S.wizard !== w) { clearInterval(t); if (!avisado) await tomar(id, false); return; }
+      if (avisado || Date.now() - renovado < 45000) return;
+      renovado = Date.now();
+      const r = await tomar(id, true);
+      if (!r.ok && !avisado) { avisado = true; avisar(`${r.por} también abrió este pedido.`, 'info'); }
+    }, 2000);
   }
 
   async function recibir(msg) {
@@ -289,7 +325,7 @@
     const cols = columnas.slice();
     // Si ocultaron Chofer, «Cargar» va debajo del estado: el pedido siempre se puede cargar.
     const sinLugar = !cols.includes('crew') && !cols.includes('driver');
-    return `<tr class="pe-pedido is-${estado(p).key}${p.gone ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
+    return `<tr class="pe-pedido is-${estado(p).key}${p.gone || E.tomados[p.order_id] ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
   }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
   const lista = () => (E.activo && puedeVer() ? E.pedidos : []);
@@ -323,9 +359,20 @@
   async function abrir(id) {
     const p = E.pedidos.find(x => String(x.order_id) === String(id)), o = O();
     if (!p || !o) return;
+    const toma = await tomar(p.order_id, true);
+    if (!toma.ok) {
+      const pedir = global.OperatorServiceLifecycleV2 && global.OperatorServiceLifecycleV2.confirmAction;
+      E.tomados[p.order_id] = toma.por;
+      if (o.renderServices) o.renderServices();
+      if (!pedir) return avisar(`Lo está cargando ${toma.por}.`, 'info');
+      if (!await pedir({ title: `Lo está cargando ${toma.por}`, subtitle: `${nombrePortal(p.portal)} · ${p.order_number}`, message: 'Si lo cargan los dos, sólo se guarda el primero.', confirmLabel: 'Cargarlo yo' })) return;
+      await tomar(p.order_id, true, true);
+      delete E.tomados[p.order_id];
+    }
     await o.openWizard();
     const w = o.S.wizard;
-    if (!w || w.mode !== 'create' || w.error) return;
+    if (!w || w.mode !== 'create' || w.error) { await tomar(p.order_id, false); return; }
+    mantener(p.order_id, w);
     // La hora es la del portal, no la de carga: con la demora prometida da la hora a la que hay que llegar.
     const derivado = Date.parse(p.derived_at), demora = demoraPrometida(p);
     if (derivado <= Date.now()) global.osSetServicio('scheduled_for', new Date(derivado - 3 * 36e5).toISOString().slice(0, 16));
@@ -358,7 +405,7 @@
     if (!p) return;
     const pedir = global.OperatorServiceLifecycleV2 && global.OperatorServiceLifecycleV2.confirmAction;
     if (!pedir) return avisar('No se pudo abrir la confirmación.', 'error');
-    if (!await pedir({ title: 'Descartar pedido', subtitle: `${nombrePortal(p.portal)} · ${p.order_number}`, message: 'Sale de la lista para todos. No cambia nada en el portal de la prestadora.', confirmLabel: 'Descartar', tone: 'danger' })) return;
+    if (!await pedir({ title: 'Descartar pedido', subtitle: `${nombrePortal(p.portal)} · ${p.order_number}`, message: (E.tomados[p.order_id] ? `Lo está cargando ${E.tomados[p.order_id]}. ` : '') + 'Sale de la lista para todos. No cambia nada en el portal de la prestadora.', confirmLabel: 'Descartar', tone: 'danger' })) return;
     const { error } = await _db.rpc('discard_inbound_order_v1', { p_order_id: p.order_id, p_discard: true });
     if (error) return avisar('No se pudo descartar el pedido. Volvé a intentarlo.', 'error');
     await cargar();
@@ -380,9 +427,14 @@
     const vuelta = () => { if (document.visibilityState !== 'hidden') cargar().catch(() => {}); saludar(); };
     vuelta();
     setInterval(vuelta, 60000);
+    // «Lo está cargando…» se refresca más seguido que la lista, y sólo se redibuja si cambió.
+    setInterval(async () => {
+      if (!E.activo || !E.leido || E.cargando || E.sinTomar || document.visibilityState === 'hidden' || !document.getElementById('os-table-body')) return;
+      if (await leerTomados().catch(() => false) && O() && O().renderServices) O().renderServices();
+    }, 15000);
   }
 
-  const api = { enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { E, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
