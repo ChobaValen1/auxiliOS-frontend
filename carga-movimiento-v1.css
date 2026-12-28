@@ -51,8 +51,8 @@
   @keyframes cm-linea { from { transform: scaleX(0); } }
 
   /* Respuesta al toque */
-  #modal-combustible.modal-backdrop :is(.modal-footer .btn-primary, .fuel-pay button, .app-btn2, .cc-atras, .modal-close, #cb-scan-btn) { transition: transform .22s cubic-bezier(.34, 1.45, .64, 1), background-color var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
-  #modal-combustible.modal-backdrop :is(.modal-footer .btn-primary, .fuel-pay button, .app-btn2, .cc-atras, .modal-close):active { transform: scale(.955); }
+  #modal-combustible.modal-backdrop :is(.modal-footer .btn-primary, .fuel-pay button, .app-btn2, .cc-atras, .modal-close, .cc-calendario button, #cb-scan-btn) { transition: transform .22s cubic-bezier(.34, 1.45, .64, 1), background-color var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
+  #modal-combustible.modal-backdrop :is(.modal-footer .btn-primary, .fuel-pay button, .app-btn2, .cc-atras, .modal-close, .cc-calendario button):active { transform: scale(.955); }
   #modal-combustible.modal-backdrop .fuel-pay button[aria-pressed="true"] .fuel-icon { animation: cm-elige .42s cubic-bezier(.34, 1.45, .64, 1); }
   @keyframes cm-elige { from { transform: scale(.6) rotate(-10deg); } }
   #modal-combustible.modal-backdrop .cc-avance i.on:not(:has(+ i.on)) { transform-origin: left; animation: cm-linea .5s cubic-bezier(.16, 1, .3, 1); }

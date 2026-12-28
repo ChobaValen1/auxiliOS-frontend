@@ -46,6 +46,62 @@ function numero(campo) {
   return impresos.includes(d) ? valor : null;
 }
 
+/* Litros × precio tiene que dar el total. Con eso se sabe qué separador es de miles y cuál de decimales aunque la IA
+   los confunda («2.749000», «146.576.68»), y se nota si tomó el número de otro renglón. */
+const PRECIO = [500, 20000], LITROS = [1, 1500];
+const entre = (n, [min, max]) => n >= min && n <= max;
+/* dec: cuántos decimales imprime ese dato, para cuando la IA se comió el separador. */
+function lecturas(texto, dec) {
+  const d = digitos(texto);
+  if (!d) return [];
+  const cola = /[.,](\d+)$/.exec(limpio(texto)), n = Number(d);
+  const literales = !cola ? [n] : cola[1].length === 3 ? [n / 1000, n] : [n / 10 ** cola[1].length]; // de miles sólo con tres cifras detrás
+  // Sólo se prueban otros lugares si falta un separador: probar siempre haría dar la cuenta por casualidad.
+  const otras = (cola && cola[1].length <= dec ? [] : [1, 2, 3, 4]).map((k) => ({ v: n / 10 ** k, costo: k === dec ? 2 : 3 })).filter((x) => !literales.includes(x.v));
+  return [...literales.map((v, i) => ({ v, costo: i })), ...otras];
+}
+function cuenta(litros, precio, total) {
+  let mejor = null;
+  // La IA a veces cruza litros con precio: se prueba también al revés.
+  for (const [a, b, extra] of [[litros, precio, 0], [precio, litros, 4]])
+    for (const l of lecturas(a, 3)) if (entre(l.v, LITROS))
+      for (const p of lecturas(b, 4)) if (entre(p.v, PRECIO))
+        for (const t of lecturas(total, 2)) {
+          if (Math.abs(l.v * p.v - t.v) / t.v > 0.0005) continue;
+          const costo = extra + l.costo + p.costo + t.costo;
+          if (!mejor || costo < mejor.costo) mejor = { litros: l.v, precio: p.v, total: t.v, costo };
+        }
+  return mejor;
+}
+/* Litros sin total que los confirme: el surtidor imprime dos o tres decimales. */
+function litrosSolos(texto) {
+  const v = lecturas(texto, 3).sort((a, b) => a.costo - b.costo).find((x) => entre(x.v, LITROS));
+  return v ? v.v : null;
+}
+const escrito = (n, dec) => {
+  if (n == null) return null;
+  const [e, f] = n.toFixed(dec).split(".");
+  return e.replace(/\B(?=(\d{3})+$)/g, ".") + "," + f;
+};
+function importes(tipo, l, p, t) {
+  if (tipo === "ypf_ruta") return { litros: escrito(litrosSolos(l), 3), precio_por_litro: null, total: null, cierra: litrosSolos(l) != null };
+  const c = l && p && t ? cuenta(l, p, t) : null;
+  if (c) return { litros: escrito(c.litros, 3), precio_por_litro: escrito(c.precio, 2), total: escrito(c.total, 2), cierra: true };
+  const nada = { litros: null, precio_por_litro: null, total: null, cierra: false };
+  // En la factura A el precio impreso es sin impuestos y la cuenta no da: alcanza con que total ÷ litros sea un precio posible.
+  if (tipo === "factura" && l && t) {
+    for (const x of lecturas(l)) for (const y of lecturas(t))
+      if (x.costo + y.costo === 0 && entre(x.v, LITROS) && entre(y.v / x.v, PRECIO)) {
+        const pv = p ? (lecturas(p).find((q) => entre(q.v, PRECIO)) || {}).v : null;
+        const razon = pv ? y.v / x.v / pv : 1; // con impuestos sale más caro, nunca más barato ni el doble
+        if (razon >= 0.998 && razon < 1.8) return { litros: escrito(x.v, 3), precio_por_litro: escrito(pv, 2), total: escrito(y.v, 2), cierra: true };
+      }
+  }
+  // «otro» puede no traer los tres. Si los trae y no cierran, alguno está mal leído y no se sabe cuál.
+  if (tipo === "otro" && l && !(p && t)) return { ...nada, litros: escrito(litrosSolos(l), 3) };
+  return nada;
+}
+
 function kilometros(campo) {
   const valor = numero(campo), r = limpio(campo?.renglon);
   if (!valor || !/\bkm\b|kil[oó]m|od[oó]m/i.test(r)) return null;
@@ -56,7 +112,8 @@ function kilometros(campo) {
 
 /* La fecha sale del renglón impreso, no de lo que diga la IA. Nunca es la de un vencimiento o inicio de actividades. */
 function fechaDe(texto) {
-  const m = /(?:^|\D)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/.exec(texto);
+  const m = /(?:^|\D)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/.exec(texto)
+    || /(?:^|\D)(\d{1,2}) (\d{1,2}) (\d{4}|\d{2})(?= \d{1,2}:\d{2})/.exec(texto); // barras borradas, sólo si sigue la hora
   if (!m) return null;
   const dia = +m[1], mes = +m[2], anio = m[3].length === 2 ? 2000 + +m[3] : +m[3];
   const f = new Date(Date.UTC(anio, mes - 1, dia));
@@ -101,14 +158,12 @@ function estacionDe(campo, tipo, cliente) {
 export function verificarTicket(leido) {
   const l = leido && typeof leido === "object" ? leido : {};
   const tipo = TIPOS.includes(l.tipo) ? l.tipo : "otro";
-  const sinPrecio = tipo === "ypf_ruta";
   const conFlota = tipo === "ypf_ruta" || tipo === "edenred_shell";
   const metodo = limpio(l.metodo_pago?.valor).toLowerCase();
+  const { cierra, ...plata } = importes(tipo, numero(l.litros), numero(l.precio_por_litro), numero(l.total));
   const out = {
     tipo,
-    litros: numero(l.litros),
-    precio_por_litro: sinPrecio ? null : numero(l.precio_por_litro),
-    total: sinPrecio ? null : numero(l.total),
+    ...plata,
     km: tipo === "factura" ? null : kilometros(l.km),
     estacion: estacionDe(l.estacion, tipo, l.cliente),
     fecha: fechaOperacion(l.fecha, l.vencimiento),
@@ -119,6 +174,7 @@ export function verificarTicket(leido) {
   };
   const campos = ["litros", "precio_por_litro", "total", "km", "fecha", "patente"];
   out.descartados = campos.filter((c) => out[c] == null && limpio(l[c]?.valor));
+  out.cierra = cierra;
   return out;
 }
 export const vacio = (v) => ["litros", "precio_por_litro", "total", "km", "fecha", "patente"].every((c) => v[c] == null);

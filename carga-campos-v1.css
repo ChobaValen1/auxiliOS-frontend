@@ -63,12 +63,26 @@
 #modal-combustible.modal-backdrop :is(#cb-litros, #cb-precio, #cb-km) { width: calc(var(--n, 4) * 1ch + .12em); max-width: 100%; }
 #modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-ficha .fuel-field, #modal-combustible.modal-backdrop[data-paso="cb-pay"] .fuel-ficha { display: none; }
 #modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-ficha .fuel-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#modal-combustible.modal-backdrop[data-paso="cb-litros"] .fuel-field[for="cb-litros"], #modal-combustible.modal-backdrop[data-paso="cb-precio"] .fuel-field[for="cb-precio"], #modal-combustible.modal-backdrop[data-paso="cb-km"] .fuel-field[for="cb-km"], #modal-combustible.modal-backdrop[data-paso="cb-fecha"] .fuel-field[for="cb-fecha"] { display: block; margin-top: 30px; padding: 0; }
+#modal-combustible.modal-backdrop[data-paso="cb-litros"] .fuel-field[for="cb-litros"], #modal-combustible.modal-backdrop[data-paso="cb-precio"] .fuel-field[for="cb-precio"], #modal-combustible.modal-backdrop[data-paso="cb-km"] .fuel-field[for="cb-km"] { display: block; margin-top: 30px; padding: 0; }
 #modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-valor { display: flex; align-items: baseline; gap: 10px; min-height: 76px; }
 #modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-valor i { font-size: 26px; }
 #modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-valor input { height: 76px; font-size: 62px; font-weight: 600; letter-spacing: -.03em; }
 #modal-combustible.modal-backdrop[data-paso="cb-km"] .fuel-valor input { font-size: 54px; }
-#modal-combustible.modal-backdrop[data-paso="cb-fecha"] .fuel-valor input { width: 100%; font-size: 34px; }
+/* La fecha se elige en un calendario del ancho de la pantalla: un toque y avanza */
+#modal-combustible.modal-backdrop .cc-calendario { display: none; }
+#modal-combustible.modal-backdrop[data-paso="cb-fecha"] .cc-calendario { display: block; margin-top: 26px; }
+#modal-combustible.modal-backdrop .cc-mes { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px 10px; }
+#modal-combustible.modal-backdrop .cc-mes strong { color: var(--ax-text); font: 600 19px/1.2 var(--ax-font); letter-spacing: -.015em; }
+#modal-combustible.modal-backdrop .cc-mes button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: none; color: var(--ax-text); }
+#modal-combustible.modal-backdrop .cc-mes button::before { content: ""; width: 11px; height: 11px; border: solid currentColor; border-width: 0 0 2.4px 2.4px; border-radius: 1px; transform: translateX(2px) rotate(45deg); }
+#modal-combustible.modal-backdrop .cc-mes button[data-mes="1"]::before { transform: translateX(-2px) rotate(225deg); }
+#modal-combustible.modal-backdrop .cc-dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); justify-items: center; row-gap: 2px; margin: 0 -6px; }
+#modal-combustible.modal-backdrop .cc-dias span { padding: 6px 0 8px; color: var(--ax-text-3); font: 500 14px/1 var(--ax-font); }
+#modal-combustible.modal-backdrop .cc-dias button { display: grid; place-items: center; width: 100%; max-width: 50px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ax-text); font: 500 19px/1 var(--ax-font); font-variant-numeric: tabular-nums; cursor: pointer; }
+#modal-combustible.modal-backdrop .cc-dias button.hoy { background: var(--ax-surface-2); color: var(--ax-accent); font-weight: 650; }
+#modal-combustible.modal-backdrop .cc-dias button[aria-pressed="true"] { background: var(--ax-accent); color: var(--ax-accent-fg); font-weight: 650; }
+#modal-combustible.modal-backdrop .cc-calendario button:disabled { opacity: .28; cursor: default; }
+#modal-combustible.modal-backdrop.cc-sin-fecha[data-paso="cb-fecha"] .modal-footer { display: none !important; }
 #modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-total { display: none; }
 #modal-combustible.modal-backdrop[data-paso="cb-precio"]:not(.cc-sin-total) .fuel-total { display: flex; justify-content: flex-start; align-items: baseline; gap: 8px; order: 5; padding: 0; margin-top: 8px; border: 0; background: none; }
 #modal-combustible.modal-backdrop[data-paso="cb-precio"] .fuel-total :is(span, strong, small) { color: var(--ax-text-2); font: 500 16px/1.4 var(--ax-font); letter-spacing: 0; }
