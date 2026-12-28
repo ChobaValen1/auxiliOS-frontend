@@ -126,7 +126,7 @@
     const partes = [monto > 0 && O().fmtMoney(monto).replace(/,00$/, ''), peajes > 0 && `${peajes} peaje${peajes === 1 ? '' : 's'}`, extras > 0 && `${extras} excedente${extras === 1 ? '' : 's'}`].filter(Boolean), corto = partes.join(', ').replace(/(peajes?, \d+) excedentes?/, '$1 exc.');
     return partes.length ? `<span class="sv-cobro" title="${esc((monto > 0 ? 'A cobrar al cliente: ' : 'Informado por el chofer: ') + partes.join(', '))}">${esc(corto)}</span>` : '';
   }
-  /* Todo lo que se hace con un servicio sale de Estado. Lo que espera al operador va primero en su menú. */
+  /* La pastilla sólo cambia el estado; el resto está en los tres puntos, con lo que espera al operador primero. */
   const pendiente = s => falta(s).length > 0 && O().canManage() && !['completed', 'cancelled'].includes(s.status);
   function primeroDelMenu(s) {
     const id = esc(s.service_id), uno = (que, icono, texto, detalle) => `<button type="button" role="menuitem" class="sv-primero" data-sv-menu="${que}" data-id="${id}">${ico(icono)}<span>${texto}${detalle ? `<small>${esc(detalle)}</small>` : ''}</span></button>`;
@@ -135,7 +135,7 @@
   }
   function celdaEstado(s, e) {
     const pie = e.pie || (pendiente(s) ? tiempo('warn', 'pencil', 'Falta ' + C().textoFalta(s.service_id)) : ''), plata = cobro(s);
-    return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span>${O().isDriverActivated(s) || O().isProgrammedService(s) ? '' : O().remitoChip(s)}</span>${pie || plata ? `<div class="sv-pie">${pie}${plata}</div>` : ''}`;
+    return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span>${O().isDriverActivated(s) || O().isProgrammedService(s) ? '' : O().remitoChip(s)}${O().serviceActionsCell(s)}</span>${pie || plata ? `<div class="sv-pie">${pie}${plata}</div>` : ''}`;
   }
   function filaServicio(s) {
     const o = O(), alerta = porRevisar(s) ? null : o.serviceAlert(s), e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
@@ -166,8 +166,7 @@
       route: desde.texto || hasta.texto ? recorrido(lugar('origen', desde.calle, desde.localidad, desde.texto), enLugar ? '<span class="sv-l is-2">Se atiende en el lugar</span>' : lugar('destino', hasta.calle, hasta.localidad, hasta.texto), '', pide || (enLugar ? 'En el lugar' : ''), pide ? 'Pide ' + pide : '') : '<span class="sv-nada">Sin datos todavía</span>',
       client: d.patente || d.vehiculo ? vehiculo(d.patente, d.vehiculo) : NADA,
       crew: movil ? `<div class="sv-celda"><b class="sv-l">${esc(movil)}</b><span class="sv-l is-2">Según el portal</span></div>` : NADA,
-      status: cargable ? `<span class="sv-cargar"><button type="button" data-pe="cargar" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button><button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('chevron-down')}</button></span>${pie}`
-        : `<span class="os-status-line"><span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${o.canManage() ? `<button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button>` : ''}</span>${pie}`
+      status: `<span class="os-status-line">${cargable ? `<button type="button" class="sv-cargar" data-pe="cargar" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>` : `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>`}${o.canManage() ? `<button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button>` : ''}</span>${pie}`
     });
   }
   const filas = lista => lista.map(x => (x.pedido ? filaPedido(x.pedido) : filaServicio(x.servicio))).join('');
@@ -188,11 +187,11 @@
   }
   function alTocar(ev) {
     const m = ev.target.closest('[data-sv-menu]');
-    if (m) return m.dataset.svMenu === 'remito' ? global.abrirRemitoFirmadoOperador(m.dataset.id) : global.editarServicioOperador(m.dataset.id);
+    if (m) { global.cerrarMenuServicio(); return m.dataset.svMenu === 'remito' ? global.abrirRemitoFirmadoOperador(m.dataset.id) : global.editarServicioOperador(m.dataset.id); }
     const tr = ev.target.closest('#os-table-body tr[data-service-id], #os-table-body tr[data-inbound-id]');
     if (!tr || !tr.closest('.sv-table')) return;
     const id = tr.dataset.serviceId, pedido = tr.dataset.inboundId, menu = ev.target.closest('.os-more'), que = (ev.target.closest('[data-sv]') || {}).dataset;
-    if (menu) { ev.stopPropagation(); return menuPedido(menu, pedido); }
+    if (menu && pedido) { ev.stopPropagation(); return menuPedido(menu, pedido); }
     if (que && que.sv === 'asignar') return global.asignarServicioRapido(id);
     if (ev.target.closest('button, a, [role="button"]')) return; // «Cargar» y el menú de estado los atienden sus módulos
     if (String(global.getSelection && global.getSelection() || '')) return; // está copiando un dato

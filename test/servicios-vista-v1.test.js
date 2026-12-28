@@ -59,7 +59,7 @@ test('la fila tiene cinco celdas y no muestra teléfono, documento, diagnóstico
   const { V } = mesa();
   const h = V.filaServicio(S('4463673-1', { vehicle_plate: 'ab123cd', vehicle_make_model: 'peugeot PARTNER', customer_phone: '1155550100', customer_document: '20111111113', diagnosis: 'No arranca', customer_amount_due: 0, planned_total: 0 })), t = texto(h);
   assert.equal((h.match(/<td /g) || []).length, 5); assert.match(t, /AB123CD Peugeot Partner/); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
-  assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.doesNotMatch(h, /os-more|sv-accion/);
+  assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.equal((h.match(/os-more/g) || []).length, 1); assert.doesNotMatch(h, /sv-accion/);
   const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
   assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500, 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
   assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), /35 min tarde/);

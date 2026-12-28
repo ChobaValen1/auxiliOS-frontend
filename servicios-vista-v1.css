@@ -65,7 +65,7 @@
 #screen-operaciones .sv-calle.sv-nada { font-weight: var(--ax-fw-regular); }
 #screen-operaciones .sv-localidad { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 6px; overflow: hidden; color: var(--ax-text-3); text-overflow: ellipsis; white-space: nowrap; }
 
-/* Estado: la pastilla con su menú (todo lo que se hace con el servicio sale de ahí), el remito al lado y abajo el tiempo y el cobro. */
+/* Estado: la pastilla cambia el estado, el remito al lado, los tres puntos a la derecha y abajo el tiempo y el cobro. */
 #screen-operaciones .sv-table td.col-status .os-status-line { display: flex; }
 #screen-operaciones .sv-table td.col-status .os-status[role="button"] { min-height: 28px; }
 #screen-operaciones .sv-table td.col-status .os-status.pe-estado { padding: 3px 9px 3px 8px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-pill); color: var(--ax-text-2); }
@@ -79,28 +79,22 @@
 #screen-operaciones .sv-cobro { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-variant-numeric: tabular-nums; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 #screen-operaciones .sv-pie .os-alert-time + .sv-cobro { padding-left: 8px; border-left: 1px solid var(--ax-border-strong); }
 
-/* Para cargar: es lo que espera al operador, así que es lo único lleno de la tabla. La flecha abre el resto de las opciones. */
-#screen-operaciones .sv-cargar { display: inline-flex; height: 30px; border-radius: var(--ax-radius); background: var(--ax-accent); }
-#screen-operaciones .sv-cargar button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 100%; margin: 0; padding: 0 14px 0 10px; border: 0; border-radius: var(--ax-radius) 0 0 var(--ax-radius); background: transparent; color: var(--ax-accent-fg); font: var(--ax-fw-bold) var(--ax-fs-md) var(--ax-font); cursor: pointer; }
-#screen-operaciones .sv-cargar .os-more { width: 28px; padding: 0; border-left: 1px solid rgba(0, 0, 0, .22); border-radius: 0 var(--ax-radius) var(--ax-radius) 0; }
+/* Los tres puntos, siempre en el mismo lugar: a la derecha de la fila. */
+#screen-operaciones .sv-table td.col-status .os-status-line { width: 100%; }
+#screen-operaciones .sv-table td.col-status .os-more { flex: 0 0 auto; margin: 0 0 0 auto; }
+
+/* Para cargar: es lo que espera al operador, así que es lo único lleno de la tabla. */
+#screen-operaciones .sv-cargar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 30px; margin: 0; padding: 0 16px 0 12px; border: 0; border-radius: var(--ax-radius); background: var(--ax-accent); color: var(--ax-accent-fg); font: var(--ax-fw-bold) var(--ax-fs-md) var(--ax-font); cursor: pointer; }
 #screen-operaciones .sv-cargar .ax-icon { width: 15px; height: 15px; }
-#screen-operaciones .sv-cargar button:is(:hover, [aria-expanded="true"]) { background: var(--ax-accent-hover); color: var(--ax-accent-fg); }
-#screen-operaciones .sv-cargar button:focus-visible { outline: 2px solid var(--ax-text); outline-offset: 1px; }
+#screen-operaciones .sv-cargar:hover { background: var(--ax-accent-hover); }
+#screen-operaciones .sv-cargar:focus-visible { outline: 2px solid var(--ax-text); outline-offset: 1px; }
 #screen-operaciones .sv-table tbody tr.is-cargar { background: var(--ax-accent-soft); }
 
-/* Primera opción del menú de Estado: lo que falta hacer. */
-#osl-quick-status-menu button.sv-primero { height: auto !important; min-height: 38px !important; font-weight: var(--ax-fw-semibold) !important; }
-#osl-quick-status-menu button.sv-primero .ax-icon { color: var(--ax-accent) !important; }
-#osl-quick-status-menu .sv-primero small { display: block; max-width: 240px; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-regular); }
-#osl-quick-status-menu.osl-quick-status-menu button.danger, #osl-quick-status-menu.osl-quick-status-menu button.danger .ax-icon { color: var(--ax-danger); }
-#osl-quick-status-menu.osl-quick-status-menu button:disabled { opacity: .45; cursor: default; }
-#osl-quick-status-menu.osl-quick-status-menu a[role="menuitem"] { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: var(--ax-radius-sm); color: var(--ax-text); font-size: var(--ax-fs-md); font-weight: var(--ax-fw-medium); text-decoration: none; }
-#osl-quick-status-menu.osl-quick-status-menu a[role="menuitem"] .ax-icon { color: var(--ax-text-2); }
-#osl-quick-status-menu.osl-quick-status-menu a[role="menuitem"]:is(:hover, :focus-visible) { outline: none; background: var(--ax-surface-3); }
+/* Primera opción de los tres puntos: lo que falta hacer. */
+#os-row-menu.os-row-menu button.sv-primero { height: auto; min-height: 38px; font-weight: var(--ax-fw-semibold); }
+#os-row-menu.os-row-menu button.sv-primero .ax-icon { color: var(--ax-accent); }
+#os-row-menu.os-row-menu .sv-primero small { display: block; max-width: 240px; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-regular); }
 
-.sv-accion { display: inline-flex; align-items: center; justify-content: center; height: 28px; padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-surface-3); color: var(--ax-text); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); white-space: nowrap; cursor: pointer; transition: border-color var(--ax-dur-fast) var(--ax-ease), background var(--ax-dur-fast) var(--ax-ease); }
-.sv-accion:is(:hover, :focus-visible), .sv-accion.is-principal { border-color: var(--ax-accent); background: var(--ax-accent-soft); }
-.sv-accion:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 #screen-operaciones .sv-asignar { display: inline-flex; align-items: center; justify-self: start; gap: 4px; height: 20px; padding: 0; border: 0; border-radius: var(--ax-radius-sm); background: transparent; color: var(--ax-text-2); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); cursor: pointer; }
 #screen-operaciones .sv-asignar .ax-icon { width: 14px; height: 14px; margin-left: -2px; }
 #screen-operaciones .sv-asignar:is(:hover, :focus-visible) { color: var(--ax-accent); }
@@ -117,7 +111,7 @@
   #screen-operaciones .sv-table th.col-status { width: 22%; }
   #screen-operaciones .sv-table td { box-sizing: border-box; height: 64px; padding: 0 10px; border-bottom: 1px solid var(--ax-border); vertical-align: middle; }
   #screen-operaciones .sv-table :is(th, td):first-child { padding-left: 16px; }
-  #screen-operaciones .sv-table td:last-child { padding-right: 8px; }
+  #screen-operaciones .sv-table td:last-child { padding-right: 12px; }
   #screen-operaciones .sv-table .ax-sort-btn { min-height: 40px; padding: 0 10px; }
   #screen-operaciones .sv-table th:first-child .ax-sort-btn { padding-left: 16px; }
   #screen-operaciones .sv-table .ax-sort-btn:not(:hover, :focus-visible) .ax-sort-ico.is-idle { opacity: 0; }
@@ -146,9 +140,8 @@
   #screen-operaciones .sv-table tr:not(.pe-pedido) td.col-status { order: -1; }
   #screen-operaciones .sv-table td.col-code { order: -2; }
   #screen-operaciones .sv-table .sv-asignar { height: var(--ax-h-lg); }
-  #screen-operaciones .sv-cargar { display: flex; height: 44px; }
-  #screen-operaciones .sv-cargar [data-pe="cargar"] { flex: 1; }
-  #screen-operaciones .sv-cargar .os-more { width: 48px; height: 44px; }
+  #screen-operaciones .sv-cargar { flex: 1; height: 44px; }
+  #screen-operaciones .sv-table td.col-status .os-more { width: 44px; height: 44px; }
 }
 
 /* ── Panel «Remitos sin servicio» ── */
