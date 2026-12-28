@@ -112,7 +112,8 @@ function kilometros(campo) {
 
 /* La fecha sale del renglón impreso, no de lo que diga la IA. Nunca es la de un vencimiento o inicio de actividades. */
 function fechaDe(texto) {
-  const m = /(?:^|\D)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/.exec(texto);
+  const m = /(?:^|\D)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/.exec(texto)
+    || /(?:^|\D)(\d{1,2}) (\d{1,2}) (\d{4}|\d{2})(?= \d{1,2}:\d{2})/.exec(texto); // barras borradas, sólo si sigue la hora
   if (!m) return null;
   const dia = +m[1], mes = +m[2], anio = m[3].length === 2 ? 2000 + +m[3] : +m[3];
   const f = new Date(Date.UTC(anio, mes - 1, dia));
