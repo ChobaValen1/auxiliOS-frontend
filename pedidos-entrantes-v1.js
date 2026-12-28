@@ -258,7 +258,8 @@
     paso('origen', 'osv4-origin', hay('origin_lat'), calle(d.origin), 'Origen sin validar', 'el origen');
     if (!uno) paso('destino', 'osv4-destination', hay('destination_lat'), calle(d.destination), 'Destino sin validar', 'el destino');
     paso('tipo', 'osv4-primary', !!item, item && item.name, 'Tipo de servicio', 'el tipo de servicio');
-    paso('base', 'osv4-base', !!base, base && 'Base ' + String(base.name || base.base_code || '').replace(/^base\s+/i, ''), 'Base', 'la base');
+    // Sin origen no se pide la base: se elige sola al validarlo.
+    if (base || hay('origin_lat')) paso('base', 'osv4-base', !!base, base && 'Base ' + String(base.name || base.base_code || '').replace(/^base\s+/i, ''), 'Base', 'la base');
     if (base && hay('origin_lat')) paso('km', 'osv4-asphalt', km > 0, km.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' km', 'Kilómetros', 'los kilómetros');
     if (x.demora) paso('demora', 'osv4-delay', false, '', 'Demora', 'la demora');
     paso('peajes', 'peajes', !!x.peajes, PEAJES_CORTO[x.peajes], 'Formato de peajes', 'el formato de peajes');

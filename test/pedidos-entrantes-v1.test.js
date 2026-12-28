@@ -323,7 +323,7 @@ test('la guía dice qué falta y en qué orden',()=>{
   assert.equal(g.titulo,'Sólo falta elegir el chofer y el móvil');assert.match(g.detalle,/SOS · En el portal: Móvil 581 · También podés crearlo sin asignar/);
   assert.deepEqual(g.pasos.filter(p=>p.estado==='ok').map(p=>p.texto),['Calle 1 20','Calle 2 30','Liviano','Base La Plata','23,4 km','Peajes: uno y uno']);
   assert.equal(P.guia(w({assigned_driver_id:1,assigned_truck_id:2}),P1).titulo,'Listo para crear');
-  assert.equal(P.guia(w({origin_lat:'',billing_base_id:''}),{demora:true}).titulo,'Falta completar el origen, la base, la demora, el formato de peajes, el chofer y el móvil');
+  assert.equal(P.guia(w({origin_lat:'',billing_base_id:''}),{demora:true}).titulo,'Falta completar el origen, la demora, el formato de peajes, el chofer y el móvil');
   assert.equal(P.guia(w({vehicle_plate:'KKX3XXX'}),P1).pasos.find(p=>p.key==='patente').estado,'revisar');
   assert.equal(P.guia(w({primary_concept_id:'u',destination_lat:''}),P1).pasos.some(p=>p.key==='destino'),false);
   assert.equal(P.guia(w({logistics_type:'third_party'}),P1).listo,true);
