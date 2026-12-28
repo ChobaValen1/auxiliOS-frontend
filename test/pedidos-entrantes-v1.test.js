@@ -52,6 +52,12 @@ test('«Servicio Completo»: titular, destino exacto y referencias, sin mezclar 
   const uno=Sos.completoDeTextos(COMPLETO.filter(x=>!['y','z'].includes(x.celda))).datos;assert.equal('origen' in uno||'destino' in uno,false,'con una sola calle no se adivina de quién es');
   assert.equal(Sos.completoDeTextos([{t:'Servicio: 20261227301381',celda:'a'}]),null);
 });
+test('la base sugerida sale sólo de las habilitadas para la prestadora y no pisa la que eligió el operador',async()=>{
+  const B={base_id:'e',name:'Etcheverry',latitude:-35.0745,longitude:-58.0816},puestas=[];globalThis.cambiarBaseServicio=async id=>{puestas.push(id);};
+  const w=(bases,base='')=>({portalAuto:{},context:{bases},data:{origin_lat:-34.92,origin_lng:-57.95,billing_base_id:base}});
+  try{await P.origenListo(w([B]));await P.origenListo(w([]));await P.origenListo(w([B],'otra'));}finally{delete globalThis.cambiarBaseServicio;}
+  assert.deepEqual(puestas,['e'],'La Plata queda más cerca, pero no está habilitada');
+});
 test('la dirección se pone sola únicamente si es la misma y hay una sola',()=>{
   const s=(mainText,secondaryText)=>({mainText,secondaryText}),d={calle:'CALLE 10 2330',localidad:'VILLA ELVIRA'},LP='La Plata, Provincia de Buenos Aires, Argentina';
   assert.equal(P.direccionSegura(d,[s('C. 10 2330','Berisso, Provincia de Buenos Aires'),s('C. 10 2330',LP)]),1);
