@@ -127,7 +127,7 @@ test('el detalle se ordena en cinco áreas y esconde lo que el servicio no tiene
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.match(html, /La tarifa cambió/);
   assert.doesNotMatch(html, /ob-detail-summary/);
-  assert.match(html, /🧾[\s\S]*🚗[\s\S]*💰[\s\S]*📍/);
+  assert.match(html, /#car"[\s\S]*#coins"[\s\S]*#map-pin"[\s\S]*#route"/);
   assert.doesNotMatch(html, /data-variant|Pendiente/);
   assert.match(html, /class="ob-cols"/);
   assert.match(html, /no tiene remito/);
@@ -139,7 +139,7 @@ test('el detalle se ordena en cinco áreas y esconde lo que el servicio no tiene
 
 test('en celular las áreas son acordeones', () => {
   assert.match(css, /\.ob-area > summary \{[^}]*min-height: 44px/);
-  assert.match(css, /\.ob-detail-areas \.ob-detail-body \{ display: grid; gap: 0;/);
+  assert.match(css, /\.ob-detail-areas \.ob-detail-body \{ display: grid; grid-auto-rows: max-content;/);
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*#screen-facturacion \.ob-detail\.is-entering/);
 });
 
@@ -152,4 +152,47 @@ test('el detalle pide la v5 (con recorrido) y cae a la v4 si la base no la tiene
   assert.match(sql, /get_operator_billing_service_detail_v4\(p_service_id\)/);
   assert.match(sql, /'administracion','facturacion','supervision'/);
   assert.doesNotMatch(sql, /drop function|alter table/i);
+});
+
+function loadWithMap() {
+  const window = { matchMedia: () => ({ matches: false, addEventListener() {} }) };
+  const ctx = { window, document: { readyState: 'loading', addEventListener() {}, documentElement: { dataset: {} } }, console, Intl, URL, CSS: { escape: s => s } };
+  for (const file of ['service-route-map.js', 'operator-billing.js']) vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx);
+  return { B: window.OperatorBilling, SRM: window.ServiceRouteMap };
+}
+const at = (lat, lng) => ({ lat, lng });
+
+test('el trazado guardado se corta en base → origen → destino → base aunque pase dos veces por el origen', () => {
+  const { B, SRM } = loadWithMap();
+  const base = at(-37, -57), origin = at(-37.1, -57), destination = at(-37.12, -57);
+  const path = [base, at(-37.05, -57), origin, at(-37.11, -57), destination, at(-37.11, -57), origin, at(-37.05, -57), base];
+  const m = (a, b) => ({ distanceMeters: SRM.distance(a, b) });
+  const cut = B._test.cutRoute(path, { origin, destination }, [m(base, origin), m(origin, destination), m(destination, base)], SRM);
+  assert.deepEqual([...cut].map(p => p.length), [3, 3, 5]);
+  assert.equal(cut[1][0].lat, origin.lat);
+  assert.equal(cut[1].at(-1).lat, destination.lat);
+  // Si no vuelve a la base (enganchado, activado) no se inventan tramos.
+  assert.equal(B._test.cutRoute(path.slice(0, 5), { origin, destination }, [], SRM), null);
+});
+
+test('cambiar base sólo se ofrece cuando los km salen de la vuelta completa', () => {
+  const { B } = loadWithMap();
+  const service = { origin_lat: -37, origin_lng: -57, destination_lat: -37.1, destination_lng: -57 };
+  const mode = 'base_origin_destination_base', blocker = B._test.baseBlocker;
+  assert.equal(blocker({ service, mode }), '');
+  assert.match(blocker({ service, mode: 'manual' }), /no se calculan/);
+  assert.match(blocker({ service: { ...service, driver_activated: true }, mode }), /activado/);
+  assert.match(blocker({ service, mode, chain: { next: {} } }), /enganchado/);
+  assert.match(blocker({ service, mode, relay: {} }), /relevo/);
+  assert.match(blocker({ service: { ...service, origin_lat: null }, mode }), /coordenadas/);
+});
+
+test('la base se guarda recién al confirmar, con la corrección administrativa auditada', () => {
+  const pick = billing.split('async function pickBase(')[1].split('async function saveBase(')[0];
+  assert.doesNotMatch(pick, /update_operator|set_operator/);
+  const save = billing.split('async function saveBase(')[1].split('/* Cada render')[0];
+  assert.match(save, /update_operator_billing_service_v2_km_v1/);
+  assert.match(save, /p_reason: `Cambio de base desde Facturación/);
+  assert.match(save, /!canCorrect\(\)/);
+  assert.match(billing, /canCorrect\(\) \? `<button class="ob-pill" type="button" data-ob="base-edit"/);
 });

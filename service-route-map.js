@@ -251,5 +251,5 @@ function selectToll(view,id){
   const detail=modal.querySelector('#srm-toll-detail');detail.hidden=false;detail.innerHTML=`<button type="button" data-srm-detail-close aria-label="Cerrar detalle de peaje">${icon('x')}</button><b>${esc(r.code+' · '+r.name)}</b><em>${tollLabel(r)}${r.excluded?' · Excluido':''}</em><small>${esc([r.direction,r.payer].filter(Boolean).join(' · '))}</small><strong>${esc(r.kind==='route'?'Sin cargo agregado':money(r))}</strong><small>${r.point?'Ubicación del catálogo. Cercanía a la ruta no confirma pasada ni sentido de cobro.':'Sin ubicación exacta: no se coloca un marcador.'}</small>`;
   // No auto-pan: selecting a toll never hides the rest of the billing circuit.
 }
-window.ServiceRouteMap={open,close,loadSdk,mapStyle,coordinate,decode,_test:{coordinate,planFor,decode,splitPath,tollsFor,routeTolls,canEdit}};
+window.ServiceRouteMap={open,close,loadSdk,mapStyle,coordinate,decode,splitPath,distance,_test:{coordinate,planFor,decode,splitPath,tollsFor,routeTolls,canEdit}};
 })();
