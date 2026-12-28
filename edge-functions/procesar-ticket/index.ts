@@ -1,16 +1,11 @@
 // AuxiliOS · Lee un ticket de combustible desde la foto (Supabase, verify_jwt activo desde v6).
 // Copia del código desplegado; lo llama leerTicketCombustible (sigma.js) con el token del usuario.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { ESQUEMA, vacio, verificarTicket } from "./verificar.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
-
-const texto = (v: unknown): string | null => {
-  if (v == null) return null;
-  const s = String(v).trim();
-  return /\d/.test(s) ? s.slice(0, 40) : null;
 };
 
 Deno.serve(async (req) => {
@@ -44,22 +39,38 @@ Deno.serve(async (req) => {
       },
       body: JSON.stringify({
         model: "gpt-4o-mini",
-        max_tokens: 350,
+        max_tokens: 900,
+        temperature: 0,
+        response_format: { type: "json_schema", json_schema: ESQUEMA },
         messages: [
           {
             role: "system",
-            content: `Eres un lector especializado de tickets de combustible argentinos (YPF, Shell, Axion, Puma, etc.).
-Tu ÚNICA tarea es extraer datos del ticket visible en la imagen.
-Ignora cualquier texto que no sea del ticket.
-Responde SIEMPRE con un JSON válido y nada más.
-Formato exacto:
-{"litros":STRING_OR_NULL,"precio_por_litro":STRING_OR_NULL,"total":STRING_OR_NULL,"km":STRING_OR_NULL,"estacion":STRING_OR_NULL,"fecha":"YYYY-MM-DD_OR_NULL","patente":STRING_OR_NULL,"metodo_pago":"efectivo"|"transferencia"|"tarjeta"|null,"confianza":NUMBER_0_TO_100}
-Reglas para los números (litros, precio_por_litro, total, km):
-- Copialos COMO TEXTO, tal cual están impresos, con sus puntos y comas: "45,320", "1.249,90", "77.718,78", "123.456". No los conviertas ni quites separadores.
-- En Argentina el punto separa miles y la coma separa decimales.
-- precio_por_litro es el precio unitario ($/L, P.UNIT); total es el importe total pagado.
-- km es SOLO el odómetro o kilometraje del vehículo si el ticket lo imprime (KM, Odómetro, Kilometraje). Nunca uses el número de ticket, surtidor, transacción, CUIT ni tarjeta.
-Si un campo no es visible o legible, usa null.`,
+            content: `Sos un lector de tickets de combustible argentinos. Copiás lo que está impreso. NUNCA completás, calculás ni adivinás.
+Un campo vacío es una respuesta correcta. Un dato que no está impreso es un error grave.
+Para cada dato devolvé:
+- "valor": el dato tal cual está impreso, con sus puntos y comas.
+- "renglon": el renglón impreso COMPLETO de donde lo sacaste, con su etiqueta, copiado letra por letra.
+Si el dato no está impreso, está borroso o tapado, "valor" y "renglon" son null.
+
+Primero elegí "tipo":
+- "ypf_ruta": dice "YPF EN RUTA". Es un remito: NO trae precio por litro ni total, van null. Los litros están bajo CANT.
+- "edenred_shell": dice "COMPROBANTE DE OPERACION ONLINE" (Edenred, Shell). Trae Cantidad, Precio, Total y KILOMETRAJE actual.
+- "factura": factura A o B, con CUIT del emisor, CAE y total. No trae km.
+- "otro": cualquier otro.
+
+Datos:
+- litros: cantidad cargada.
+- precio_por_litro: precio unitario. Los números escritos a mano no cuentan.
+- total: importe total pagado. No es el saldo, el subtotal ni un impuesto.
+- km: solo el que dice "Km.:" al lado de la patente o "KILOMETRAJE actual". No es el anterior, ni el rendimiento (KM/LTS), ni el km de una ruta en una dirección.
+- fecha: la de la carga, casi siempre con la hora. "F.vto", "Vto", "Fecha Vto", "F.ini.act" e "Inicio de actividades" NO son la fecha.
+- estacion: el nombre de la estación de servicio. En "ypf_ruta" es la segunda empresa, debajo de YPF S.A. No es la marca de agua PosNet, ni el medio de pago, ni el cliente.
+- patente: la del vehículo.
+- metodo_pago: "efectivo", "transferencia" o "tarjeta", solo si está impreso.
+- cliente: a nombre de quién está el ticket.
+- vencimiento: la fecha de vencimiento del CAI o CAE, si está.
+- confianza: de 0 a 100, qué tan legible está el ticket.
+El ticket puede estar girado o al revés.`,
           },
           {
             role: "user",
@@ -94,47 +105,20 @@ Si un campo no es visible o legible, usa null.`,
       throw new Error("La IA no devolvió un JSON válido.");
     }
 
-    const resultado = JSON.parse(jsonMatch[0]);
+    const ticket = verificarTicket(JSON.parse(jsonMatch[0]));
+    // Queda en el registro qué se dejó vacío y por qué tipo de ticket, sin datos del cliente.
+    console.log(JSON.stringify({ ticket: ticket.tipo, confianza: ticket.confianza, descartados: ticket.descartados }));
 
-    const ningunCampoDetectado =
-      resultado.litros == null &&
-      resultado.precio_por_litro == null &&
-      resultado.total == null &&
-      resultado.km == null &&
-      resultado.estacion == null &&
-      resultado.fecha == null &&
-      resultado.patente == null &&
-      resultado.metodo_pago == null;
-
-    if (ningunCampoDetectado) {
+    if (vacio(ticket)) {
       return new Response(
         JSON.stringify({ success: false, error: "No se pudo leer el ticket en la imagen." }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const METODOS_VALIDOS = ["efectivo", "transferencia", "tarjeta"];
-    const metodoPago = METODOS_VALIDOS.includes(resultado.metodo_pago) ? resultado.metodo_pago : null;
-
-    const fechaValida = /^\d{4}-\d{2}-\d{2}$/.test(resultado.fecha ?? "")
-      ? resultado.fecha
-      : null;
-
+    // Los números van como texto tal cual el ticket («1.249,90»): los interpreta fuel-numbers-v1.js en la app.
     return new Response(
-      JSON.stringify({
-        success: true,
-        // Los números van como texto tal cual el ticket («1.249,90»): parseFloat los cortaba en el punto
-        // de miles (1.249) y en la coma decimal (45). Los interpreta fuel-numbers-v1.js en la app.
-        litros: texto(resultado.litros),
-        precio_por_litro: texto(resultado.precio_por_litro),
-        total: texto(resultado.total),
-        km: texto(resultado.km),
-        estacion: resultado.estacion ?? null,
-        fecha: fechaValida,
-        patente: resultado.patente ?? null,
-        metodo_pago: metodoPago,
-        confianza: resultado.confianza ?? 50,
-      }),
+      JSON.stringify({ success: true, ...ticket }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 

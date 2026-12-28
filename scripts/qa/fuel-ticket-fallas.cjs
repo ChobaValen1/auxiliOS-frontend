@@ -23,6 +23,10 @@ const abrir=async(km,hora)=>{const cx=await b.newContext({viewport:{width:390,he
   openFuelModal()},km);return pg};
 const st=pg=>pg.evaluate(()=>st()),cap=(pg,n)=>pg.screenshot({path:out+'/'+n+'.png'});
 await Promise.all([
+ (async()=>{const pg=await abrir(212377);await pg.evaluate(()=>leer({tipo:'ypf_ruta',app_pago:'YPF Ruta',litros:'63.620',km:'2525',fecha:_fuelHoy(),estacion:'YPF · APASCO SA'}));
+  assert.equal(await pg.inputValue('#cb-litros'),'63,62');assert.equal(await pg.inputValue('#cb-precio'),'');assert.equal(await pg.inputValue('#cb-km'),'');
+  assert.deepEqual(await pg.evaluate(()=>[selectedPayMethod,selectedApp]),['app','YPF Ruta']);
+  assert.match(await pg.textContent('#cb-scan-status'),/no trae el precio/);await cap(pg,'7-ypf-en-ruta');console.log('ok ypf en ruta sin precio ni km')})(),
  (async()=>{const pg=await abrir(29856,'2026-12-18T01:30:00Z');assert.equal((await st(pg)).fecha,'2026-12-17');await cap(pg,'1-formulario');console.log('ok fecha argentina')})(),
  (async()=>{const pg=await abrir(29856);await pg.evaluate(()=>leer({litros:'57,16',precio_por_litro:'2.719',total:'155.418,04',km:'806.936',fecha:_fuelHoy(),estacion:'SHELL'}));
   assert.equal(await pg.inputValue('#cb-km'),'');await pg.fill('#cb-km','806936');await pg.click('#cb-efectivo');await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(4000);

@@ -96,7 +96,26 @@ test('fecha leída: pasada se acepta, futura se descarta y se pide',async()=>{
 test('un km imposible leído del ticket no se carga en el campo',async()=>{
   const r=lector(respuesta({litros:'50',km:'2739'}),{_truckActual:{truck_id:6,current_km:212377}});
   await r.c.leerTicketCombustible({files:[foto()],value:'x'});assert.equal(r.get('cb-km').value,'');
-  assert.match(r.get('cb-scan-status').textContent,/Falta el km del tablero/);
+  assert.match(r.get('cb-scan-status').textContent,/Falta completar .*km del tablero/);
+});
+
+test('lo que el ticket no trae queda vacío y se pide por su nombre',async()=>{
+  const r=lector(respuesta({tipo:'ypf_ruta',litros:'63.620',km:'25666'}),{_truckActual:{truck_id:6,current_km:212377}});
+  await r.c.leerTicketCombustible({files:[foto()],value:'x'});
+  assert.equal(r.get('cb-litros').value,'63,62');assert.equal(r.get('cb-precio').value,'');assert.equal(r.get('cb-km').value,'');
+  assert.match(r.get('cb-scan-status').textContent,/25\.666 km y no coincide.*no trae el precio.*Falta completar el precio por litro y el km del tablero/);
+});
+
+test('un segundo ticket borra lo que completó el primero, no lo que escribió el chofer',async()=>{
+  let n=0;const r=lector(async()=>(await respuesta(n++?{tipo:'ypf_ruta',litros:'30'}:{litros:'50',precio_por_litro:'2.700',estacion:'SHELL 1'})()));
+  await r.c.leerTicketCombustible({files:[foto()],value:'x'});assert.equal(r.get('cb-precio').value,'2.700');
+  r.get('cb-estacion').value='La de siempre';await r.c.leerTicketCombustible({files:[foto()],value:'x'});
+  assert.equal(r.get('cb-litros').value,'30');assert.equal(r.get('cb-precio').value,'');assert.equal(r.get('cb-estacion').value,'La de siempre');
+});
+
+test('factura: el precio es lo pagado dividido los litros',async()=>{
+  const r=lector(respuesta({tipo:'factura',litros:'45,7471',precio_por_litro:'1828,0583',total:'117003,80'}));
+  await r.c.leerTicketCombustible({files:[foto()],value:'x'});assert.equal(r.get('cb-precio').value,'2.557,62');
 });
 
 test('si la red falla, la carga y la foto pasan a la cola con la misma clave',async()=>{

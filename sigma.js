@@ -5041,15 +5041,23 @@ async function leerTicketCombustible(input) {
     }
 
     const N = window.AuxFuelNumbers;
-    const set = (id, val) => { if (val != null && val !== '') { const el = document.getElementById(id); if (el) el.value = val; } };
+    // Lo que completó una lectura anterior y nadie tocó se borra: no es de este ticket.
+    const antes = window._fuelLeidos || {}, leidos = window._fuelLeidos = {};
+    Object.keys(antes).forEach(id => { const el = document.getElementById(id); if (el && el.value === antes[id]) el.value = ''; });
+    const set = (id, val) => { if (val != null && val !== '') { const el = document.getElementById(id); if (el) { el.value = val; leidos[id] = val; } } };
     // La lectura puede traer texto («1.234,50») o números (1234.5); se concilian con el total del ticket.
     const c = N.conciliar({ litros: d.litros, precio: d.precio_por_litro, total: d.total });
+    // En la factura A el precio impreso es sin impuestos: el que vale es lo pagado ÷ litros.
+    const porTotal = d.tipo === 'factura' && c.litros > 0 && c.total > 0 ? Math.round(c.total / c.litros * 100) / 100 : null;
+    const precioCalculado = porTotal != null && !N.revisarPrecio(porTotal).error && (c.precio == null || Math.abs(c.precio - porTotal) / porTotal > 0.005);
+    if (precioCalculado) Object.assign(c, { precio: porTotal, consistente: true, corregidos: [] });
     const km = N.km(d.km);
     set('cb-litros', c.litros != null ? N.texto(c.litros, 3) : null);
     set('cb-precio', c.precio != null ? N.texto(c.precio, 2, true) : null);
-    // Un km imposible para este camión suele ser otro número del ticket: no se carga.
+    // El km del ticket lo tipea el playero («1234», «987898»): sólo se carga si sigue al último del camión.
     const odo = N.revisarOdometro(km, _truckActual?.current_km);
-    const kmSirve = km != null && !odo.error && !odo.bloquea;
+    const ultimoKm = Number(_truckActual?.current_km) || 0;
+    const kmSirve = km != null && !odo.error && (!ultimoKm || (km >= ultimoKm && km <= ultimoKm + 3000));
     set('cb-km', kmSirve ? N.miles(km) : null);
     set('cb-estacion', d.estacion);
     // La fecha leída vale si no es futura ni tiene más de 60 días (año mal leído). Si no, se pide.
@@ -5064,7 +5072,12 @@ async function leerTicketCombustible(input) {
     }
     calcCombTotal();
 
-    if (d.metodo_pago) {
+    if (d.app_pago) {
+      // El remito «YPF en Ruta» y el comprobante de Shell Flota se pagan siempre con su app.
+      selectPayBtn('cb', 'app');
+      const app = [...document.querySelectorAll('.app-btn2')].find(b => b.textContent.trim() === d.app_pago);
+      if (app) selectAppBtn(app, d.app_pago);
+    } else if (d.metodo_pago) {
       const metodos = { efectivo:'efectivo', transferencia:'transferencia', tarjeta:'transferencia' };
       const m = metodos[d.metodo_pago] || null;
       if (m) selectPayBtn('cb', m);
@@ -5091,10 +5104,14 @@ async function leerTicketCombustible(input) {
     ].filter(Boolean);
     if (c.consistente === false) avisos.push(`Litros × precio no da el total del ticket ($${N.texto(c.total, 2)}). Revisá los números.`);
     else if (c.corregidos.length) avisos.push(`Ajustamos ${c.corregidos.join(' y ')} para que litros × precio dé el total del ticket.`);
-    if (kmSirve && odo.aviso) avisos.push(odo.aviso);
-    const dudoso = avisos.length > 0 || (d.confianza != null && Number(d.confianza) < 60);
+    if (precioCalculado) avisos.push('El precio es el total de la factura dividido los litros.');
+    if (km != null && !kmSirve) avisos.push(`El ticket dice ${N.miles(km)} km y no coincide con el camión.`);
+    // Lo que el ticket no trae queda vacío y se pide por su nombre.
+    const faltan = [c.litros == null && 'los litros', c.precio == null && 'el precio por litro', !kmSirve && 'el km del tablero'].filter(Boolean);
+    const falta = faltan.length ? `${d.tipo === 'ypf_ruta' && c.precio == null ? 'El ticket de YPF en Ruta no trae el precio. ' : ''}Falta completar ${faltan.join(', ').replace(/, ([^,]*)$/, ' y $1')}. ` : '';
+    const dudoso = avisos.length > 0 || c.litros == null || c.precio == null || (d.confianza != null && Number(d.confianza) < 60);
     mostrar(
-      (leido.length ? `Leído: ${leido.join(' · ')}. ` : '') + (avisos.length ? avisos.join(' ') + ' ' : '') + (kmSirve ? '' : 'Falta el km del tablero. ') + 'Revisá y corregí los campos antes de guardar.',
+      (leido.length ? `Leído: ${leido.join(' · ')}. ` : '') + (avisos.length ? avisos.join(' ') + ' ' : '') + falta + 'Revisá y corregí los campos antes de guardar.',
       dudoso ? 'var(--amber)' : 'var(--green)', dudoso ? 'var(--amber-lo)' : 'rgba(52,199,89,0.1)'
     );
   } catch (err) {
