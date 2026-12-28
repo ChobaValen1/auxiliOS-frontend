@@ -5257,6 +5257,8 @@ async function guardarCombustible() {
     closeModal('modal-combustible');
     selectedPayMethod = ''; selectedApp = '';
   };
+  // El cierre animado de la carga (carga-movimiento-v1.js); si no está, el aviso común.
+  const avisarGuardada = (...a) => (window.AuxCargaMovimiento?.exito || operationFeedback)(...a);
   _setFuelBusy('save');
   try {
   datos.log_id = await _resolverLogIdLocal(datos.log_id);
@@ -5270,7 +5272,7 @@ async function guardarCombustible() {
       blobs: { ticket: ticket },
       dependeDe: _logIdEsTemporal(datos.log_id) ? datos.log_id : null
     });
-    operationFeedback('Carga guardada', 'La carga y el ticket se sincronizan al recuperar conexión.', 'success', 2400);
+    avisarGuardada('Carga guardada', 'La carga y el ticket se sincronizan al recuperar conexión.', 'success', 2400);
     cerrarOk();
     return;
   }
@@ -5279,7 +5281,7 @@ async function guardarCombustible() {
   // created_at_device identifica la carga y la cola busca si ya quedó registrada.
   const aLaCola = async () => {
     await obAdd({ tipo: 'fuel', payload: { ...datos, ticket_name: ticket.name || 'ticket.jpg' }, blobs: { ticket } });
-    operationFeedback('Carga guardada', 'Hay poca señal: se termina de subir sola. No la cargues de nuevo.', 'success', 3000);
+    avisarGuardada('Carga guardada', 'Hay poca señal: se termina de subir sola. No la cargues de nuevo.', 'success', 3000);
     cerrarOk();
   };
   const resultado = await registrarCombustible(datos, { limiteMs: 20000 });
@@ -5296,7 +5298,7 @@ async function guardarCombustible() {
     await aLaCola();
     return;
   }
-  operationFeedback('Carga registrada', `${N.texto(litros, 3)} litros guardados con el ticket.`, 'success', 2200);
+  avisarGuardada('Carga registrada', `${N.texto(litros, 3)} litros guardados con el ticket.`, 'success', 2200);
   cerrarOk();
   cargarScreenCamion();
   } catch (error) {

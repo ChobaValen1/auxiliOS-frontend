@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var CAMPOS = ['cb-fecha', 'cb-litros', 'cb-precio', 'cb-km'];
-  var actual = 'escanear', pasos = [], metodo = '', app = '', pintando = false;
+  var actual = 'escanear', pasos = [], metodo = '', app = '', pintando = false, totalAntes = '$0';
   var doc = root.document, $ = function (id) { return doc.getElementById(id); };
   var valor = function (id) { return String(($(id) || {}).value || '').trim(); };
 
@@ -54,7 +54,8 @@
   }
 
   function ir(paso, sentido) {
-    var modal = $('modal-combustible'), antes = actual;
+    var modal = $('modal-combustible'), antes = actual, M = root.AuxCargaMovimiento;
+    var previa = M && antes !== paso ? M.foto(antes) : null;
     actual = paso;
     modal.setAttribute('data-paso', paso);
     modal.classList.toggle('cc-leido', !!root._fuelLectura); // lo que falta ya lo pregunta cada paso
@@ -71,20 +72,13 @@
     if (antes === paso) return;
     if (typeof _modalError === 'function') _modalError('cb-error', '');
     modal.querySelector('.modal-body').scrollTop = 0;
-    mover(paso, sentido || 1);
+    var espera = M && modal.classList.contains('open') ? M.paso(previa, paso, sentido || 1) : 0;
     var campo = CAMPOS.indexOf(paso) >= 0 && paso !== 'cb-fecha' && $(paso);
-    if (campo) { try { campo.focus({ preventScroll: true }); } catch (e) { /* no crítico */ } }
+    if (!campo) return;
+    // Con un toque el foco va ya (el iPhone sólo abre el teclado así); después de leer, cuando la foto deja ver el campo.
+    var enfocar = function () { if (actual === paso) { try { campo.focus({ preventScroll: true }); } catch (e) { /* no crítico */ } } };
+    if (espera > 300) setTimeout(enfocar, espera); else enfocar();
   }
-  function mover(paso, sentido) {
-    if (!root.matchMedia || root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var partes = paso === 'resumen' ? '.fuel-total, #cb-scan-btn, .fuel-ficha, .fuel-pay' : '.cc-pregunta, .fuel-ficha, .fuel-total, .fuel-pay, #cb-app-select';
-    var x = paso === 'resumen' ? 'translateY(18px)' : 'translateX(' + 28 * sentido + 'px)', orden = 0;
-    $('modal-combustible').querySelectorAll(partes).forEach(function (el) {
-      if (!el.offsetParent || !el.animate) return;
-      el.animate([{ opacity: 0, transform: x }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 45 * orden++, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'backwards' });
-    });
-  }
-
   function siguiente() {
     var i = pasos.indexOf(actual);
     if (i < 0) return;
@@ -93,6 +87,7 @@
       : revisar(actual, valor(actual), root.AuxFuelNumbers, _truckActual && _truckActual.current_km, _fuelHoy());
     if (error && !(error.confirmar && _fuelKmConfirmado === error.confirmar)) {
       _modalError('cb-error', error.msg, { fijo: true });
+      if (root.AuxCargaMovimiento) root.AuxCargaMovimiento.error(actual);
       if (error.confirmar) { _fuelKmConfirmado = error.confirmar; $('cb-siguiente').textContent = 'Está bien, seguir'; }
       return;
     }
@@ -115,14 +110,16 @@
   /* Pone la pantalla al día con lo cargado: tamaño de los números, centavos y el paso que toca. */
   function pintar() {
     var modal = doc && $('modal-combustible');
-    if (!modal || !modal.querySelectorAll) return;
+    if (!modal || !modal.querySelectorAll || modal.classList.contains('cm-cerrando')) return; // ya se guardó: se está yendo
     ['cb-litros', 'cb-precio', 'cb-km'].forEach(function (id) {
       var el = $(id); if (el) el.style.setProperty('--n', Math.max((el.value || el.placeholder).length, 1));
     });
-    var total = $('cb-total'), partes = total.textContent.split(',');
+    var total = $('cb-total'), texto = total.textContent, partes = texto.split(',');
     total.innerHTML = ''; total.append(partes[0]);
     if (partes[1]) { var c = doc.createElement('small'); c.textContent = ',' + partes[1]; total.append(c); }
     modal.classList.toggle('cc-sin-total', !/[1-9]/.test(total.textContent));
+    if (root.AuxCargaMovimiento && totalAntes !== texto) root.AuxCargaMovimiento.cifras(total, totalAntes);
+    totalAntes = texto;
     if (pintando) return;
     pintando = true;
     try {

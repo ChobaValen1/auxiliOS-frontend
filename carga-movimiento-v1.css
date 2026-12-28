@@ -1,0 +1,64 @@
+/* AuxiliOS · Movimiento de la carga de combustible (carga-movimiento-v1.js). */
+#modal-combustible.modal-backdrop .modal-box { position: relative; }
+.cm-capa { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.cm-capa > * { position: absolute; margin: 0 !important; }
+.cm-foto { overflow: hidden; border-radius: 28px; background: #0a0b0d center / cover no-repeat; }
+.cm-foto::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 20%, rgba(6, 7, 10, .78)); }
+.cm-titulo { color: var(--ax-text); font: 600 29px/1.14 var(--ax-font); letter-spacing: -.03em; }
+.cm-fichas { position: absolute; left: 18px; right: 18px; bottom: 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.cm-ficha { max-width: 100%; overflow: hidden; padding: 11px 17px 11px 38px; border-radius: 20px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23178a47' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") 13px center / 18px no-repeat; color: #14161c; font: 600 17px/1.15 var(--ax-font); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.cm-cifra { display: inline-block; font: inherit; white-space: pre; }
+.cm-brillo { position: absolute; inset: 0 auto 0 0; width: 34%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .5), transparent); pointer-events: none; }
+#modal-combustible.modal-backdrop .modal-footer .btn-primary { position: relative; overflow: hidden; }
+
+#modal-combustible.modal-backdrop #cb-save-status:not(:empty) { margin-bottom: 10px; color: var(--ax-text-2); font-size: 14.5px; text-align: center; }
+
+/* Cierre */
+#modal-combustible.modal-backdrop.cm-cerrando { display: flex !important; visibility: visible !important; opacity: 1 !important; pointer-events: none; }
+#cm-exito { position: fixed; inset: 0; z-index: 200002; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; overflow: hidden; background: var(--ax-bg); text-align: center; }
+.cm-escena { position: relative; margin-bottom: 44px; }
+.cm-papel { display: flex; flex-direction: column; gap: 6px; width: 244px; padding: 30px 26px 40px; background: linear-gradient(#fdfbf6, #ece7db); color: #1c1a16; text-align: left; transform: rotate(-3deg); font-family: var(--ax-font); font-variant-numeric: tabular-nums; -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, radial-gradient(circle at 8px 0, #000 7.5px, #0000 8px) bottom left / 16px 9px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 8px) no-repeat, radial-gradient(circle at 8px 0, #000 7.5px, #0000 8px) bottom left / 16px 9px repeat-x; }
+.cm-dominio { font-size: 21px; font-weight: 650; letter-spacing: -.01em; }
+.cm-linea { color: #79725f; font-size: 16px; }
+.cm-corte { margin: 14px 0 10px; border-top: 2px dashed #cbc4b2; }
+.cm-monto { font-size: 32px; font-weight: 650; line-height: 1.1; letter-spacing: -.03em; }
+.cm-sello { position: absolute; right: -22px; top: -24px; display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; background: var(--ax-accent); color: var(--ax-accent-fg); }
+.cm-sello svg { width: 40px; height: 40px; }
+.cm-sello path { stroke-dasharray: 1; }
+.cm-hecho { color: var(--ax-text); font: 600 29px/1.15 var(--ax-font); letter-spacing: -.03em; }
+.cm-detalle { max-width: 30ch; margin-top: 10px; color: var(--ax-text-2); font: 400 16px/1.4 var(--ax-font); }
+
+#modal-combustible.modal-backdrop[data-paso="escanear"] .modal-body[aria-busy="true"] .fuel-status { display: none !important; }
+
+/* Lectura: el visor se cierra sobre la foto y la luz baja, igual que al escanear */
+#modal-combustible.modal-backdrop[data-paso="leyendo"] .cc-papel { position: absolute; inset: 22px; display: block; border-radius: 18px; --c: var(--ax-accent); background: conic-gradient(var(--c) 0 0) top left / 44px 44px no-repeat, conic-gradient(var(--c) 0 0) top right / 44px 44px no-repeat, conic-gradient(var(--c) 0 0) bottom left / 44px 44px no-repeat, conic-gradient(var(--c) 0 0) bottom right / 44px 44px no-repeat; padding: 3px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+#modal-combustible.modal-backdrop[data-paso="leyendo"] .cc-papel i { display: none; }
+#modal-combustible.modal-backdrop[data-paso="leyendo"] #cb-scan-btn > span:first-child::before { background: rgba(8, 9, 12, .22); }
+#modal-combustible.modal-backdrop[data-paso="leyendo"] #cb-scan-btn.is-leyendo > span:first-child::after { inset: 0 0 auto; width: 100%; height: 38%; background: linear-gradient(transparent, rgba(245, 166, 35, .34) 96%, #ffe0a6 97.5% 99%, transparent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  #modal-combustible.modal-backdrop[data-paso="leyendo"] #cb-scan-btn.is-leyendo > span:first-child::after { animation: cm-baja 1.4s cubic-bezier(.35, .1, .6, .9) infinite; transform: translateY(-100%); }
+  @keyframes cm-baja { to { transform: translateY(265%); } }
+  #modal-combustible.modal-backdrop[data-paso="leyendo"] .cc-papel { animation: cm-enfoca .7s cubic-bezier(.16, 1, .3, 1) backwards; }
+  @keyframes cm-enfoca { from { opacity: 0; transform: scale(1.14); } }
+
+  /* El ticket se imprime al abrir y queda flotando */
+  #modal-combustible.modal-backdrop[data-paso="escanear"].open .cc-papel { animation: cm-imprime .95s cubic-bezier(.16, 1, .3, 1) .12s backwards, cm-flota 5s ease-in-out 1.1s infinite; }
+  @keyframes cm-imprime { from { opacity: 0; transform: translateY(-46px) rotate(5deg) scale(.92); } }
+  @keyframes cm-flota { 50% { transform: translateY(-9px) rotate(-1.5deg); } }
+  #modal-combustible.modal-backdrop[data-paso="escanear"].open .cc-papel i { transform-origin: left; animation: cm-linea .5s cubic-bezier(.16, 1, .3, 1) calc(.45s + var(--k, 0) * 90ms) backwards; }
+  #modal-combustible.modal-backdrop .cc-papel i:nth-child(2) { --k: 1; } #modal-combustible.modal-backdrop .cc-papel i:nth-child(3) { --k: 2; } #modal-combustible.modal-backdrop .cc-papel i:nth-child(4) { --k: 3; } #modal-combustible.modal-backdrop .cc-papel i:nth-child(5) { --k: 5; transform-origin: right !important; }
+  @keyframes cm-linea { from { transform: scaleX(0); } }
+
+  /* Respuesta al toque */
+  #modal-combustible.modal-backdrop :is(.modal-footer .btn-primary, .fuel-pay button, .app-btn2, .cc-atras, .modal-close, #cb-scan-btn) { transition: transform .22s cubic-bezier(.34, 1.45, .64, 1), background-color var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
+  #modal-combustible.modal-backdrop :is(.modal-footer .btn-primary, .fuel-pay button, .app-btn2, .cc-atras, .modal-close):active { transform: scale(.955); }
+  #modal-combustible.modal-backdrop .fuel-pay button[aria-pressed="true"] .fuel-icon { animation: cm-elige .42s cubic-bezier(.34, 1.45, .64, 1); }
+  @keyframes cm-elige { from { transform: scale(.6) rotate(-10deg); } }
+  #modal-combustible.modal-backdrop .cc-avance i.on:not(:has(+ i.on)) { transform-origin: left; animation: cm-linea .5s cubic-bezier(.16, 1, .3, 1); }
+
+  /* Guardando: la luz del escaneo recorre el botón */
+  #modal-combustible.modal-backdrop:has(.modal-body[aria-busy="true"])[data-paso="resumen"] #btn-guardar-combustible { opacity: 1; }
+  #modal-combustible.modal-backdrop:has(.modal-body[aria-busy="true"])[data-paso="resumen"] #btn-guardar-combustible::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); animation: cm-guarda 1.1s cubic-bezier(.45, 0, .3, 1) infinite; }
+  @keyframes cm-guarda { from { transform: translateX(-110%); } to { transform: translateX(270%); } }
+}

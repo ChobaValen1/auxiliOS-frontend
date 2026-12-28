@@ -17,7 +17,7 @@ test('jornada y combustible muestran confirmaciones válidas e inválidas',()=>{
   assert.match(js,/operationFeedback\('Jornada iniciada'/);
   assert.match(js,/operationFeedback\('Jornada en curso'/);
   assert.match(js,/operationFeedback\('Revisá los datos', msg, 'error', 2800\)/);
-  assert.match(js,/operationFeedback\('Carga registrada'/);
+  assert.match(js,/avisarGuardada\('Carga registrada'/);
   // El error de combustible queda fijo dentro del formulario, sin cartel que tape el botón Guardar.
   assert.match(js,/_modalError\('cb-error', resultado\.errorMsg \|\| 'No se pudo registrar la carga de combustible\.', \{ fijo: true \}\)/);
   assert.doesNotMatch(js,/toast\(`\$\{litros\}L registrados correctamente`/);
