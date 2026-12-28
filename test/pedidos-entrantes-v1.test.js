@@ -8,6 +8,8 @@ const P=require('../pedidos-entrantes-v1.js');
 const Sos=require('../extension-pedidos/sos-parser.js');
 const Asist=require('../extension-pedidos/asistmanager-parser.js');
 const SosC=require('../extension-pedidos/sos-completo.js');
+const Claims=require('../extension-pedidos/claims-parser.js');
+const Wayla=require('../extension-pedidos/wayla-parser.js');
 const {unir}=require('../extension-pedidos/pedidos-comun.js');
 
 const SOS={patente:'EOB6XXX',vehiculo:'VOLKSWAGEN GOL 1.9 D',color:'AZUL',origen:'DIAGONAL 112 39',origen_localidad:'LA PLATA · PC1',destino_localidad:'TOLOSA · PN1',telefono:'221 555-0101',diagnostico:'GRUA',peaje:'Ida a cargo del cliente / Vuelta sin cargo.'};
@@ -42,9 +44,46 @@ test('la extensión sólo entra a los portales y a AuxiliOS, y no hace clics ni 
   assert.deepEqual(m.permissions,['storage']);
   assert.equal(m.host_permissions,undefined);
   for(const s of m.content_scripts)for(const u of s.matches)assert.doesNotMatch(u,/\/\/\*|<all_urls>/);
-  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-portal','asistmanager-parser'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
+  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-parser','claims-parser','wayla-parser','wayla-portal'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
   assert.doesNotMatch(read('extension-pedidos/sos-completo.js')+read('extension-pedidos/sos-portal.js'),/btnOpc|btnServicio|btnDemo|\.click\(|\.submit\(/,'no nombra ningún botón de SOS');
-  assert.doesNotMatch(read('extension-pedidos/asistmanager-portal.js'),/fetch\(/,'en AsistManager no se pide nada');
+  // Dos clics en total: el que selecciona un pedido en AsistManager y el que cambia de solapa en 24siete.
+  for(const [f,clic] of [['asistmanager-portal','celda.click()'],['claims-portal','a.click()']]){const s=read(`extension-pedidos/${f}.js`);assert.equal(s.split('.click(').length,2,f);assert.ok(s.includes(clic),f);assert.doesNotMatch(s,/fetch\(|\.submit\(|dispatchEvent|XMLHttpRequest/,f);}
+  assert.doesNotMatch(read('extension-pedidos/wayla-portal.js'),/fetch\(|location\.(reload|assign)/);
+});
+test('la descarga de AuxiliOS es la extensión tal cual, y la versión coincide',()=>{
+  const dir=path.join(__dirname,'..','extension-pedidos'),archivos=fs.readdirSync(dir),zip=fs.readFileSync(path.join(__dirname,'..','descargas','auxilios-extension.zip'));
+  assert.equal(zip.readUInt16LE(zip.length-12),archivos.length);
+  for(const f of archivos)assert.ok(zip.includes(fs.readFileSync(path.join(dir,f)))&&zip.includes(Buffer.from(f)),`${f}: rehacer con npm run extension`);
+  const X=require('../extension-instalar-v1.js');
+  assert.equal(X.VERSION,JSON.parse(read('extension-pedidos/manifest.json')).version);
+  assert.deepEqual([X.estado(undefined),X.estado(''),X.estado('0.5.9'),X.estado(X.VERSION),X.estado('0.10.0')],['falta','vieja','vieja','lista','lista']);
+  assert.equal(X.sirve('Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36'),true);
+  assert.equal(X.sirve('Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile Safari/537.36'),false);
+});
+test('24siete: una oferta no se carga hasta que la confirman, y las perdidas no aparecen',()=>{
+  const p=estado=>({order_id:'1',order_number:'56700',portal:'24SIETE',company_id:'c',first_seen_at:'2026-12-28T16:00:00Z',data:{estado,patente:'AB123CD',origen:'CALLE 8 776',destino:'CALLE 9 1'}});
+  assert.equal(P.estado(p('Pendiente cotizar')).label,'Para cotizar');
+  assert.equal(P.estado(p('Cotizada')).label,'Cotizado');
+  assert.equal(P.estado(p('Confirmada')).label,'Listo para cargar');
+  assert.equal(P.estado({...p('Confirmada'),company_id:null}).nota,'Falta crear la prestadora 24siete en AuxiliOS');
+  assert.deepEqual(['Perdida','Negativo','Confirmada'].map(e=>P.oferta(p(e))),['cerrada','cerrada','']);
+  assert.equal(Claims.fase('Pend confirmación'),'oferta');assert.equal(Claims.fase('Confirmada'),'confirmado');
+  assert.equal(Claims.fecha('28/12/2026 14:05'),'2026-12-28T14:05:00-03:00');
+  const ahora=Date.parse('2026-12-28T16:00:00Z');
+  assert.equal(P.alertas([{portal:'WAYLA',session_ok:true,last_read_at:'2026-12-27T16:00:00Z'}],ahora).length,0);
+  assert.equal(P.alertas([{portal:'WAYLA',session_ok:true,last_read_at:'2026-12-28T15:00:00Z'}],ahora).length,1);
+});
+test('Wayla: lee por títulos y no inventa',()=>{
+  const p=Wayla.pedido({orden:'#A-10234',creacion:'28/12/2026 14:05',origen:'Calle 7 850, La Plata, Buenos Aires',destino:'---',km:'12 km',tipodeasistencia:'Remolque',vehiculo:'Ford Ka (AB 123 CD)',estado:'Asignada'});
+  assert.deepEqual([p.numero,p.datos.patente,p.datos.vehiculo,p.datos.origen,p.datos.origen_localidad,p.datos.kms,'destino' in p.datos],['A-10234','AB123CD','Ford Ka','Calle 7 850','La Plata','12',false]);
+  assert.equal(Wayla.pedido({orden:'x'}),null);
+});
+test('dice qué quedó sin validar',()=>{
+  const d={company_id:'1',primary_concept_id:'2',origin_lat:-34,destination_lat:-35,billing_base_id:'3',estimated_distance_km:10};
+  assert.deepEqual(P.sinValidar({data:d}),[]);
+  assert.deepEqual(P.sinValidar({data:{...d,destination_lat:''}}),['la dirección de destino']);
+  assert.deepEqual(P.sinValidar({data:{...d,destination_lat:''},items:[{concept_id:'2',single_address:true}]}),[]);
+  assert.deepEqual(P.sinValidar({data:{...d,estimated_distance_km:0}}),['los kilómetros']);
 });
 
 const COMPLETO=[['SERVICIO: 20261227301381','h'],['- FECHA: 27/12/2026','h'],['Datos del cliente','t1'],['Titular:','a'],['PRUEBA ANA','b'],['Patente:','c'],['ABC1XXX','d'],['Marca:','e'],['PEUGEOT 207 COMPACT','f'],['Modelo:','g'],['2013','g2'],['Color:','i'],['Teléfono del cliente:','k'],['2215550101','l'],
@@ -157,13 +196,20 @@ create table public.companies(company_id uuid primary key default gen_random_uui
 create table public.operator_services(service_id uuid default gen_random_uuid(),company_id uuid,service_order_number text,status text default 'pending',created_at timestamptz default now());
 create table public.driver_service_intakes(intake_id uuid default gen_random_uuid(),linked_service_id uuid,created_at timestamptz default now());
 insert into public.companies(trade_name,legal_name) values('SOS','Sos'),('Cardinal','Cardinal');`;
-async function base(){const db=new PGlite();await db.exec(SETUP);for(const m of ['20261228170000_pedidos_entrantes_v1','20261228190000_pedidos_entrantes_v2','20261228200000_pedidos_entrantes_tomado_v1'])await db.exec(read(`migrations/${m}.sql`));
+async function base(){const db=new PGlite();await db.exec(SETUP);for(const m of ['20261228170000_pedidos_entrantes_v1','20261228190000_pedidos_entrantes_v2','20261228200000_pedidos_entrantes_tomado_v1','20261228210000_pedidos_entrantes_portales_v3'])await db.exec(read(`migrations/${m}.sql`));
   const como=r=>db.query(`select set_config('t.role',$1,false),set_config('t.uid','11111111-1111-1111-1111-111111111111',false)`,[r]);await como('operador');
   return{db,como,guardar:(o,p=[])=>db.query('select public.save_inbound_orders_v1($1,$2) r',[JSON.stringify(o),JSON.stringify(p)]),listar:async()=>(await db.query('select public.list_inbound_orders_v1() r')).rows[0].r};}
 test('SQL: un pedido de Cardinal se guarda con su empresa y sale al cargar el servicio',async()=>{
   const {db,guardar,listar}=await base();await guardar([Asist.pedido({...AM,...AMD})]);
   const o=(await listar()).orders[0];assert.equal(o.order_number,'4400001-1');assert.equal(o.data.tipo,'Vehículos / REMOLQUE');assert.ok(o.company_id);
   await db.query(`insert into public.operator_services(company_id,service_order_number) select company_id,'4400001-1' from public.companies where trade_name='Cardinal'`);assert.equal((await listar()).orders.length,0);
+});
+test('SQL: un portal con números en el nombre, con y sin la prestadora creada',async()=>{
+  const {db,guardar,listar}=await base(),p={portal:'24SIETE',numero:'56700',datos:{estado:'Confirmada'}};await guardar([p]);
+  let o=(await listar()).orders[0];assert.equal(o.portal,'24SIETE');assert.equal(o.company_id,null);assert.equal(o.loaded_in,null);
+  await db.query(`insert into public.companies(company_id,trade_name) values('99999999-9999-9999-9999-999999999999','24 Siete')`);
+  o=(await listar()).orders[0];assert.equal(o.company_id,'99999999-9999-9999-9999-999999999999');
+  await db.query(`insert into public.operator_services(company_id,service_order_number) values('99999999-9999-9999-9999-999999999999','56700')`);assert.equal((await listar()).orders.length,0);
 });
 test('SQL: avisa si el número está cargado en otra prestadora y reconoce el -1 sin guion',async()=>{
   const {db,guardar,listar}=await base();await guardar([ped({estado:'ASIGNADO',kms:'12'}),Asist.pedido(AM)]);

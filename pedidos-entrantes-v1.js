@@ -15,7 +15,7 @@
   const puedeCargar = () => ['administracion', 'operador'].includes(rol());
   const puedeVer = () => puedeCargar() || rol() === 'supervision';
   const avisar = (m, t) => typeof global.toast === 'function' ? global.toast(m, t || 'info') : undefined;
-  const E = { pedidos: [], portales: [], vias: {}, ahora: 0, activo: true, leido: false, cargando: false, vistos: null, tomados: {}, sinTomar: false };
+  const E = { pedidos: [], portales: [], vias: {}, ahora: 0, activo: true, leido: false, cargando: false, vistos: null, tomados: {}, sinTomar: false, version: '', traido: '' };
   const VENTANA = Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join('');
   const VIEJA = 5 * 60000;
   /* Espera desde que la prestadora lo derivó: ámbar a los 15 min, rojo a los 30. */
@@ -27,7 +27,15 @@
   /* El portal viaja en mayúsculas; en pantalla va como se lo nombra. */
   const nombrePortal = v => (String(v || '').length > 3 ? v[0] + v.slice(1).toLowerCase() : String(v || ''));
   /* Dónde abre el operador los pedidos de cada prestadora. */
-  const DONDE = { CARDINAL: 'el Asignador de AsistManager' };
+  const DONDE = { CARDINAL: 'el Asignador de AsistManager', '24SIETE': 'Asistencias de 24siete', WAYLA: 'Asistencias de Wayla' };
+  /* Portales que no todos los días están abiertos: sólo se avisa si se leyeron hace poco. */
+  const OCASIONAL = { '24SIETE': 12 * 36e5, WAYLA: 12 * 36e5 };
+  /* 24siete primero pide cotización: hasta que la confirman no es un servicio nuestro. */
+  function oferta(p) {
+    const e = String((p.data || {}).estado || '');
+    if (p.portal !== '24SIETE' || !e || /^confirmad/i.test(e)) return '';
+    return /perdid|negativ|rechaz|finaliz|realizad/i.test(e) ? 'cerrada' : /anulad/i.test(e) ? 'anulada' : /cotizar|revisi/i.test(e) ? 'cotizar' : 'esperando';
+  }
   /* Asistencia en el lugar, dicha por el portal: no lleva destino. */
   const enElLugar = d => /mec[aá]nica ligera/i.test(d.tipo || '');
   const patenteTapada = p => /X{3}|\*{2}/i.test(String(p || ''));
@@ -172,13 +180,17 @@
     const quien = E.tomados[p.order_id];
     if (quien && !p.loaded_in) return { key: 'tomado', label: 'Cargando', nota: `Lo está cargando ${quien}` };
     if (p.loaded_in) return { key: 'revisar', label: 'Ya cargado', nota: `Está en Servicios como ${p.loaded_in}: corregí la prestadora` };
-    if (p.gone) return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
+    const of = oferta(p);
+    if (of === 'cotizar') return { key: 'oferta', label: 'Para cotizar', nota: `Cotizalo en ${nombrePortal(p.portal)}` };
+    if (of === 'esperando') return { key: 'esperando', label: 'Cotizado', nota: `Esperando la confirmación de ${nombrePortal(p.portal)}` };
+    if (p.gone || of === 'anulada') return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
     const falta = faltantes(p.data || {});
+    if (p.company_id === null) return { key: 'nuevo', label: 'Nuevo', nota: `Falta crear la prestadora ${nombrePortal(p.portal)} en AuxiliOS` };
     // La extensión lo trae sola cuando nadie usa SOS. Si a los 10 minutos no pudo, se pide abrirlo.
     const trayendo = p.portal === 'SOS' && E.ahora - Date.parse(p.first_seen_at) < 10 * 60000;
     if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: trayendo ? 'Trayendo los datos de SOS' : `Abrí «Servicio Completo» en ${nombrePortal(p.portal)}` };
     // El Asignador siempre muestra patente y vehículo; la dirección, sólo si el pedido está seleccionado o la columna visible.
-    if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: 'Falta la dirección: hacé clic en el pedido en AsistManager' };
+    if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: E.ahora - Date.parse(p.first_seen_at) < 3 * 60000 ? 'Trayendo la dirección de AsistManager' : 'Falta la dirección: abrí el Asignador de AsistManager' };
     // El destino y el titular sólo están en «Servicio Completo».
     if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: trayendo ? 'Trayendo el destino de SOS' : 'Falta destino: abrí «Servicio Completo» en SOS' };
     return { key: 'listo', label: 'Listo para cargar', nota: falta.length ? 'Falta ' + falta.join(', ') : '' };
@@ -211,7 +223,8 @@
   /* Bandeja vacía ≠ no hay pedidos: si el portal dejó de leerse, se dice fuerte. */
   function alertas(portales, ahora) {
     return (portales || []).map(p => {
-      const n = nombrePortal(p.portal);
+      const n = nombrePortal(p.portal), tope = OCASIONAL[p.portal];
+      if (tope && !(ahora - Date.parse(p.last_read_at) < tope)) return '';
       if (!p.session_ok) return `Se cerró la sesión de ${n}. No están entrando pedidos: volvé a iniciar sesión en su portal.`;
       if (!p.last_read_at || ahora - Date.parse(p.last_read_at) > VIEJA) return `No se está leyendo ${n}${p.last_read_at ? ' (última lectura ' + edad(p.last_read_at, ahora) + ')' : ''}. Abrí ${DONDE[p.portal] || 'su portal'} en Chrome para recibir los pedidos.`;
       return '';
@@ -312,10 +325,10 @@
     if (k === 'client') return d.patente || d.vehiculo ? `<b>${esc(d.patente || 'Sin patente')}</b><small>${esc([d.vehiculo || 'Sin marca / modelo', d.color].filter(Boolean).join(' · '))}</small>${d.cliente || d.telefono ? `<small class="pe-dato">${esc([d.cliente, d.telefono].filter(Boolean).join(' · '))}</small>` : ''}` : nada;
     if (k === 'status') {
       const e = estado(p), t = reloj(p, E.ahora);
-      return `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${p.gone ? '' : `<small class="os-alert-time is-${t.nivel}" data-alert="inbound">${ico('clock')}<span>${esc(t.texto)}</span></small>`}${e.nota ? `<small class="pe-nota">${esc(e.nota)}</small>` : ''}`;
+      return `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${p.gone || oferta(p) === 'esperando' ? '' : `<small class="os-alert-time is-${t.nivel}" data-alert="inbound">${ico('clock')}<span>${esc(t.texto)}</span></small>`}${e.nota ? `<small class="pe-nota">${esc(e.nota)}</small>` : ''}`;
     }
     if (k === 'delay') { const m = demoraPrometida(p); return m ? `<b>${m} min</b><small>Hasta ${esc(hora(d.prometida))}</small>` : nada; }
-    if ((k === 'crew' || k === 'driver' || k === 'mobile') && !(puedeCargar() && k !== 'mobile')) return movil || nada;
+    if ((k === 'crew' || k === 'driver' || k === 'mobile') && !(puedeCargar() && k !== 'mobile' && !oferta(p))) return movil || nada;
     if (k === 'crew' || k === 'driver') return `<button type="button" class="btn pe-cargar" data-pe="cargar" data-id="${esc(p.order_id)}" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>${movil}`;
     if (k === 'actions') return puedeCargar() ? `<button type="button" class="pe-descartar" data-pe="descartar" data-id="${esc(p.order_id)}" aria-label="Descartar el pedido ${esc(p.order_number)}" data-ax-tip="Descartar">${ico('x')}</button>` : '';
     return nada;
@@ -325,10 +338,10 @@
     const cols = columnas.slice();
     // Si ocultaron Chofer, «Cargar» va debajo del estado: el pedido siempre se puede cargar.
     const sinLugar = !cols.includes('crew') && !cols.includes('driver');
-    return `<tr class="pe-pedido is-${estado(p).key}${p.gone || E.tomados[p.order_id] ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
+    return `<tr class="pe-pedido is-${estado(p).key}${p.gone || E.tomados[p.order_id] || oferta(p) === 'esperando' ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() && !oferta(p) ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
   }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
-  const lista = () => (E.activo && puedeVer() ? E.pedidos : []);
+  const lista = () => (E.activo && puedeVer() ? E.pedidos.filter(p => { const of = oferta(p); return of !== 'cerrada' && !(p.gone && of); }) : []);
   /* Opciones del filtro Vía: sólo las que hay. */
   function viasDisponibles(servicios) {
     if (!E.leido) return [];
@@ -340,7 +353,7 @@
 
   /* Un pedido que entra con la app abierta se avisa una vez; los que ya estaban al abrir, no. */
   function avisarNuevos() {
-    const ids = E.pedidos.filter(p => !p.gone).map(p => p.order_id), nuevos = E.vistos ? E.pedidos.filter(p => !p.gone && !E.vistos.has(p.order_id)) : [];
+    const ids = lista().filter(p => !p.gone).map(p => p.order_id), nuevos = E.vistos ? lista().filter(p => !p.gone && !E.vistos.has(p.order_id)) : [];
     E.vistos = new Set([...(E.vistos || []), ...ids]);
     if (nuevos.length) avisar(nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos`, 'info');
   }
@@ -356,9 +369,68 @@
     if (caja.__html !== html) { caja.innerHTML = html; caja.__html = html; }
   }
 
+  /* ── Cargar un pedido ── */
+
+  const buscar = id => E.pedidos.find(x => String(x.order_id) === String(id));
+  /* Al pedido le falta lo que sólo está en su hoja, y hay una extensión que puede traerlo ya. */
+  function traible(p) {
+    const portal = E.portales.find(x => x.portal === p.portal);
+    return /^(SOS|CARDINAL)$/.test(p.portal) && !(p.data || {}).completo && !p.gone && !!E.version && !!portal && portal.session_ok && E.ahora - Date.parse(portal.last_read_at) < VIEJA;
+  }
+  const TRAER = 15000, TOPE = 45000;
+  async function traer(p, sigue) {
+    E.traido = '';
+    global.postMessage({ canal: 'auxilios-pedidos', tipo: 'traer', portal: p.portal, numero: p.order_number }, location.origin);
+    const clave = p.portal + ':' + p.order_number, desde = Date.now();
+    let contesto = 0;
+    while (sigue() && Date.now() - desde < TRAER) {
+      await new Promise(r => setTimeout(r, 200));
+      if (((buscar(p.order_id) || {}).data || {}).completo) break;
+      if (E.traido === clave && !contesto) contesto = Date.now();
+      if (contesto && Date.now() - contesto > 3000) break; // contestó, pero sin nada nuevo
+    }
+    return buscar(p.order_id) || p;
+  }
+
+  /* Tapa la pantalla hasta que el servicio esté validado: el operador nunca ve un formulario a medio completar. */
+  function mostrarCarga(p) {
+    const donde = nombrePortal(p.portal), pasos = [['portal', `Datos del pedido en ${donde}`], ['prestadora', 'Prestadora, tarifas y tipo de servicio'], ['direcciones', 'Direcciones y base'], ['km', 'Recorrido y kilómetros']];
+    const foco = document.activeElement, d = document.createElement('div');
+    d.id = 'pe-cargando'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'pe-cargando-t');
+    d.innerHTML = `<div class="pe-carga"><h2 id="pe-cargando-t">Cargando el servicio</h2><p>${esc(donde)} · ${esc(p.order_number)}</p><ol aria-live="polite">${pasos.map(([k, t]) => `<li data-paso="${k}"><i aria-hidden="true"></i><span>${esc(t)}</span></li>`).join('')}</ol><button type="button" class="btn" data-pe-cancelar>Cancelar</button></div>`;
+    const c = { cancelado: false, abierto: true }, modal = () => document.getElementById('modal-operador-wizard');
+    c.paso = k => { let antes = true; d.querySelectorAll('li').forEach(li => { if (li.dataset.paso === k) { antes = false; li.className = 'is-ahora'; } else li.className = antes ? 'is-listo' : ''; }); if (modal()) modal().inert = true; };
+    c.cerrar = () => { if (!c.abierto) return; c.abierto = false; clearTimeout(corte); d.remove(); if (modal()) modal().inert = false; };
+    const cancelar = () => { c.cancelado = true; c.cerrar(); if (foco && foco.isConnected) foco.focus({ preventScroll: true }); if (c.alCancelar) c.alCancelar(); };
+    d.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Escape') { ev.preventDefault(); cancelar(); } if (ev.key === 'Tab') { ev.preventDefault(); d.querySelector('button').focus(); } });
+    d.querySelector('button').addEventListener('click', cancelar);
+    // Si algo no contesta, no queda tapado para siempre.
+    const corte = setTimeout(() => { if (c.abierto) { c.cerrar(); avisar('Está tardando más de lo normal. Revisá los datos que falten.', 'info'); } }, TOPE);
+    document.body.append(d); d.focus({ preventScroll: true });
+    return c;
+  }
+  /* Lo que el sistema no pudo validar solo y tiene que mirar el operador. */
+  function sinValidar(w) {
+    const d = w.data, f = [], hay = k => d[k] !== '' && d[k] != null, uno = !!(w.items || []).find(x => x.concept_id === d.primary_concept_id && x.single_address);
+    if (!d.company_id) f.push('la prestadora');
+    if (!d.primary_concept_id) f.push('el tipo de servicio');
+    if (!hay('origin_lat')) f.push('la dirección de origen');
+    if (!uno && !hay('destination_lat')) f.push('la dirección de destino');
+    if (!d.billing_base_id) f.push('la base');
+    if (!f.length && !(Number(d.estimated_distance_km) > 0)) f.push('los kilómetros');
+    return f;
+  }
+
+  let abriendo = false;
   async function abrir(id) {
-    const p = E.pedidos.find(x => String(x.order_id) === String(id)), o = O();
+    if (abriendo) return;
+    abriendo = true;
+    try { await abrirPedido(id); } finally { abriendo = false; }
+  }
+  async function abrirPedido(id) {
+    let p = buscar(id); const o = O();
     if (!p || !o) return;
+    if (oferta(p)) return avisar(estado(p).nota + '.', 'info');
     const toma = await tomar(p.order_id, true);
     if (!toma.ok) {
       const pedir = global.OperatorServiceLifecycleV2 && global.OperatorServiceLifecycleV2.confirmAction;
@@ -369,16 +441,34 @@
       await tomar(p.order_id, true, true);
       delete E.tomados[p.order_id];
     }
+    const carga = mostrarCarga(p);
+    try {
+      carga.paso('portal');
+      if (traible(p)) p = await traer(p, () => carga.abierto);
+      if (carga.cancelado) { await tomar(p.order_id, false); return; }
+      const w = await completarFormulario(p, o, carga);
+      if (!w || carga.cancelado || o.S.wizard !== w) return;
+      const falta = sinValidar(w);
+      carga.cerrar();
+      avisar(falta.length ? `Falta revisar ${falta.join(', ')}.` : 'Servicio validado. Elegí chofer y móvil.', falta.length ? 'info' : 'success');
+    } finally { carga.cerrar(); }
+  }
+  async function completarFormulario(p, o, carga) {
+    carga.paso('prestadora');
     await o.openWizard();
     const w = o.S.wizard;
-    if (!w || w.mode !== 'create' || w.error) { await tomar(p.order_id, false); return; }
+    if (!w || w.mode !== 'create' || w.error) { await tomar(p.order_id, false); return null; }
+    const cerrar = () => { if (o.S.wizard === w) global.cerrarNuevoServicio(true); };
     mantener(p.order_id, w);
+    if (carga.cancelado) { cerrar(); return null; }
+    carga.alCancelar = cerrar;
+    carga.paso('prestadora');
     // La hora es la del portal, no la de carga: con la demora prometida da la hora a la que hay que llegar.
     const derivado = Date.parse(p.derived_at), demora = demoraPrometida(p);
-    if (derivado <= Date.now()) global.osSetServicio('scheduled_for', new Date(derivado - 3 * 36e5).toISOString().slice(0, 16));
+    if (derivado <= Date.now() || (p.portal === '24SIETE' && derivado)) global.osSetServicio('scheduled_for', new Date(derivado - 3 * 36e5).toISOString().slice(0, 16));
     if (demora) global.osSetServicio('granted_delay_minutes', demora);
     if (p.company_id) await global.seleccionarEmpresaServicio(p.company_id);
-    if (o.S.wizard !== w) return; // lo cerraron mientras cargaba
+    if (o.S.wizard !== w) return null; // lo cerraron mientras cargaba
     for (const [k, v] of Object.entries(campos(p))) global.osSetServicio(k, v);
     const d = p.data || {}, desde = sitio(d.origen, d.origen_localidad), hasta = sitio(d.destino, d.destino_localidad);
     if (desde.calle) global.osSetServicio('origin', desde.texto);
@@ -388,15 +478,17 @@
     if (peajes) o.setCommercialCoverage?.(peajes);
     const tipo = tipoSugerido(d, w.items);
     if (tipo && !w.data.primary_concept_id) { w.portalAuto.tipo = tipo.id; w.portalAuto.tipoTexto = tipo.porque; await global.seleccionarPrincipalServicio(tipo.id); }
-    if (o.S.wizard !== w) return;
+    if (o.S.wizard !== w) return null;
     global.OperatorServiceWorkspaceV2?.hydrate?.();
     global.validarCodigoPrestadoraServicio?.();
     const R = global.OperatorServiceWorkspaceReactiveV1;
-    if (!R || !R.autoAddress) return;
+    if (!R || !R.autoAddress) return w;
+    carga.paso('direcciones');
     // El destino va primero: al validar el origen se elige la base y el recorrido se calcula una sola vez.
     const uno = !!(w.items || []).find(x => x.concept_id === w.data.primary_concept_id && x.single_address);
     if (hasta.calle && !uno) await R.autoAddress('destination', consulta(hasta, d.destino_provincia), l => direccionSegura(hasta, l), false);
-    if (o.S.wizard === w && desde.calle) await R.autoAddress('origin', consulta(desde, d.origen_provincia), l => direccionSegura(desde, l), true);
+    if (o.S.wizard === w && desde.calle) await R.autoAddress('origin', consulta(desde, d.origen_provincia), l => { const i = direccionSegura(desde, l); if (i >= 0) carga.paso('km'); return i; }, true);
+    return w;
   }
   const consulta = (sit, provincia) => [sit.texto, provincia].filter(Boolean).join(', ').slice(0, 180);
 
@@ -421,11 +513,14 @@
     const saludar = () => { if (puedeCargar() && E.activo) global.postMessage({ canal: 'auxilios-pedidos', tipo: 'listo' }, location.origin); };
     global.addEventListener('message', ev => {
       if (ev.source !== global || ev.origin !== location.origin || !ev.data || ev.data.canal !== 'auxilios-pedidos') return;
+      if (ev.data.tipo === 'version') E.version = String(ev.data.version || '');
+      if (ev.data.tipo === 'traido') E.traido = ev.data.portal + ':' + ev.data.numero;
       if (ev.data.tipo === 'hola') saludar();
       if (ev.data.tipo === 'pedidos') recibir(ev.data).catch(() => {});
     });
     const vuelta = () => { if (document.visibilityState !== 'hidden') cargar().catch(() => {}); saludar(); };
     vuelta();
+    global.postMessage({ canal: 'auxilios-pedidos', tipo: 'version?' }, location.origin);
     setInterval(vuelta, 60000);
     // «Lo está cargando…» se refresca más seguido que la lista, y sólo se redibuja si cambió.
     setInterval(async () => {
@@ -434,7 +529,7 @@
     }, 15000);
   }
 
-  const api = { E, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { E, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

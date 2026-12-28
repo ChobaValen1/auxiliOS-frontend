@@ -49,7 +49,15 @@
   let cola = Promise.resolve();
   const tarea = fn => { cola = cola.then(() => (viva() ? fn() : null)).catch(() => {}); return cola; };
 
-  const api = { unir, firme, anotar, leido, sinSesion, limpiar, viva, tarea };
+  /* AuxiliOS necesita este pedido ya: el operador tocó «Cargar» y el formulario espera. Se contesta siempre, se haya podido o no. */
+  function alPedir(portal, hacer) {
+    chrome.storage.onChanged.addListener(c => {
+      const p = c['pedir:' + portal] && c['pedir:' + portal].newValue;
+      if (p && p.numero) tarea(async () => { try { await hacer(p.numero); } finally { await guardar({ ['traido:' + portal]: { numero: p.numero, cuando: Date.now() } }); } });
+    });
+  }
+
+  const api = { alPedir, unir, firme, anotar, leido, sinSesion, limpiar, viva, tarea };
   global.AuxPedidosComun = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

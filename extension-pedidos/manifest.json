@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.5.0",
-  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS y Cardinal) y los pasa a AuxiliOS. En SOS abre cada pedido nuevo para leerlo. No acepta, asigna ni cierra nada.",
+  "version": "0.6.0",
+  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
   "permissions": [
     "storage"
   ],
@@ -34,6 +34,28 @@
         "asistmanager-portal.js"
       ],
       "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://24siete.claimservices.com.ar/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "claims-parser.js",
+        "claims-portal.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://empresas.wayla.net/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "wayla-parser.js",
+        "wayla-portal.js"
+      ],
       "run_at": "document_idle"
     },
     {

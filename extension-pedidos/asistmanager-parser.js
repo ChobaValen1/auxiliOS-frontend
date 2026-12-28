@@ -64,16 +64,29 @@
 
   /* Panel «Detalle servicio»: el pedido que el operador tiene seleccionado. */
   const ROTULOS = ['empresa', 'cod', 'patente', 'vehiculo', 'desperfecto', 'ubicacion', 'destino', 'localidad', 'destinolocalidad', 'denunciante', 'telefono', 'titular', 'color', 'observaciones', 'tiposervicioinicial', 'hora'];
-  function leerDetalle(doc) {
+  function camposDetalle(doc) {
     const c = {};
     for (const s of doc.querySelectorAll('span')) {
       const k = clave(s.textContent), sig = s.nextElementSibling;
       if (ROTULOS.includes(k) && sig && sig.tagName === 'DIV' && !(k in c)) c[k] = sig.textContent;
     }
-    return c.cod && c.empresa ? pedido(c) : null;
+    return c;
+  }
+  function leerDetalle(doc) { const c = camposDetalle(doc); return c.cod && c.empresa ? pedido(c) : null; }
+  /* Código del pedido seleccionado, sea de la empresa que sea. */
+  const seleccionado = doc => limpio(camposDetalle(doc).cod);
+  /* Celda «Empresa» de un pedido: tocarla lo selecciona y muestra su detalle, nada más. null = no está en la lista. */
+  function celdaPedido(doc, codigo) {
+    for (const tabla of doc.querySelectorAll('table')) {
+      const titulos = [...tabla.querySelectorAll('th')].map(x => clave(x.textContent)), id = titulos.indexOf('identifier'), emp = titulos.indexOf('empresa');
+      if (id < 0 || emp < 0 || !codigo) continue;
+      const f = [...tabla.rows].find(r => r.cells.length === titulos.length && r.cells[0].tagName !== 'TH' && limpio(r.cells[id].textContent).replace(/^\D+/, '') === codigo.replace(/^\D+/, ''));
+      if (f) return f.cells[emp];
+    }
+    return null;
   }
 
-  const api = { direccion, pedido, leerLista, leerDetalle };
+  const api = { direccion, pedido, leerLista, leerDetalle, seleccionado, celdaPedido };
   global.AuxAsistManagerParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

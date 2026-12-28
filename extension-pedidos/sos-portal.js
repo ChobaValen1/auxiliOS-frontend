@@ -69,21 +69,22 @@
 
   const quieto = async () => Date.now() - ((await chrome.storage.local.get('sos:uso'))['sos:uso'] || 0) > QUIETO;
 
-  /* Una sola ventana a la vez, y sólo si nadie está usando SOS. */
-  async function completar(numeros) {
+  /* Una sola ventana a la vez, y sólo si nadie está usando SOS. «pedido»: lo está esperando el operador en AuxiliOS, no se demora. */
+  async function completar(numeros, pedido) {
     if (!numeros.length) return;
-    await navigator.locks.request('auxilios-sos-completo', { ifAvailable: true }, async turno => {
-      if (!turno || !await quieto()) return;
+    await navigator.locks.request('auxilios-sos-completo', { ifAvailable: !pedido }, async turno => {
+      const libre = async () => pedido || await quieto();
+      if (!turno || !await libre()) return;
       const g = await chrome.storage.local.get(numeros.map(n => 'pedido:SOS:' + n).concat('sos:intentos')), intentos = g['sos:intentos'] || {};
-      const faltan = numeros.filter(n => !((g['pedido:SOS:' + n] || {}).datos || {}).completo && (intentos[n] || 0) < INTENTOS).slice(0, POR_VEZ);
+      const faltan = numeros.filter(n => !((g['pedido:SOS:' + n] || {}).datos || {}).completo && (pedido || (intentos[n] || 0) < INTENTOS)).slice(0, POR_VEZ);
       if (!faltan.length) return;
-      const hoy = Object.fromEntries(numeros.filter(n => intentos[n]).map(n => [n, intentos[n]]));
+      const hoy = pedido ? { ...intentos } : Object.fromEntries(numeros.filter(n => intentos[n]).map(n => [n, intentos[n]]));
       for (const n of faltan) hoy[n] = (hoy[n] || 0) + 1;
       await chrome.storage.local.set({ 'sos:intentos': hoy, 'sos:leyendo': Date.now() + TOPE });
       let r = null; const desde = Date.now();
       try {
         await esperar(400); // que la cortina llegue a todas las pantallas
-        if (!await quieto()) { for (const n of faltan) hoy[n]--; await chrome.storage.local.set({ 'sos:intentos': hoy }); return; }
+        if (!await libre()) { for (const n of faltan) hoy[n]--; await chrome.storage.local.set({ 'sos:intentos': hoy }); return; }
         r = await S.traer(faltan, { pedir, P });
         for (const d of r.leidos) await C.anotar('SOS', [d]);
       } finally {
@@ -96,7 +97,7 @@
   C.tarea(leerPagina);
   /* La lista y las hojas las pide la ventana de Tráfico, no la que se abre con «Servicio Completo». */
   const principal = window.top === window && !P.leerCompleto(document);
-  if (principal) { C.tarea(leerLista); C.tarea(C.limpiar); }
+  if (principal) { C.alPedir('SOS', n => completar([n], true)); C.tarea(leerLista); C.tarea(C.limpiar); }
 
   /* El portal cambia el detalle sin recargar la página. */
   let espera = 0;
