@@ -3896,6 +3896,7 @@ function _renderCamionSinJornada() {
     <div class="card" style="text-align:center;padding:30px;color:var(--muted)">
       <div style="margin-bottom:16px">Iniciá una jornada para ver el camión activo</div>
       <button class="btn btn-primary" onclick="abrirModalNuevaJornada()">Iniciar jornada</button>
+      ${PERFIL_USUARIO?.roles?.name === 'chofer' && window.AuxHistorialCargas ? `<button type="button" class="hc-entrada" onclick="_abrirSubCamion('camion-sub-combustible')">Ver mis cargas de combustible</button>` : ''}
     </div>`;
   _volverCamionMain();
 }
@@ -4043,6 +4044,8 @@ async function _refrescarPlanesCamion(kmOverride = null) {
 function _renderSubCombustible() {
   const body = document.getElementById('camion-sub-combustible-body');
   if (!body) return;
+  // El chofer ve todas sus cargas, mes por mes (historial-cargas-v1.js).
+  if (PERFIL_USUARIO?.roles?.name === 'chofer' && window.AuxHistorialCargas) return window.AuxHistorialCargas.render(body);
 
   const esChofer    = PERFIL_USUARIO?.roles?.name === 'chofer';
   const totalLitros = _camionCombustible.reduce((s, r) => s + (r.liters || 0), 0);
@@ -5300,7 +5303,9 @@ async function guardarCombustible() {
   }
   avisarGuardada('Carga registrada', `${N.texto(litros, 3)} litros guardados con el ticket.`, 'success', 2200);
   cerrarOk();
-  cargarScreenCamion();
+  // Si cargó desde el historial, se queda ahí y ve la carga nueva; si no, se actualiza el camión.
+  if (window.AuxHistorialCargas?.visible()) window.AuxHistorialCargas.recargar();
+  else cargarScreenCamion();
   } catch (error) {
     console.error('[Combustible]',error);
     _modalError('cb-error','No se pudo guardar la carga. Revisá la conexión y reintentá con Guardar carga.', { fijo: true });
