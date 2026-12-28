@@ -1,6 +1,7 @@
 -- Pedidos entrantes: lo que la extensión lee en el portal de la prestadora (primero SOS), para cargarlo sin copiar a mano.
 -- Sólo agrega: dos tablas nuevas y tres funciones. No toca servicios ni facturación.
---  * Un pedido desaparece de la bandeja cuando existe un servicio de esa prestadora con el mismo número, o si se descarta.
+--  * La lista devuelve también la vía por la que entró cada servicio reciente (portal o chofer); el resto es carga manual.
+--  * Un pedido desaparece de la lista cuando existe un servicio de esa prestadora con el mismo número, o si se descarta.
 --  * Un dato vacío nunca borra uno ya leído.
 
 create table if not exists public.inbound_service_orders(
@@ -91,6 +92,13 @@ begin
           and regexp_replace(coalesce(v.service_order_number,''),'[^0-9A-Za-z-]','','g')=t.order_number)
     ),'[]'::jsonb),
     'portals',coalesce((select jsonb_agg(jsonb_build_object('portal',portal,'session_ok',session_ok,'last_read_at',last_read_at)) from public.inbound_order_portals),'[]'::jsonb),
+    'sources',coalesce((select jsonb_object_agg(x.service_id,x.via) from (
+      select v.service_id,coalesce(
+        (select t.portal from public.inbound_service_orders t join public.companies k on upper(btrim(coalesce(k.trade_name,k.legal_name)))=t.portal
+          where k.company_id=v.company_id and t.order_number=regexp_replace(coalesce(v.service_order_number,''),'[^0-9A-Za-z-]','','g') limit 1),
+        -- Sólo si el servicio nació del ingreso del chofer; si ya existía y se le asoció un remito, lo cargó un operador.
+        (select 'CHOFER' from public.driver_service_intakes i where i.linked_service_id=v.service_id and i.created_at<=v.created_at limit 1)) via
+      from public.operator_services v where v.created_at>now()-interval '30 days' or v.status not in ('completed','cancelled')) x where x.via is not null),'{}'::jsonb),
     'now',now());
 end
 $function$;

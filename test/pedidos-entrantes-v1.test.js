@@ -46,7 +46,8 @@ const SETUP=`create role anon;create role authenticated;create schema auth;creat
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('t.uid',true),'')::uuid$$;
 create function app_private.current_auxilios_role() returns text language sql as $$select current_setting('t.role',true)$$;
 create table public.companies(company_id uuid primary key default gen_random_uuid(),trade_name text,legal_name text,status text default 'active',is_test boolean default false,created_at timestamptz default now());
-create table public.operator_services(service_id uuid default gen_random_uuid(),company_id uuid,service_order_number text,created_at timestamptz default now());
+create table public.operator_services(service_id uuid default gen_random_uuid(),company_id uuid,service_order_number text,status text default 'pending',created_at timestamptz default now());
+create table public.driver_service_intakes(intake_id uuid default gen_random_uuid(),linked_service_id uuid,created_at timestamptz default now());
 insert into public.companies(trade_name,legal_name) values('SOS','Sos'),('Cardinal','Cardinal');`;
 async function base(){const db=new PGlite();await db.exec(SETUP);await db.exec(read('migrations/20261228170000_pedidos_entrantes_v1.sql'));
   const como=r=>db.query(`select set_config('t.role',$1,false),set_config('t.uid','11111111-1111-1111-1111-111111111111',false)`,[r]);await como('operador');
@@ -73,6 +74,26 @@ test('SQL: marca los que ya no figuran en el portal y registra la sesión cerrad
   await guardar([],[{portal:'SOS',sesion:false}]);r=await listar();assert.equal(r.portals[0].session_ok,true,'una lectura buena reciente de otra PC manda');
   await db.exec(`update public.inbound_order_portals set last_read_at=now()-interval '10 minutes'`);await guardar([],[{portal:'SOS',sesion:false}]);
   r=await listar();assert.equal(r.portals[0].session_ok,false);assert.ok(Date.now()-Date.parse(r.portals[0].last_read_at)>5e5,'la sesión cerrada no cuenta como lectura');
+});
+test('SQL: la vía de cada servicio sale del pedido o del ingreso del chofer',async()=>{
+  const {db,guardar,listar}=await base();await guardar([ped()]);
+  const crear=async(empresa,numero,desde='now()')=>(await db.query(`insert into public.operator_services(company_id,service_order_number,created_at) select company_id,$2,${desde} from public.companies where trade_name=$1 returning service_id`,[empresa,numero])).rows[0].service_id;
+  const portal=await crear('SOS',N),mano=await crear('SOS','999'),otra=await crear('Cardinal',N),chofer=await crear('Cardinal','55'),asociado=await crear('Cardinal','56',"now()-interval '1 day'");
+  await db.query(`insert into public.driver_service_intakes(linked_service_id,created_at) values($1,now()-interval '1 hour'),($2,now())`,[chofer,asociado]);
+  assert.deepEqual((await listar()).sources,{[portal]:'SOS',[chofer]:'CHOFER'},`sin vía: ${mano} ${otra} ${asociado}`);
+});
+test('estado y espera del pedido dicen qué hacer',()=>{
+  const ahora=Date.parse('2026-12-28T16:00:00Z'),a=min=>({portal:'SOS',derived_at:new Date(ahora-min*60000).toISOString(),data:{}});
+  assert.equal(P.estado(a(1)).label,'Nuevo');
+  assert.deepEqual([P.estado({...a(1),data:SOS}).label,P.estado({...a(1),data:SOS}).nota],['Listo para cargar','Falta patente completa, dirección de destino']);
+  assert.equal(P.estado({...a(1),data:SOS,gone:true}).label,'Fuera de SOS');
+  assert.deepEqual([0,14,15,30].map(m=>P.espera(a(m),ahora).nivel),['info','info','warn','danger']);
+  assert.equal(P.espera(a(42),ahora).texto,'Espera 42 min');
+});
+test('la fila va en la tabla con cualquier vista y escapa lo que viene del portal',()=>{
+  const h=P.fila({order_id:'1',portal:'SOS',order_number:'123',derived_at:'2026-12-28T14:36:00Z',data:{diagnostico:'<img src=x onerror=1>',origen:'A'}},['when','code','route','status','actions'],k=>k);
+  assert.equal((h.match(/<td /g)||[]).length,5);assert.match(h,/data-inbound-id="1"/);assert.doesNotMatch(h,/data-service-id|<img/);assert.match(h,/11:36/);assert.match(h,/Portal SOS/);
+  const o=read('operator-services.js');assert.match(o,/\['inbound','Entrantes'\]/);assert.match(o,/S\.visibleRows=rows;/,'el mapa sólo recibe servicios');
 });
 test('SQL: permisos y descarte',async()=>{
   const {db,como,guardar,listar}=await base();await guardar([ped()]);const id=(await listar()).orders[0].order_id;
