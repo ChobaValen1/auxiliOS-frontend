@@ -321,9 +321,10 @@ function openFuelModal() {
   const appSel = document.getElementById('cb-app-select'); if (appSel) appSel.style.display = 'none';
   document.querySelectorAll('[id^="cb-efectivo"],[id^="cb-transferencia"],[id^="cb-app"]').forEach(el => { el.style.borderColor = 'var(--border)'; el.style.background = 'var(--bg)'; });
   selectedPayMethod = ''; selectedApp = '';
-  window._fuelTicketFile = null; window._fuelLeidos = {};
+  window._fuelTicketFile = null; window._fuelLeidos = {}; window._fuelLectura = null;
   _fuelCreatedAtDevice = new Date().toISOString(); // misma clave si hay que reintentar: no duplica la carga
   _fuelKmConfirmado = null;
+  window.AuxCargaCampos?.empezar();
   _fuelTicketEstado();
   const ticketInput = document.getElementById('cb-ticket-input'); if (ticketInput) ticketInput.value = '';
   const galeriaInput = document.getElementById('cb-ticket-galeria'); if (galeriaInput) galeriaInput.value = '';
@@ -4654,7 +4655,7 @@ function _fuelTicketEstado() {
   if (label) label.textContent = file ? 'Ticket adjunto · cambiar foto' : (navigator.onLine ? 'Escanear ticket' : 'Sacar foto del ticket');
   if (hint) hint.textContent = file
     ? 'La foto se guarda con la carga'
-    : (navigator.onLine ? 'Sin ticket no se puede guardar · completamos lo que el ticket trae' : 'Sin señal: sacá la foto igual, se sube cuando vuelva');
+    : (navigator.onLine ? 'Sin ticket no se puede guardar. Completamos los datos por vos.' : 'Sin señal: sacá la foto igual, se sube cuando vuelva');
   if (typeof window !== 'undefined') { window.AuxLectura?.ticket(file, _fuelBusy === 'scan'); window.AuxCargaCampos?.pintar(); }
 }
 
@@ -4999,6 +5000,7 @@ async function leerTicketCombustible(input) {
     mostrar('No se pudo abrir la foto. Sacale otra foto al ticket.', 'var(--red)', 'rgba(255,59,48,0.1)');
     return;
   }
+  window._fuelLectura = null;
   window._fuelTicketFile = ticket; // se guarda con la carga (fuel-tickets-v1.js)
   document.getElementById('cb-scan-btn')?.classList?.remove('is-missing');
   _fuelTicketEstado();
@@ -5107,6 +5109,8 @@ async function leerTicketCombustible(input) {
     else if (c.corregidos.length) avisos.push(`Ajustamos ${c.corregidos.join(' y ')} para que litros × precio dé el total del ticket.`);
     if (precioCalculado) avisos.push('El precio es el total de la factura dividido los litros.');
     if (km != null && !kmSirve) avisos.push(`El ticket dice ${N.miles(km)} km y no coincide con el camión.`);
+    // Para las preguntas y el resumen (carga-campos-v1.js): lo que se pide en su propio paso no se repite al final.
+    window._fuelLectura = { tipo: d.tipo || '', kmTicket: km != null && !kmSirve ? km : null, avisos: avisos.filter(a => !/^(No pudimos leer la fecha|El ticket dice)/.test(a)) };
     // Lo que el ticket no trae queda vacío y se pide por su nombre.
     const faltan = [c.litros == null && 'los litros', c.precio == null && 'el precio por litro', !kmSirve && 'el km del tablero'].filter(Boolean);
     const falta = faltan.length ? `${d.tipo === 'ypf_ruta' && c.precio == null ? 'El ticket de YPF en Ruta no trae el precio. ' : ''}Falta completar ${faltan.join(', ').replace(/, ([^,]*)$/, ' y $1')}. ` : '';
@@ -5135,6 +5139,8 @@ function selectPayBtn(prefix, method) {
   selectedPayMethod=method;
   const appSel=document.getElementById('cb-app-select');
   if(appSel) appSel.style.display=method==='app'?'block':'none';
+  if(method!=='app') selectedApp='';
+  window.AuxCargaCampos?.pago(method,'');
 }
 
 let selectedApp = '';
@@ -5143,6 +5149,7 @@ function selectAppBtn(el, name) {
   el.style.borderColor = 'var(--cyan)'; el.style.background = 'rgba(46,196,214,0.1)';
   document.querySelectorAll('.app-btn2').forEach(o => o.setAttribute('aria-pressed',String(o===el)));
   selectedApp = name;
+  window.AuxCargaCampos?.pago('app', name);
 }
 
 function calcCombTotal() {
