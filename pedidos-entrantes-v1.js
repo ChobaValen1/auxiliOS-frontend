@@ -156,24 +156,28 @@
       return quiero.length > 1 && /^\d+$/.test(alt) && hay[hay.length - 1] === alt && mismasPalabras(quiero, hay) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x));
     });
   }
+  function enZona(sit, s) {
+    const loc = zonaClave(sit.localidad), nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc, OTRO_NOMBRE[loc]].filter(Boolean);
+    const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(zonaClave);
+    // La ciudad de Buenos Aires a veces viene sola como «Buenos Aires»; en la provincia, antes va la localidad.
+    return !!loc && (partes.some(x => nombres.includes(x)) || (nombres.includes('caba') && partes[0] === 'buenos aires'));
+  }
   function direccionSegura(sit, sugerencias) {
-    const loc = zonaClave(sit.localidad), cruce = esquina(sit.calle);
-    if (!loc) return -1;
-    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc, OTRO_NOMBRE[loc]].filter(Boolean);
+    const cruce = esquina(sit.calle);
     const sirven = (sugerencias || []).map((s, i) => {
       const titulo = s.mainText || String(s.text || '').split(',')[0], otra = esquina(titulo);
       // Una esquina no es una altura: «607 y 10» no es «Calle 607 número 10».
       const igual = cruce || otra ? cruce === otra : mismaAltura(sit.calle, calleClave(titulo));
-      const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(zonaClave);
-      // La ciudad de Buenos Aires a veces viene sola como «Buenos Aires»; en la provincia, antes va la localidad.
-      return igual && (partes.some(x => nombres.includes(x)) || (nombres.includes('caba') && partes[0] === 'buenos aires')) ? i : -1;
+      return igual && enZona(sit, s) ? i : -1;
     }).filter(i => i >= 0);
     return sirven.length === 1 ? sirven[0] : -1;
   }
   /* Google a veces acepta «C. 467 158» y ubica sólo la calle: sin la altura, el punto puede quedar a varias cuadras. */
   function tieneAltura(sit, encontrada) {
-    const k = calleClave(sit.calle), alt = k[k.length - 1];
-    return !!esquina(sit.calle) || !/^\d+$/.test(alt || '') || calleClave(encontrada).includes(alt);
+    const k = calleClave(sit.calle), alt = k[k.length - 1], cruce = esquina(sit.calle);
+    // Una esquina que vuelve como «Melchor Romero» es el centro de la localidad, no la esquina.
+    if (cruce) { const calle = String(encontrada).split(',')[0], hay = calleClave(calle); return !!esquina(calle) || cruce.split('|').some(x => x.split(' ').every(y => hay.includes(y))); }
+    return !/^\d+$/.test(alt || '') || calleClave(encontrada).includes(alt);
   }
   /* Cómo se le pregunta a Google. Si la primera no alcanza: la esquina dada vuelta y con la ciudad, o el lugar que nombra la referencia de una ruta. */
   function consultas(sit, provincia, referencia) {
@@ -565,7 +569,12 @@
     const validar = async (kind, sit, provincia, referencia, mostrar) => {
       const lista = consultas(sit, provincia, referencia);
       for (let i = 0; i < lista.length && O().S.wizard === w; i++) {
-        const elegir = l => { const n = direccionSegura(sit, l); if (n >= 0 && mostrar) carga.paso('km'); return n; };
+        const elegir = l => {
+          // Buscando por la referencia: se ofrecen sólo los lugares de esa localidad, y elige el operador.
+          if (i && !esquina(sit.calle)) { l.splice(0, l.length, ...l.filter(x => enZona(sit, x))); return -1; }
+          const n = direccionSegura(sit, l); if (n >= 0 && mostrar) carga.paso('km');
+          return n;
+        };
         if (await R.autoAddress(kind, lista[i], elegir, mostrar && i === lista.length - 1, f => tieneAltura(sit, f))) return;
       }
     };
@@ -611,7 +620,7 @@
     }, 15000);
   }
 
-  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

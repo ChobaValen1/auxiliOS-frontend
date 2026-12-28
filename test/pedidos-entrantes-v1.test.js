@@ -154,6 +154,10 @@ test('sin altura o con la calle sola no se da por validada',()=>{
   for(const x of [['RUTA 74','General Madariaga','RP74'],['RUTA 74 0','General Madariaga','Ruta 74'],['PASEO 128','Villa Gesell','Paseo 128'],['DIAG 74','La Plata','Diag. 74']])assert.equal(P.direccionSegura({calle:x[0].replace(/ 0$/,''),localidad:x[1]},s(x[2],x[1])),-1,x[0]);
   const c={calle:'CALLE 467 158',localidad:'MELCHOR ROMERO'};
   assert.deepEqual([P.tieneAltura(c,'C. 467, Melchor Romero, Provincia de Buenos Aires'),P.tieneAltura(c,'C. 467 158, B1896 La Plata'),P.tieneAltura({calle:'Calle 1 & Calle 2'},'C. 1')],[false,true,true]);
+  const e={calle:'Calle 149 & Calle 13'};
+  assert.deepEqual([P.tieneAltura(e,'Melchor Romero, Provincia de Buenos Aires'),P.tieneAltura(e,'Cambaceres & Perseverancia, B1923 Berisso')],[false,true]);
+  const z={localidad:'GENERAL MADARIAGA'};
+  assert.deepEqual(['Mendoza, Morón, Buenos Aires Province','Ruta 74, General Juan Madariaga, Buenos Aires'].map(secondaryText=>P.enZona(z,{secondaryText})),[false,true]);
 });
 test('la referencia del portal: separa origen y destino, y corrige una esquina cargada como altura',()=>{
   const sos={referencia:'Referencia de Origen REFERENCIA: ruta 11 mano a ostende > fte a casino > Referencia de Destino REFERENCIA: ESQ BUENOS AIRES>'},car={referencia:'Origen: E/ 12 Y 13. Destino: E/ 43 Y 44 // TALLER//'};
