@@ -511,8 +511,8 @@ body.ax-motion #screen-operaciones .os-commandbar.os-commandbar .os-actions .os-
    1) Más contraste entre la página y la tabla en los dos temas.
    2) Tipo y Estado se resaltan al pasar el mouse: se leen y se tocan mejor.
    3) El aviso del remito dice un estado concreto (pendiente, en borrador, creado) con su color. */
-:root[data-theme="light"] body:has(#screen-operaciones.active) { background: rgb(226, 230, 237); }
-:root:not([data-theme="light"]) body:has(#screen-operaciones.active) { background: var(--ax-bg); }
+:root[data-theme="light"] body[data-pantalla="operaciones"]:not(#_) { background: rgb(226, 230, 237); }
+:root:not([data-theme="light"]) body[data-pantalla="operaciones"]:not(#_) { background: var(--ax-bg); }
 :root:not([data-theme="light"]) #screen-operaciones :is(.auxf-btn, .auxf-search input, .os-status-tabs) { background: var(--ax-surface-2); }
 #screen-operaciones .os-table-wrap { border-color: var(--ax-border-strong); box-shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .22); }
 :root[data-theme="light"] #screen-operaciones .os-table-wrap { box-shadow: 0 1px 2px rgba(20, 26, 40, .07), 0 6px 18px rgba(20, 26, 40, .07); }

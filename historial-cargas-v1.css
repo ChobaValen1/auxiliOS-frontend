@@ -1,7 +1,7 @@
 /* AuxiliOS · Historial de cargas del chofer. Mismo lenguaje que la carga: sin cajas, números grandes y aire. */
 #camion-sub-combustible.con-historial > .camion-sub-header { display: none; }
-body:has(#camion-sub-combustible.con-historial:not([style*="none"]) .hc-pie) :is(.dm-more, .dm-fade) { display: none; } /* taparían el botón de cargar */
-body:has(#screen-camion.active #camion-sub-combustible.con-historial:not([style*="none"])) .main { background: var(--ax-bg); }
+body.hc-con-pie:not(#_) :is(.dm-more, .dm-fade) { display: none; } /* taparían el botón de cargar */
+body.hc-abierto[data-pantalla="camion"]:not(#_) .main { background: var(--ax-bg); }
 .hc { max-width: 520px; margin: 0 auto; color: var(--ax-text); font-family: var(--ax-font); font-variant-numeric: tabular-nums; }
 .hc button, .hc-detalle button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .hc header, .hc-detalle header { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; }
@@ -46,7 +46,7 @@ body:has(#screen-camion.active #camion-sub-combustible.con-historial:not([style*
 @media (max-width: 767px) {
   .hc-lista { padding-bottom: 132px; }
   .hc-pie { position: fixed; right: 0; left: 0; padding: 40px 20px calc(var(--dm-nav-h) + var(--dm-nav-gap) + 12px); } /* llega al borde: tapa lo que asoma detrás del menú */
-  body:has(#screen-camion.active #camion-sub-combustible.con-historial:not([style*="none"]) .hc-pie) #offline-indicator { bottom: calc(var(--dm-nav-h) + var(--dm-nav-gap) + 80px) !important; }
+  body.hc-con-pie[data-pantalla="camion"]:not(#_) #offline-indicator { bottom: calc(var(--dm-nav-h) + var(--dm-nav-gap) + 80px) !important; }
 }
 
 .hc-espera { padding-top: 66px; }

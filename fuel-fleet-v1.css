@@ -313,7 +313,7 @@
 
 /* ══ Referencia de Valentin (2026-12-08): obsidiana y ámbar, denso, una línea por dato ══
    Sólo modo oscuro y sólo esta pantalla (decisión: «solo Combustible por ahora»). */
-:root:not([data-theme="light"]) .content:has(> #screen-combustible.active) {
+:root:not([data-theme="light"]) body[data-pantalla="combustible"]:not(#_) .content {
   background: radial-gradient(900px 420px at 100% 0, rgba(245, 158, 11, .07), transparent 70%), #0a0b0d;
 }
 :root:not([data-theme="light"]) .cbf {
@@ -483,7 +483,7 @@
   .cbf-c-litros .cbf-l b { font-weight: 400; color: var(--ax-text-2); }
   .cbf-icon { width: 34px; height: 34px; }
 }
-:root:not([data-theme="light"]) .main:has(#screen-combustible.active) > .topbar { background: #0a0b0d; border-bottom-color: rgba(255, 255, 255, .06); }
+:root:not([data-theme="light"]) body[data-pantalla="combustible"]:not(#_) .main > .topbar { background: #0a0b0d; border-bottom-color: rgba(255, 255, 255, .06); }
 
 /* Una línea por celda con « · » y recorte prolijo. */
 .cbf-l { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

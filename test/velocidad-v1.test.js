@@ -1,4 +1,4 @@
-const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm');
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const leer = f => fs.readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
 
 /* Extrae las funciones reales de supabase.js y las corre con una base inventada que cuenta las consultas. */
@@ -35,11 +35,17 @@ test('Excel y PDF no frenan la entrada: se bajan después de cargar', () => {
 });
 
 test('la tabla no se redibuja si no cambió nada', () => {
-  const src = leer('operator-services.js'), fn = src.match(/function paintBody\(body,html\)\{[\s\S]*?\n(?=function renderServices)/)[0];
+  const src = leer('operator-services.js'), fn = src.match(/function scrollMemory\(table\)\{[\s\S]*?\n(?=function renderServices)/)[0];
   let veces = 0; const c = vm.createContext({ document: { activeElement: null }, CSS: { escape: x => x } });
   const body = { contains: () => false, firstElementChild: null, set innerHTML(v) { veces++; this.firstElementChild = v ? {} : null; } };
   vm.runInContext(fn + ';this.pintar=paintBody', c);
   c.pintar(body, '<tr>1'); c.pintar(body, '<tr>1'); assert.equal(veces, 1);
   c.pintar(body, '<tr>2'); assert.equal(veces, 2);
   body.firstElementChild = {}; c.pintar(body, '<tr>2'); assert.equal(veces, 3); // alguien más tocó la tabla
+});
+
+test('ninguna regla de estilo revisa toda la página para saber qué pantalla está abierta', () => {
+  const dir = path.join(__dirname, '..');
+  const archivos = [...fs.readdirSync(dir).filter(f => /\.(css|html)$/.test(f)).map(f => path.join(dir, f)), ...fs.readdirSync(path.join(dir, 'ui')).filter(f => f.endsWith('.css')).map(f => path.join(dir, 'ui', f))];
+  for (const f of archivos) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /(body|html|:root|\.content|\.main):has\(/, path.basename(f));
 });

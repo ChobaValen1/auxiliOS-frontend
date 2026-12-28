@@ -1124,7 +1124,7 @@
 #screen-facturacion .ob-table tbody tr:hover td.ob-actions, #screen-facturacion .ob-table tbody tr.selected td.ob-actions, #screen-facturacion .ob-table tfoot td.ob-actions { background: transparent; }
 
 /* Fondo claro: un gris que despega la tabla (el oscuro es el mismo de Combustible) */
-:root[data-theme="light"] body:has(#screen-facturacion.active) { background: color-mix(in srgb, var(--ax-bg) 93%, var(--ax-text)); }
+:root[data-theme="light"] body[data-pantalla="facturacion"]:not(#_) { background: color-mix(in srgb, var(--ax-bg) 93%, var(--ax-text)); }
 
 /* Pie de totales: siempre opaco, así las filas no se ven por detrás al scrollear */
 @media (min-width: 721px) {
