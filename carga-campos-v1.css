@@ -1,0 +1,96 @@
+/* AuxiliOS · Campos de la carga de combustible.
+   Una sola ficha con divisores finos: etiqueta chica, valor grande, unidad fija y el estado del dato al lado de la etiqueta.
+   El color queda para lo que el chofer tiene que hacer: completar, corregir o guardar. */
+#modal-combustible.modal-backdrop { --cc-borde: var(--ax-border-strong); --cc-campo: var(--ax-surface); }
+
+/* Camión y fecha: contexto, sin caja */
+#modal-combustible.modal-backdrop .fuel-context { padding: 0 0 0 2px; margin-bottom: 12px; border: 0; background: none; }
+#modal-combustible.modal-backdrop .fuel-context strong { font-size: 19px; font-weight: 700; letter-spacing: .02em; }
+#modal-combustible.modal-backdrop .fuel-date input { width: 150px; min-height: 44px; border: 1px solid var(--cc-borde); border-radius: 12px; background: var(--cc-campo); font-size: 15px; font-weight: 500; color: var(--ax-text); }
+
+#modal-combustible.modal-backdrop .fuel-section { margin: 18px 2px 8px; color: var(--ax-text-2); font-size: 13px; }
+
+/* Ficha */
+#modal-combustible.modal-backdrop .fuel-ficha { overflow: hidden; border: 1px solid var(--cc-borde); border-radius: 16px; background: var(--cc-campo); }
+#modal-combustible.modal-backdrop .fuel-ficha .fuel-grid { gap: 0; }
+#modal-combustible.modal-backdrop .fuel-ficha .fuel-field { position: relative; display: block; padding: 10px 14px 8px; cursor: text; transition: background-color var(--ax-dur) var(--ax-ease); }
+#modal-combustible.modal-backdrop .fuel-numbers .fuel-field + .fuel-field { border-left: 1px solid var(--ax-border); }
+#modal-combustible.modal-backdrop .fuel-ficha > .fuel-field { border-top: 1px solid var(--ax-border); }
+#modal-combustible.modal-backdrop .fuel-field > span { display: flex; align-items: center; gap: 6px; min-height: 18px; color: var(--ax-text-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
+#modal-combustible.modal-backdrop .fuel-field > span small { color: var(--ax-text-3); font-size: 12px; font-weight: 400; }
+#modal-combustible.modal-backdrop .fuel-valor { display: flex; align-items: baseline; gap: 5px; }
+#modal-combustible.modal-backdrop .fuel-valor i { flex: none; color: var(--ax-text-3); font: 500 15px/1 var(--ax-font); }
+#modal-combustible.modal-backdrop .fuel-ficha .fuel-valor input {
+  flex: 1; width: 100%; min-width: 0; min-height: 36px; padding: 0; border: 0 !important; border-radius: 0; outline: 0; background: none !important; box-shadow: none !important;
+  color: var(--ax-text); font: 600 22px/1.2 var(--ax-font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; caret-color: var(--ax-accent);
+}
+#modal-combustible.modal-backdrop .fuel-ficha .fuel-estacion input { font-size: 17px; font-weight: 500; letter-spacing: 0; text-overflow: ellipsis; }
+#modal-combustible.modal-backdrop .fuel-ficha input::placeholder { color: var(--ax-text-3); font-weight: 400; opacity: .75; }
+#modal-combustible.modal-backdrop .fuel-km input::placeholder { font-size: 17px; }
+
+/* Foco: el campo entero responde, no sólo el texto */
+#modal-combustible.modal-backdrop .fuel-field::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: 4px; pointer-events: none; box-shadow: inset 0 0 0 2px transparent; transition: box-shadow var(--ax-dur-fast) var(--ax-ease); }
+#modal-combustible.modal-backdrop .fuel-field:focus-within::after { box-shadow: inset 0 0 0 2px var(--ax-accent); }
+#modal-combustible.modal-backdrop .fuel-numbers .fuel-field:first-child::after { border-top-left-radius: 15px; }
+#modal-combustible.modal-backdrop .fuel-numbers .fuel-field:last-child::after { border-top-right-radius: 15px; }
+#modal-combustible.modal-backdrop .fuel-ficha > .fuel-field:last-child::after { border-radius: 4px 4px 15px 15px; }
+
+/* De dónde salió el dato */
+#modal-combustible.modal-backdrop .fuel-estado { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; font-style: normal; font-weight: 500; }
+#modal-combustible.modal-backdrop .fuel-estado:empty { display: none; }
+#modal-combustible.modal-backdrop [data-estado="ticket"] .fuel-estado { color: var(--ax-ok-text, var(--ax-ok)); }
+#modal-combustible.modal-backdrop [data-estado="ticket"] .fuel-estado::before { content: ""; width: 9px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+#modal-combustible.modal-backdrop [data-estado="falta"] { background: var(--ax-accent-soft); }
+#modal-combustible.modal-backdrop [data-estado="falta"] .fuel-estado { color: var(--ax-warn-text, var(--ax-warn)); font-weight: 600; }
+
+/* Lo que llegó del ticket ilumina su campo una vez (la animación la dispara lectura-foto-v1.js) */
+#modal-combustible.modal-backdrop .fuel-ficha .lf-llego { animation: cc-nada 1.1s linear calc(var(--lf-orden, 0) * 110ms) backwards; }
+#modal-combustible.modal-backdrop .fuel-field:has(.lf-llego) { animation: cc-llego .9s var(--ax-ease-out) backwards; }
+@keyframes cc-nada { to { opacity: 1; } }
+@keyframes cc-llego { 0% { background-color: var(--ax-ok-soft); } 40% { background-color: var(--ax-ok-soft); } 100% { background-color: transparent; } }
+
+/* Total: resultado, no campo */
+#modal-combustible.modal-backdrop .fuel-total { min-height: 48px; margin: 0; padding: 8px 14px; border: 0; border-top: 1px solid var(--ax-border); border-radius: 0; background: var(--ax-surface-3); }
+#modal-combustible.modal-backdrop .fuel-total span { color: var(--ax-text-2); font-size: 14px; font-weight: 500; }
+#modal-combustible.modal-backdrop .fuel-total strong { color: var(--ax-text); font: 700 24px/1.1 var(--ax-font); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+
+/* Falta o está mal al guardar */
+#modal-combustible.modal-backdrop .fuel-ficha .is-missing { background: var(--ax-danger-soft); }
+#modal-combustible.modal-backdrop .fuel-ficha .is-missing::after { box-shadow: inset 0 0 0 2px var(--ax-danger); }
+#modal-combustible.modal-backdrop .fuel-ficha .is-missing > span, #modal-combustible.modal-backdrop .fuel-ficha .is-missing .fuel-estado { color: var(--ax-danger); }
+
+/* Aviso de la lectura: texto legible y el color sólo en la marca */
+#modal-combustible.modal-backdrop .fuel-status { position: relative; margin-top: 10px; padding: 11px 14px 11px 32px; border: 1px solid var(--ax-border) !important; border-radius: 12px; background: var(--cc-campo) !important; color: var(--ax-text) !important; font-size: 14px; line-height: 1.45; }
+#modal-combustible.modal-backdrop .fuel-status::before { content: ""; position: absolute; left: 14px; top: 17px; width: 8px; height: 8px; border-radius: 50%; background: var(--ax-warn); }
+#modal-combustible.modal-backdrop .fuel-status[data-tono="ok"]::before { background: var(--ax-ok); }
+#modal-combustible.modal-backdrop .fuel-status[data-tono="mal"]::before { background: var(--ax-danger); }
+
+/* Forma de pago: un selector, con la opción elegida que se desliza */
+#modal-combustible.modal-backdrop .fuel-pay { --desde: 0; --ancho: 10; --parte: calc((100% - 8px) / 33); position: relative; grid-template-columns: 10fr 14fr 9fr; gap: 0; padding: 4px; border: 1px solid var(--cc-borde); border-radius: 14px; background: var(--cc-campo); }
+#modal-combustible.modal-backdrop .fuel-pay::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: calc(4px + var(--desde) * var(--parte)); width: calc(var(--ancho) * var(--parte)); border-radius: 10px; background: var(--ax-accent); opacity: 0; transition: left var(--ax-dur-slow) var(--ax-ease), width var(--ax-dur-slow) var(--ax-ease), opacity var(--ax-dur) var(--ax-ease); }
+#modal-combustible.modal-backdrop .fuel-pay:has([aria-pressed="true"])::before { opacity: 1; }
+#modal-combustible.modal-backdrop .fuel-pay:has(#cb-transferencia[aria-pressed="true"]) { --desde: 10; --ancho: 14; }
+#modal-combustible.modal-backdrop .fuel-pay:has(#cb-app[aria-pressed="true"]) { --desde: 24; --ancho: 9; }
+#modal-combustible.modal-backdrop .fuel-pay button { position: relative; flex-direction: row; justify-content: center; gap: 6px; min-height: 46px; padding: 6px 4px; border: 0 !important; border-radius: 10px; background: none !important; box-shadow: none; color: var(--ax-text); font-size: 14px; font-weight: 500; transition: color var(--ax-dur) var(--ax-ease); }
+#modal-combustible.modal-backdrop .fuel-pay button[aria-pressed="true"] { color: var(--ax-accent-fg); font-weight: 600; }
+#modal-combustible.modal-backdrop .fuel-pay button > span { display: flex; font-size: 0; }
+#modal-combustible.modal-backdrop .fuel-pay .fuel-icon { width: 18px; height: 18px; color: currentColor; }
+#modal-combustible.modal-backdrop .fuel-pay.is-missing { border-color: var(--ax-danger); box-shadow: 0 0 0 1px var(--ax-danger); }
+#modal-combustible.modal-backdrop .fuel-pay.is-missing button { box-shadow: none; }
+
+#modal-combustible.modal-backdrop #cb-app-select { background: none !important; }
+#modal-combustible.modal-backdrop .fuel-apps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#modal-combustible.modal-backdrop .fuel-apps button { min-height: 46px; border: 1px solid var(--cc-borde) !important; border-radius: 12px; background: var(--cc-campo) !important; color: var(--ax-text); font: 500 14px/1.2 var(--ax-font); }
+#modal-combustible.modal-backdrop .fuel-apps button[aria-pressed="true"] { border-color: var(--ax-accent) !important; background: var(--ax-accent-soft) !important; box-shadow: inset 0 0 0 1px var(--ax-accent); font-weight: 600; }
+
+#modal-combustible.modal-backdrop .fuel-footer .btn-primary { height: 50px; border-radius: 14px; font-size: 16px; transition: transform var(--ax-dur-fast) var(--ax-ease); }
+#modal-combustible.modal-backdrop :is(.fuel-footer .btn-primary, .fuel-scan, .fuel-apps button):active { transform: scale(.985); }
+
+@media (max-width: 359px) {
+  #modal-combustible.modal-backdrop .fuel-ficha .fuel-field, #modal-combustible.modal-backdrop .fuel-total { padding-inline: 10px; }
+  #modal-combustible.modal-backdrop .fuel-ficha .fuel-valor input { font-size: 19px; }
+  #modal-combustible.modal-backdrop .fuel-pay .fuel-icon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #modal-combustible.modal-backdrop .fuel-field:has(.lf-llego) { animation: none; }
+}

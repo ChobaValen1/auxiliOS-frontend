@@ -321,7 +321,7 @@ function openFuelModal() {
   const appSel = document.getElementById('cb-app-select'); if (appSel) appSel.style.display = 'none';
   document.querySelectorAll('[id^="cb-efectivo"],[id^="cb-transferencia"],[id^="cb-app"]').forEach(el => { el.style.borderColor = 'var(--border)'; el.style.background = 'var(--bg)'; });
   selectedPayMethod = ''; selectedApp = '';
-  window._fuelTicketFile = null;
+  window._fuelTicketFile = null; window._fuelLeidos = {};
   _fuelCreatedAtDevice = new Date().toISOString(); // misma clave si hay que reintentar: no duplica la carga
   _fuelKmConfirmado = null;
   _fuelTicketEstado();
@@ -4654,8 +4654,8 @@ function _fuelTicketEstado() {
   if (label) label.textContent = file ? 'Ticket adjunto · cambiar foto' : (navigator.onLine ? 'Escanear ticket' : 'Sacar foto del ticket');
   if (hint) hint.textContent = file
     ? 'La foto se guarda con la carga'
-    : (navigator.onLine ? 'Sin ticket no se puede guardar · leemos litros, precio y km' : 'Sin señal: sacá la foto igual, se sube cuando vuelva');
-  if (typeof window !== 'undefined') window.AuxLectura?.ticket(file, _fuelBusy === 'scan');
+    : (navigator.onLine ? 'Sin ticket no se puede guardar · completamos lo que el ticket trae' : 'Sin señal: sacá la foto igual, se sube cuando vuelva');
+  if (typeof window !== 'undefined') { window.AuxLectura?.ticket(file, _fuelBusy === 'scan'); window.AuxCargaCampos?.pintar(); }
 }
 
 // El ticket que se sube: la versión liviana en JPEG (la misma que se lee). La original (2 a 5 MB) sólo
@@ -4963,6 +4963,7 @@ async function leerTicketCombustible(input) {
     status.style.color = color;
     status.style.background = bg;
     status.style.border = `1px solid ${color}44`;
+    status.setAttribute?.('data-tono', color.includes('green') ? 'ok' : color.includes('red') ? 'mal' : 'aviso');
     status.textContent = msg;
   };
   try {
@@ -5111,7 +5112,7 @@ async function leerTicketCombustible(input) {
     const falta = faltan.length ? `${d.tipo === 'ypf_ruta' && c.precio == null ? 'El ticket de YPF en Ruta no trae el precio. ' : ''}Falta completar ${faltan.join(', ').replace(/, ([^,]*)$/, ' y $1')}. ` : '';
     const dudoso = avisos.length > 0 || c.litros == null || c.precio == null || (d.confianza != null && Number(d.confianza) < 60);
     mostrar(
-      (leido.length ? `Leído: ${leido.join(' · ')}. ` : '') + (avisos.length ? avisos.join(' ') + ' ' : '') + falta + 'Revisá y corregí los campos antes de guardar.',
+      (leido.length && !falta ? `Leído: ${leido.join(' · ')}. ` : '') + (avisos.length ? avisos.join(' ') + ' ' : '') + (falta || 'Compará los datos con el papel antes de guardar.'),
       dudoso ? 'var(--amber)' : 'var(--green)', dudoso ? 'var(--amber-lo)' : 'rgba(52,199,89,0.1)'
     );
   } catch (err) {
@@ -5150,6 +5151,7 @@ function calcCombTotal() {
   const p = N.decimal(document.getElementById('cb-precio')?.value, 'importe') || 0;
   const el = document.getElementById('cb-total');
   if (el) el.textContent = '$' + N.texto(l * p, 2);
+  window.AuxCargaCampos?.pintar();
 }
 // Litros y precio aceptan coma o punto como los escribe el chofer («45,5», «1.250,90»).
 function sanitizeFuelDecimal(input) {
