@@ -207,3 +207,10 @@ test('los accesos rápidos del detalle respetan los permisos y piden confirmaci�
   assert.match(billing, /if \(type === 'revert' \|\| type === 'annul'\) return openRowAction\(id, type\);/);
   assert.match(billing, /typing \|\| !detailOnTop\(\)\) return;/);
 });
+
+test('en escritorio el detalle entra en la pantalla: sólo se desplaza la lista de conceptos', () => {
+  assert.match(css, /\.ob-detail\.ob-detail-areas \{ container: ob-detail \/ size; \}/);
+  assert.match(css, /\.ob-cols \{ flex: 1 1 0; grid-template-rows: minmax\(0, 1fr\)/);
+  assert.match(css, /\[data-ob-area="desglose"\] \.bd-wrap \{ flex: 0 1 auto; min-height: 0; overflow-y: auto;/);
+  assert.match(css, /@container ob-detail \(max-height: 780px\)/);
+});

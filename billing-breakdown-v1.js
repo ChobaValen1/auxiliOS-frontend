@@ -37,7 +37,7 @@
       out.push({
         tipo: 'concepto', etiqueta: c.service_name || c.role || 'Concepto',
         codigo: c.instance_code || '',
-        detalle: [c.instance_code ? 'Prestación ' + c.instance_code : '', u, FUENTES[c.price_source] || c.price_source].filter(Boolean).join(' · '),
+        detalle: [c.instance_code && String(c.instance_code) !== String(o.codigoServicio || '') ? 'Prestación ' + c.instance_code : '', u, FUENTES[c.price_source] || c.price_source].filter(Boolean).join(' · '),
         cantidad: c.quantity == null ? 1 : num(c.quantity), unitario: num(c.unit_price), importe: num(c.subtotal)
       });
     });
@@ -78,6 +78,8 @@
     var o = opts || {}, cur = o.currency || (quote && quote.currency) || 'ARS', d = filas(quote, o);
     if (!d.filas.length) return '<div class="bd-empty">Sin conceptos para desglosar.</div>';
     var rounding = quote && quote.km_rounding_mode === 'nearest_integer' ? '<p class="bd-rounding-note">Kilómetros enteros · ' + esc(cantidad(quote.billable_distance_km_before_rounding)) + ' km facturables → ' + esc(cantidad(quote.billable_distance_km)) + ' km (' + (quote.km_rounding_scope === 'total' ? 'redondeo del total' : 'redondeo por tipo de kilómetro') + '). La distancia real se conserva.</p>' : '';
+    // En el detalle de Facturación el encabezado ya da el N° y el lugar es justo: la nota va en una línea.
+    if (rounding && o.notaCorta) rounding = '<p class="bd-rounding-note" title="La distancia real se conserva">' + esc(cantidad(quote.billable_distance_km_before_rounding)) + ' km → ' + esc(cantidad(quote.billable_distance_km)) + ' km facturables (' + (quote.km_rounding_scope === 'total' ? 'redondeo del total' : 'redondeo por tipo de kilómetro') + ')</p>';
     var cuerpo = d.filas.map(function (f) {
       var cuenta = f.cantidad == null ? '' : cantidad(f.cantidad) + ' × ' + money(f.unitario, cur);
       return '<tr class="bd-' + f.tipo + '"><td class="bd-what"><b>' + esc(f.etiqueta) + '</b>' + (f.detalle ? '<small>' + esc(f.detalle) + '</small>' : '') + '</td>'

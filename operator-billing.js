@@ -842,7 +842,7 @@
   function componentMarkup(quote) {
     const bd = window.AuxiliosBillingBreakdown;
     return bd
-      ? bd.tabla(quote, { currency: quote.currency, total: quote.current_company_amount })
+      ? bd.tabla(quote, { currency: quote.currency, total: quote.current_company_amount, codigoServicio: S.detail?.service?.service_order_number, notaCorta: true })
       : '<div class="ob-empty">El desglose no está disponible.</div>';
   }
 
@@ -936,7 +936,7 @@
       </div>` : '';
     const row = rowById(S.detailId);
     const sub = ['Servicio a facturar', S.detail?.service?.service_name || row.service_name].filter(Boolean).join(' · ');
-    return `<div class="ob-detail-head"><div class="ob-detail-id"><span class="ob-detail-badge" aria-hidden="true">${ico('receipt')}</span><div><h3 id="ob-detail-title">${esc(title)}</h3><span class="ob-detail-sub">${esc(sub)}</span></div></div><div class="ob-detail-actions">${extra}${navButtons}<button class="ob-button" type="button" data-ob="close-detail" title="Cerrar (Esc)">${ico('x')}Cerrar</button></div></div>`;
+    return `<div class="ob-detail-head"><div class="ob-detail-id"><span class="ob-detail-badge" aria-hidden="true">${ico('receipt')}</span><div><h3 id="ob-detail-title">${esc(title)}</h3><span class="ob-detail-sub">${esc(sub)}</span></div></div>${extra}<div class="ob-detail-actions">${navButtons}<button class="ob-button" type="button" data-ob="close-detail" title="Cerrar (Esc)" aria-label="Cerrar">${ico('x')}<span>Cerrar</span></button></div></div>`;
   }
 
   /* Detalle en tarjetas. Izquierda: datos, cliente y desglose. Derecha: recorrido y mapa.
@@ -951,7 +951,7 @@
   /* Accesos rápidos del detalle: las mismas acciones (y permisos) del menú de la fila, a la vista.
      Las letras funcionan sólo con el detalle al frente; revertir y anular no tienen, a propósito. */
   function quickActionsMarkup() {
-    const item = (action, icon, label, key = '', cls = '') => `<button class="ob-quick${cls}" type="button" data-ob="${action}"${key ? ` aria-keyshortcuts="${key}"` : ''}>${ico(icon)}<span>${label}</span>${key ? `<kbd aria-hidden="true">${key}</kbd>` : ''}</button>`;
+    const item = (action, icon, label, key = '', cls = '') => `<button class="ob-quick${cls}" type="button" data-ob="${action}" title="${label}${key ? ` (${key})` : ''}" aria-label="${label}"${key ? ` aria-keyshortcuts="${key}"` : ''}>${ico(icon)}<span>${label}</span>${key ? `<kbd aria-hidden="true">${key}</kbd>` : ''}</button>`;
     return `<div class="ob-quickbar" role="group" aria-label="Accesos rápidos">${canCorrect() ? item('quick-edit', 'pencil', 'Modificar', 'E') + item('quick-view', 'eye', 'Ver servicio', 'V') : ''}${item('quick-copy', 'copy', 'Copiar datos', 'C')}${canRevert() ? item('quick-revert', 'rotate-ccw', 'Revertir', '', ' is-apart') : ''}${canCorrect() ? item('quick-annul', 'ban', 'Anular', '', ' is-danger') : ''}</div>`;
   }
 
@@ -1051,7 +1051,7 @@
     const history = `<details class="ob-area ob-area-history" data-ob-area="history"><summary><span class="ob-area-title"><span class="ob-area-icon" aria-hidden="true">${ico('file-check')}</span><span class="ob-tariff-name">${tariff}</span></span><span class="ob-history-link">Historial de Facturación (${revisions.length})<span class="ob-area-chev" aria-hidden="true">${ico('chevron-down')}</span></span></summary><div class="ob-area-body">${revisionTimeline(revisions, cur)}</div></details>`;
 
     const fade = S.detailFade; S.detailFade = false;
-    return `<aside class="ob-detail ob-detail-areas${fade ? ' is-stepping' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-detail-title" tabindex="-1">${detailHeadMarkup(service.service_order_number || service.service_number || 'Servicio')}${quickActionsMarkup()}<div class="ob-detail-body">
+    return `<aside class="ob-detail ob-detail-areas${fade ? ' is-stepping' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-detail-title" tabindex="-1">${detailHeadMarkup(service.service_order_number || service.service_number || 'Servicio', quickActionsMarkup())}<div class="ob-detail-body">
       ${alerts ? `<div class="ob-alerts">${alerts}</div>` : ''}<div class="ob-cols"><div class="ob-col">${areaFact}${detailArea('cliente', 'Cliente y Vehículo', areaCliente, true)}${detailArea('desglose', 'Desglose de costos', areaDesglose, open)}</div><div class="ob-col">${detailArea('recorrido', 'Recorrido', areaRecorrido, true)}${detailArea('mapa', 'Recorrido en mapa', areaMapa, open)}</div></div>${history}
     </div><footer class="ob-detail-foot"><small class="ob-foot-amount"><span class="ob-foot-icon" aria-hidden="true">${ico('trending-up')}</span>Importe a facturar <b class="ob-money">${esc(money(quote.current_company_amount, cur))}</b>${selected ? `<span class="ob-foot-picked">${esc(joinParts(selectionParts()))} en la factura</span>` : ''}</small><div>${remito}${pick}</div></footer></aside>`;
   }
@@ -1272,7 +1272,7 @@
     if (!e.bases) return `<div class="ob-base-panel"><p class="ob-base-error">${esc(e.error)}</p><div class="ob-base-foot">${cancel}</div></div>`;
     const options = e.bases.map(b => {
       const id = String(b.base_id), current = id === e.current;
-      return `<button class="ob-base-option" type="button" data-ob="base-pick" data-base-id="${esc(id)}" aria-pressed="${id === e.pick}" ${current || e.saving || !b.point ? 'disabled' : ''}><b>${esc(b.name)}</b><small>${current ? 'Base actual' : b.point ? `a ${esc(routeKm(b.away))} del origen en línea recta` : 'Sin ubicación cargada'}</small></button>`;
+      return `<button class="ob-base-option" type="button" data-ob="base-pick" data-base-id="${esc(id)}" title="Distancia en línea recta" aria-pressed="${id === e.pick}" ${current || e.saving || !b.point ? 'disabled' : ''}><b>${esc(b.name)}</b><small>${current ? 'Base actual' : b.point ? `a ${esc(routeKm(b.away))} del origen` : 'Sin ubicación cargada'}</small></button>`;
     }).join('');
     const p = e.preview, cur = S.detail?.current_quote?.currency;
     const cell = (label, before, after) => `<div><small>${label}</small><span>${esc(before)}</span><b>${esc(after)}</b></div>`;
