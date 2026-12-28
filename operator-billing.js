@@ -842,7 +842,7 @@
   function componentMarkup(quote) {
     const bd = window.AuxiliosBillingBreakdown;
     return bd
-      ? bd.tabla(quote, { currency: quote.currency, total: quote.current_company_amount })
+      ? bd.tabla(quote, { currency: quote.currency, total: quote.current_company_amount, codigoServicio: S.detail?.service?.service_order_number, notaCorta: true })
       : '<div class="ob-empty">El desglose no está disponible.</div>';
   }
 
@@ -934,18 +934,68 @@
     const navButtons = nav.index >= 0 ? `<div class="ob-detail-nav" role="group" aria-label="Recorrer servicios">
         <button class="ob-button ob-icon-button" type="button" data-ob="detail-prev" ${nav.prev ? '' : 'disabled'} title="Servicio anterior (←)" aria-label="Servicio anterior">${ico('chevron-left')}</button>${pos}<button class="ob-button ob-icon-button" type="button" data-ob="detail-next" ${nav.next ? '' : 'disabled'} title="Servicio siguiente (→)" aria-label="Servicio siguiente">${ico('chevron-right')}</button>
       </div>` : '';
-    return `<div class="ob-detail-head"><div><h3 id="ob-detail-title">${esc(title)}</h3></div><div class="ob-detail-actions">${extra}${navButtons}<button class="ob-button" type="button" data-ob="close-detail" title="Cerrar (Esc)">${ico('x')}Cerrar</button></div></div>`;
+    const row = rowById(S.detailId);
+    const sub = ['Servicio a facturar', S.detail?.service?.service_name || row.service_name].filter(Boolean).join(' · ');
+    return `<div class="ob-detail-head"><div class="ob-detail-id"><span class="ob-detail-badge" aria-hidden="true">${ico('receipt')}</span><div><h3 id="ob-detail-title">${esc(title)}</h3><span class="ob-detail-sub">${esc(sub)}</span></div></div>${extra}<div class="ob-detail-actions">${navButtons}<button class="ob-button" type="button" data-ob="close-detail" title="Cerrar (Esc)" aria-label="Cerrar">${ico('x')}<span>Cerrar</span></button></div></div>`;
   }
 
-  /* Detalle por áreas, en el orden que se lee una factura:
-     Servicio · Info de Facturación · Cliente y Vehículo · Recorrido · Desglose de costos.
-     Sólo se muestra lo que el servicio tiene; en celular cada área es un acordeón. */
-  const AREA_EMOJI = { facturacion: '🧾', cliente: '🚗', recorrido: '📍', desglose: '💰', history: '🕘' };
+  /* Detalle en tarjetas. Izquierda: datos, cliente y desglose. Derecha: recorrido y mapa.
+     Sólo se muestra lo que el servicio tiene; en celular cada tarjeta es un acordeón. */
+  const AREA_ICON = { cliente: 'car', recorrido: 'map-pin', mapa: 'route', desglose: 'coins' };
   function detailArea(key, title, body, open) {
     if (!body) return '';
-    return `<details class="ob-area" data-ob-area="${key}"${open ? ' open' : ''}><summary><span class="ob-area-title"><span class="ob-area-emoji" aria-hidden="true">${AREA_EMOJI[key] || ''}</span>${esc(title)}</span><span class="ob-area-chev" aria-hidden="true">${ico('chevron-down')}</span></summary><div class="ob-area-body">${body}</div></details>`;
+    return `<details class="ob-area" data-ob-area="${key}"${open ? ' open' : ''}><summary><span class="ob-area-title"><span class="ob-area-icon" aria-hidden="true">${ico(AREA_ICON[key])}</span>${esc(title)}</span><span class="ob-area-chev" aria-hidden="true">${ico('chevron-down')}</span></summary><div class="ob-area-body">${body}</div></details>`;
   }
   const isMobileView = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
+
+  /* Accesos rápidos del detalle: las mismas acciones (y permisos) del menú de la fila, a la vista.
+     Las letras funcionan sólo con el detalle al frente; revertir y anular no tienen, a propósito. */
+  function quickActionsMarkup() {
+    const item = (action, icon, label, key = '', cls = '') => `<button class="ob-quick${cls}" type="button" data-ob="${action}" title="${label}${key ? ` (${key})` : ''}" aria-label="${label}"${key ? ` aria-keyshortcuts="${key}"` : ''}>${ico(icon)}<span>${label}</span>${key ? `<kbd aria-hidden="true">${key}</kbd>` : ''}</button>`;
+    return `<div class="ob-quickbar" role="group" aria-label="Accesos rápidos">${canCorrect() ? item('quick-edit', 'pencil', 'Modificar', 'E') + item('quick-view', 'eye', 'Ver servicio', 'V') : ''}${item('quick-copy', 'copy', 'Copiar datos', 'C')}${canRevert() ? item('quick-revert', 'rotate-ccw', 'Revertir', '', ' is-apart') : ''}${canCorrect() ? item('quick-annul', 'ban', 'Anular', '', ' is-danger') : ''}</div>`;
+  }
+
+  function detailSummaryText() {
+    const s = S.detail?.service || {}, quote = S.detail?.current_quote || {};
+    const km = BD()?.kilometros(quote, s)?.facturable;
+    const line = (label, value) => value ? `${label}: ${value}` : '';
+    return [
+      line('Servicio', s.service_order_number || s.service_number),
+      line('Fecha', s.scheduled_for ? date(s.scheduled_for) : ''),
+      line('Prestadora', s.company_name),
+      line('Base', s.billing_base_name),
+      line('Cliente', s.customer_name),
+      line('Vehículo', [s.vehicle_make_model, s.vehicle_plate].filter(Boolean).join(' · ')),
+      line('Origen', s.origin),
+      line('Destino', s.destination),
+      line('Km facturables', km != null ? num(km).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : ''),
+      line('Importe', money(quote.current_company_amount, quote.currency))
+    ].filter(Boolean).join('\n');
+  }
+
+  async function quickAction(type) {
+    const id = S.detailId;
+    if (!id || !S.detail) return;
+    if (type === 'edit') return editServiceById(id);
+    if (type === 'view') {
+      if (!canCorrect()) return;
+      return typeof window.verServicioOperador === 'function' ? window.verServicioOperador(id) : notify('Servicios todavía se está cargando', 'warning');
+    }
+    if (type === 'copy') {
+      try { await navigator.clipboard.writeText(detailSummaryText()); notify('Datos del servicio copiados', 'success'); }
+      catch { notify('No se pudo copiar', 'error'); }
+      return;
+    }
+    if (type === 'revert' || type === 'annul') return openRowAction(id, type);
+  }
+
+  // El detalle está al frente (no tapado por el editor, el remito o el mapa grande).
+  function detailOnTop() {
+    const head = document.querySelector('#screen-facturacion .ob-detail-head');
+    if (!head) return false;
+    const box = head.getBoundingClientRect();
+    return head.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 6));
+  }
 
   function detailMarkup() {
     const detail = S.detail;
@@ -958,7 +1008,7 @@
     const km = BD()?.kilometros(quote, service) || {};
     const kmNum = value => esc(num(value).toLocaleString('es-AR', { maximumFractionDigits: 1 }));
     const kmLine = km.facturable != null
-      ? `<b>${kmNum(km.facturable)} km</b>${km.ripio ? ` <span class="ob-km-split">(Asfalto ${kmNum(km.asfalto)} km · Ripio ${kmNum(km.ripio)} km)</span>` : ''}` : '';
+      ? `<b>${ico('truck')}${kmNum(km.facturable)} km facturables</b>${km.ripio ? ` <span class="ob-km-split">(Asfalto ${kmNum(km.asfalto)} km · Ripio ${kmNum(km.ripio)} km)</span>` : ''}` : '';
     const id = String(S.detailId || service.service_id || '');
     const row = S.rows.find(item => String(item.service_id) === id) || {};
     const pricingError = row.pricing_error || quote.pricing_error || '';
@@ -980,12 +1030,8 @@
       !hasRemito ? `<div class="ob-hero-change">${ico('file-x')}<span>Este servicio no tiene remito cargado.</span></div>` : ''
     ].join('');
 
-    const areaFact = [
-      alerts,
-      facts(fact('Fecha', service.scheduled_for ? esc(date(service.scheduled_for)) : ''), fact('Prestadora', esc(company)), fact('Base', esc(service.billing_base_name || '')),
-        fact('Tipo de servicio', esc(service.service_name || '')), fact('N° de orden', esc(service.service_order_number || service.service_number || ''))),
-      service.operator_notes ? `<div class="ob-note"><small>Notas del operador</small><p>${esc(service.operator_notes)}</p></div>` : ''
-    ].join('');
+    const tile = (icon, label, value) => value ? `<div class="ob-tile"><span class="ob-tile-icon" aria-hidden="true">${ico(icon)}</span><div><small>${label}</small><b>${value}</b></div></div>` : '';
+    const areaFact = `<section class="ob-tiles" aria-label="Info de Facturación">${tile('calendar', 'Fecha', service.scheduled_for ? esc(date(service.scheduled_for)) : '')}${tile('building-2', 'Prestadora', esc(company))}${tile('layers', 'Base', esc(service.billing_base_name || ''))}</section>${service.operator_notes ? `<div class="ob-note"><small>Notas del operador</small><p>${esc(service.operator_notes)}</p></div>` : ''}`;
 
     const areaCliente = facts(fact('Cliente', esc(service.customer_name || '')),
       fact('DNI / CUIT', esc(service.customer_tax_id || service.customer_document || '')),
@@ -993,39 +1039,52 @@
       fact('Marca y modelo', esc(service.vehicle_make_model || '')), fact('Patente', esc(service.vehicle_plate || '')));
 
     const areaRecorrido = `<div class="ob-route">${placeBlock('Origen', service.origin)}<span class="ob-route-arrow" aria-hidden="true">${ico('chevron-right')}</span>${placeBlock('Destino', service.destination)}</div>
-      ${kmLine ? `<p class="ob-km-line">${kmLine}</p>` : ''}<div class="ob-map-slot" data-ob-map="${esc(id)}"></div>`;
+      ${kmLine ? `<p class="ob-km-line">${kmLine}</p>` : ''}`;
+    const areaMapa = `${mapPillsMarkup(service, id)}<div class="ob-base-slot">${basePanelMarkup()}</div><div class="ob-map-slot" data-ob-map="${esc(id)}"></div>`;
 
     const areaDesglose = `${componentMarkup(quote)}
       ${separateTolls ? `<p class="ob-tariff">${ico('info')}<span>Más ${esc(money(quote.separate_toll_amount, cur))} de peajes que se facturan por separado.</span></p>` : ''}
-      ${changed ? `<div class="ob-compare"><div><small>Al cierre</small><b class="ob-money">${esc(money(quote.stored_company_amount, cur))}</b></div><div><small>Con la tarifa de hoy</small><b class="ob-money">${esc(money(quote.current_company_amount, cur))}</b></div><div class="${delta > 0 ? 'is-up' : 'is-down'}"><small>Diferencia</small><b class="ob-money">${esc(signedMoney(delta, cur))}</b></div></div>` : ''}
-      <p class="ob-tariff">${ico('file-check')}<span>${esc(quote.rate_card_name || 'Sin tarifario')}${quote.rate_card_version ? ` · v${esc(quote.rate_card_version)}` : ''}${quote.contract_name ? ` · Contrato ${esc(quote.contract_name)}` : ''}</span></p>`;
+      ${changed ? `<div class="ob-compare"><div><small>Al cierre</small><b class="ob-money">${esc(money(quote.stored_company_amount, cur))}</b></div><div><small>Con la tarifa de hoy</small><b class="ob-money">${esc(money(quote.current_company_amount, cur))}</b></div><div class="${delta > 0 ? 'is-up' : 'is-down'}"><small>Diferencia</small><b class="ob-money">${esc(signedMoney(delta, cur))}</b></div></div>` : ''}`;
 
     const revisions = Array.isArray(detail.revisions) ? detail.revisions : [];
-    const history = `<details class="ob-area ob-area-history" data-ob-area="history"><summary><span class="ob-area-title"><span class="ob-area-emoji" aria-hidden="true">${AREA_EMOJI.history}</span>Historial de Facturación (${revisions.length})</span><span class="ob-area-chev" aria-hidden="true">${ico('chevron-down')}</span></summary><div class="ob-area-body">${revisionTimeline(revisions, cur)}</div></details>`;
-
+    const tariff = `${esc(quote.rate_card_name || 'Sin tarifario')}${quote.rate_card_version ? ` · v${esc(quote.rate_card_version)}` : ''}${quote.contract_name ? ` · Contrato ${esc(quote.contract_name)}` : ''}`;
+    const history = `<details class="ob-area ob-area-history" data-ob-area="history"><summary><span class="ob-area-title"><span class="ob-area-icon" aria-hidden="true">${ico('file-check')}</span><span class="ob-tariff-name">${tariff}</span></span><span class="ob-history-link">Historial de Facturación (${revisions.length})<span class="ob-area-chev" aria-hidden="true">${ico('chevron-down')}</span></span></summary><div class="ob-area-body">${revisionTimeline(revisions, cur)}</div></details>`;
 
     const fade = S.detailFade; S.detailFade = false;
-    return `<aside class="ob-detail ob-detail-areas${fade ? ' is-stepping' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-detail-title" tabindex="-1">${detailHeadMarkup(service.service_order_number || service.service_number || 'Servicio')}<div class="ob-detail-body">
-      <div class="ob-cols"><div class="ob-col">${detailArea('facturacion', 'Info de Facturación', areaFact, true)}${detailArea('cliente', 'Cliente y Vehículo', areaCliente, true)}${detailArea('desglose', 'Desglose de costos', areaDesglose, open)}</div><div class="ob-col">${detailArea('recorrido', 'Recorrido', areaRecorrido, open)}</div></div>${history}
-    </div>${`<footer class="ob-detail-foot"><small class="ob-foot-amount">Importe a facturar <b class="ob-money">${esc(money(quote.current_company_amount, cur))}</b>${selected ? ` · ${esc(joinParts(selectionParts()))} en la factura` : ''}</small><div>${remito}${pick}</div></footer>`}</aside>`;
+    return `<aside class="ob-detail ob-detail-areas${fade ? ' is-stepping' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-detail-title" tabindex="-1">${detailHeadMarkup(service.service_order_number || service.service_number || 'Servicio', quickActionsMarkup())}<div class="ob-detail-body">
+      ${alerts ? `<div class="ob-alerts">${alerts}</div>` : ''}<div class="ob-cols"><div class="ob-col">${areaFact}${detailArea('cliente', 'Cliente y Vehículo', areaCliente, true)}${detailArea('desglose', 'Desglose de costos', areaDesglose, open)}</div><div class="ob-col">${detailArea('recorrido', 'Recorrido', areaRecorrido, true)}${detailArea('mapa', 'Recorrido en mapa', areaMapa, open)}</div></div>${history}
+    </div><footer class="ob-detail-foot"><small class="ob-foot-amount"><span class="ob-foot-icon" aria-hidden="true">${ico('trending-up')}</span>Importe a facturar <b class="ob-money">${esc(money(quote.current_company_amount, cur))}</b>${selected ? `<span class="ob-foot-picked">${esc(joinParts(selectionParts()))} en la factura</span>` : ''}</small><div>${remito}${pick}</div></footer></aside>`;
   }
 
   /* Mapa del recorrido: una sola instancia de Google Maps que se reutiliza al pasar de un servicio
      a otro (el div del mapa se guarda aparte y se vuelve a pegar después de cada render).
-     En celular sólo se arma cuando se abre el área Recorrido. */
-  const MAP = { el: null, map: null, line: null, markers: [], job: 0 };
+     En celular sólo se arma cuando se abre el área del mapa.
+     Muestra Origen → Destino; con «Ver recorrido con bases», la vuelta completa. */
+  const MAP = { el: null, map: null, layers: [], job: 0, routes: new Map(), Bubble: null };
+  const FULL_ROUTE = 'base_origin_destination_base';
+  const pointOf = (lat, lng) => lat == null || lng == null || lat === '' || lng === '' || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng)) ? null : { lat: Number(lat), lng: Number(lng) };
+  const servicePoints = service => ({ origin: pointOf(service.origin_lat, service.origin_lng), destination: pointOf(service.destination_lat, service.destination_lng) });
+  const routeKm = value => `${num(value).toLocaleString('es-AR', { maximumFractionDigits: 1 })} km`;
+  const timeText = seconds => { const m = Math.round(num(seconds) / 60), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
   function routeNote(service) {
     if (service.driver_activated && service.activation_kind !== 'origin') return 'Activado con kilometraje manual: no hay un recorrido automático.';
     return 'Este servicio no tiene un recorrido calculado.';
   }
-  function mapLinks(service, points) {
+  function mapsHref(points) {
     const q = p => `${p.lat},${p.lng}`;
-    const o = points.origin, d = points.destination;
-    if (!o && !d) return '';
+    if (!points.origin && !points.destination) return '';
     let href = 'https://www.google.com/maps/dir/?api=1&travelmode=driving';
-    if (o) href += `&origin=${encodeURIComponent(q(o))}`;
-    if (d) href += `&destination=${encodeURIComponent(q(d))}`;
-    return `<a class="ob-button" href="${href}" target="_blank" rel="noopener">${ico('external-link')}Google Maps</a>`;
+    if (points.origin) href += `&origin=${encodeURIComponent(q(points.origin))}`;
+    if (points.destination) href += `&destination=${encodeURIComponent(q(points.destination))}`;
+    return href;
+  }
+  function mapPillsMarkup(service, id) {
+    const points = servicePoints(service), both = points.origin && points.destination, href = mapsHref(points);
+    return `<div class="ob-map-pills">
+      ${canCorrect() ? `<button class="ob-pill" type="button" data-ob="base-edit" aria-expanded="${Boolean(S.baseEdit)}">${ico('warehouse')}Cambiar base</button>` : ''}
+      ${both && !service.driver_activated ? `<button class="ob-pill" type="button" data-ob="map-bases" aria-pressed="${Boolean(S.mapBases)}">${ico('route')}Ver recorrido con bases</button>` : ''}
+      <span class="ob-map-tools">${href ? `<a class="ob-button ob-icon-button" href="${href}" target="_blank" rel="noopener" title="Abrir en Google Maps" aria-label="Abrir en Google Maps">${ico('external-link')}</a><button class="ob-button ob-icon-button" type="button" data-ob="map-expand" data-service-id="${esc(id)}" title="Ampliar mapa" aria-label="Ampliar mapa">${ico('maximize-2')}</button>` : ''}</span>
+    </div>`;
   }
   async function ensureRouteMap() {
     if (window.ServiceRouteMap) return window.ServiceRouteMap;
@@ -1040,50 +1099,298 @@
     return window.ServiceRouteMap || null;
   }
 
+  /* Corta el trazado guardado (Base → Origen → Destino → Base) en sus tres tramos.
+     Con los km de cada tramo se corta por distancia; si no están o no coinciden, por cercanía.
+     Devuelve null cuando el trazado no es una vuelta completa (enganchados, activados, km manual). */
+  function cutRoute(path, points, legs, SRM) {
+    if (!SRM?.distance || path.length < 3 || !points.origin || !points.destination) return null;
+    if (SRM.distance(path[0], path[path.length - 1]) > 700) return null;
+    const near = (i, p) => SRM.distance(path[i], p) <= 700;
+    const slice = (i, j) => [path.slice(0, i + 1), path.slice(i, j + 1), path.slice(j)];
+    const meters = (Array.isArray(legs) ? legs : []).map(l => num(l.distanceMeters));
+    if (meters.length === 3) {
+      const acc = [0];
+      for (let i = 1; i < path.length; i++) acc.push(acc[i - 1] + SRM.distance(path[i - 1], path[i]));
+      const scale = acc[acc.length - 1] / (meters[0] + meters[1] + meters[2] || 1);
+      const at = target => { let i = 0; while (i < acc.length - 1 && acc[i] < target) i++; return i && target - acc[i - 1] < acc[i] - target ? i - 1 : i; };
+      const i = at(meters[0] * scale), j = at((meters[0] + meters[1]) * scale);
+      if (near(i, points.origin) && near(j, points.destination)) return slice(i, j);
+    }
+    const parts = SRM.splitPath([...path], [{ point: path[0], name: 'Base' }, { point: points.origin, name: 'Origen' }, { point: points.destination, name: 'Destino' }, { point: path[path.length - 1], name: 'Base', return: true }]);
+    return parts.length === 3 ? parts.map(p => p.points) : null;
+  }
+
+  async function fetchRoute(service, base) {
+    const at = p => ({ latitude: p.lat, longitude: p.lng }), points = servicePoints(service);
+    const { data, error } = await db().functions.invoke('maps-proxy', { body: {
+      action: 'route', routeMode: FULL_ROUTE, base: at(base), origin: at(points.origin), destination: at(points.destination),
+      departureTime: new Date(service.scheduled_for || Date.now()).toISOString()
+    } });
+    if (error || data?.error || !data?.polyline || !num(data.distanceMeters)) throw new Error('No se pudo calcular el recorrido. Probá de nuevo en un momento.');
+    return data;
+  }
+
+  /* Recorrido completo del servicio con su base actual. Sirve el guardado si sale de esa base;
+     si no (o si no hay), se consulta sin modificar nada. */
+  async function fullRoute(service, stored) {
+    const key = `${S.detailId}|${service.billing_base_name || ''}`;
+    if (MAP.routes.has(key)) return MAP.routes.get(key);
+    const { data, error } = await db().rpc('get_operator_service_context_v1', { p_company_id: service.company_id, p_scheduled_for: new Date(service.scheduled_for).toISOString() });
+    if (error) throw error;
+    const base = (data?.bases || []).find(b => b.name === service.billing_base_name);
+    const point = base && pointOf(base.latitude, base.longitude);
+    if (!point) throw new Error('La base de este servicio no tiene una ubicación cargada.');
+    let route = stored;
+    if (!stored.cut || window.ServiceRouteMap.distance(stored.path[0], point) > 700) {
+      const fresh = await fetchRoute(service, point);
+      route = routeModel(service, fresh.polyline, fresh.legs);
+      if (!route.cut) throw new Error('No se pudo armar el recorrido con bases.');
+    }
+    route = { ...route, base: point };
+    MAP.routes.set(key, route);
+    return route;
+  }
+
+  function routeModel(service, polyline, legs) {
+    const SRM = window.ServiceRouteMap, path = SRM.decode(polyline);
+    return { path, legs: Array.isArray(legs) ? legs : [], cut: cutRoute(path, servicePoints(service), legs, SRM) };
+  }
+
   async function mountMap(screen) {
     const slot = screen.querySelector('.ob-map-slot[data-ob-map]');
     const service = S.detail?.service;
     if (!slot || !service) return;
+    const area = slot.closest('details');
+    if (area && !area.open) { area.addEventListener('toggle', () => { if (area.open) mountMap(document.getElementById('screen-facturacion') || screen); }, { once: true }); return; }
     const SRM = await ensureRouteMap();
     if (!slot.isConnected) return;
-    const coord = (lat, lng) => SRM?.coordinate ? SRM.coordinate(lat, lng) : null;
-    const points = { origin: coord(service.origin_lat, service.origin_lng), destination: coord(service.destination_lat, service.destination_lng) };
-    const path = SRM?.decode ? SRM.decode(service.route_polyline) : [];
-    if (!SRM?.loadSdk || (!path.length && !points.origin && !points.destination)) {
+    const points = servicePoints(service);
+    if (!SRM?.loadSdk || (!service.route_polyline && !points.origin && !points.destination)) {
       slot.innerHTML = `<p class="ob-map-note">${esc(routeNote(service))}</p>`;
       return;
     }
-    const area = slot.closest('details');
-    if (area && !area.open) { area.addEventListener('toggle', () => { if (area.open) mountMap(document.getElementById('screen-facturacion') || screen); }, { once: true }); return; }
     const job = ++MAP.job;
-    slot.innerHTML = `<div class="ob-map-box"><div class="ob-map-loading">Cargando mapa…</div></div><div class="ob-map-actions">${mapLinks(service, points)}<button class="ob-button" type="button" data-ob="map-expand" data-service-id="${esc(S.detailId)}">${ico('map')}Ampliar</button></div>`;
+    slot.innerHTML = '<div class="ob-map-box"><div class="ob-map-loading">Cargando mapa…</div></div><div class="ob-map-info" aria-live="polite"></div>';
     try {
       const maps = await SRM.loadSdk();
       if (job !== MAP.job || !slot.isConnected) return;
-      const box = slot.querySelector('.ob-map-box');
       if (!MAP.el) { MAP.el = document.createElement('div'); MAP.el.className = 'ob-map-canvas'; }
-      box.replaceChildren(MAP.el);
-      if (!MAP.map) MAP.map = new maps.Map(MAP.el, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false, styles: SRM.mapStyle ? SRM.mapStyle() : undefined });
-      MAP.line?.setMap(null);
-      MAP.markers.forEach(m => m.setMap(null));
-      MAP.markers = [];
-      const bounds = new maps.LatLngBounds();
-      if (path.length) {
-        MAP.line = new maps.Polyline({ map: MAP.map, path, strokeColor: '#f5a623', strokeWeight: 4, clickable: false });
-        path.forEach(p => bounds.extend(p));
-      }
-      [['A', points.origin, 'Origen'], ['B', points.destination, 'Destino']].forEach(([label, point, title]) => {
-        if (!point) return;
-        MAP.markers.push(new maps.Marker({ map: MAP.map, position: point, label, title }));
-        bounds.extend(point);
-      });
-      if (!path.length) slot.insertAdjacentHTML('beforeend', '<p class="ob-map-note">Sin trazado guardado: se muestran sólo el origen y el destino.</p>');
+      slot.querySelector('.ob-map-box').replaceChildren(MAP.el);
+      if (!MAP.map) MAP.map = new maps.Map(MAP.el, { disableDefaultUI: true, zoomControl: true, gestureHandling: 'cooperative', clickableIcons: false });
+      MAP.map.setOptions({ styles: SRM.mapStyle ? SRM.mapStyle() : undefined });
       maps.event.trigger(MAP.map, 'resize');
-      MAP.map.fitBounds(bounds, 24);
+      await drawRoute();
     } catch (error) {
       if (job === MAP.job && slot.isConnected) slot.querySelector('.ob-map-box').innerHTML = `<p class="ob-map-note">${esc(error.message || 'No se pudo cargar el mapa.')}</p>`;
     }
   }
+
+  function pinIcon(maps, label, fill, ink) {
+    const wide = label.length > 1, w = wide ? 52 : 34;
+    const shape = wide
+      ? `<rect x="1" y="1" width="50" height="24" rx="12" fill="${fill}" stroke="${ink}" stroke-opacity=".35"/><path d="M21 25l5 8 5-8z" fill="${fill}"/>`
+      : `<path d="M17 43C17 43 32 27 32 16A15 15 0 1 0 2 16C2 27 17 43 17 43Z" fill="${fill}" stroke="${ink}" stroke-opacity=".35"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="44" viewBox="0 0 ${w} 44">${shape}<text x="${w / 2}" y="${wide ? 17.5 : 21.5}" text-anchor="middle" font-family="DM Sans, Arial, sans-serif" font-size="${wide ? 12 : 15}" font-weight="700" fill="${ink}">${label}</text></svg>`;
+    return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, scaledSize: new maps.Size(w, 44), anchor: new maps.Point(w / 2, wide ? 33 : 43) };
+  }
+
+  /* Globo con km y tiempo apoyado sobre el recorrido. */
+  function bubbleClass(maps) {
+    if (MAP.Bubble) return MAP.Bubble;
+    MAP.Bubble = class extends maps.OverlayView {
+      constructor(point, text) { super(); this.point = point; this.el = document.createElement('div'); this.el.className = 'ob-map-bubble'; this.el.innerHTML = `${ico('truck')}<span>${esc(text)}</span>`; }
+      onAdd() { this.getPanes().floatPane.appendChild(this.el); }
+      draw() { const p = this.getProjection().fromLatLngToDivPixel(new maps.LatLng(this.point.lat, this.point.lng)); if (p) { this.el.style.left = `${p.x}px`; this.el.style.top = `${p.y}px`; } }
+      onRemove() { this.el.remove(); }
+    };
+    return MAP.Bubble;
+  }
+
+  async function drawRoute() {
+    const screen = document.getElementById('screen-facturacion');
+    const service = S.detail?.service, info = screen?.querySelector('.ob-map-info');
+    const preview = S.baseEdit?.preview?.route || null;
+    const withBases = Boolean(preview || S.mapBases) && !service?.driver_activated;
+    screen?.querySelector('[data-ob="map-bases"]')?.setAttribute('aria-pressed', String(Boolean(S.mapBases)));
+    if (!service || !info || !MAP.map || !window.google?.maps) return;
+    const maps = window.google.maps, id = S.detailId, token = MAP.draw = (MAP.draw || 0) + 1;
+    const points = servicePoints(service);
+    const stored = routeModel(service, service.route_polyline, service.route_legs);
+    let route = preview || stored, failed = '';
+    if (withBases && !preview) {
+      info.innerHTML = '<p class="ob-map-hint">Armando el recorrido con bases…</p>';
+      try { route = await fullRoute(service, stored); } catch (error) { failed = error.message || 'No se pudo armar el recorrido con bases.'; }
+      if (token !== MAP.draw || id !== S.detailId || !info.isConnected) return;
+    }
+    const full = withBases && !failed;
+    MAP.layers.forEach(layer => layer.setMap(null));
+    MAP.layers = [];
+    const css = getComputedStyle(screen.querySelector('.ob-detail'));
+    const color = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+    const accent = color('--ax-accent', '#f5a623'), ink = color('--ax-accent-fg', '#1a1203'), soft = color('--ax-info', '#6aa6ee');
+    const bounds = new maps.LatLngBounds();
+    const line = (path, options) => { if (path.length < 2) return; path.forEach(p => bounds.extend(p)); MAP.layers.push(new maps.Polyline({ map: MAP.map, path, strokeColor: accent, strokeWeight: 5, clickable: false, zIndex: 2, ...options })); };
+    const pin = (label, point, title, fill, zIndex) => { if (!point) return; bounds.extend(point); MAP.layers.push(new maps.Marker({ map: MAP.map, position: point, title, zIndex, icon: pinIcon(maps, label, fill, ink) })); };
+    if (full && route.cut) {
+      line(route.cut[0], { strokeColor: soft, strokeWeight: 4, zIndex: 1 });
+      line(route.cut[2], { strokeColor: soft, strokeOpacity: 0, zIndex: 1, icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, strokeColor: soft, scale: 3 }, offset: '0', repeat: '14px' }] });
+      line(route.cut[1], {});
+      pin('Base', route.base || route.path[0], preview ? S.baseEdit.preview.base.name : service.billing_base_name || 'Base', soft, 3);
+    } else line(route.cut ? route.cut[1] : route.path, {});
+    pin('A', points.origin, 'Origen', accent, 5);
+    pin('B', points.destination, 'Destino', accent, 4);
+    // Con las bases a la vista los km van en la referencia de abajo: el globo taparía los puntos.
+    const leg = !full && route.cut && route.legs.length === 3 ? route.legs[1] : null;
+    if (leg && num(leg.distanceMeters) && route.cut[1].length > 1) {
+      const Bubble = bubbleClass(maps), bubble = new Bubble(route.cut[1][Math.floor(route.cut[1].length / 2)], `${routeKm(leg.distanceMeters / 1000)} · ${timeText(leg.durationSeconds)}`);
+      bubble.setMap(MAP.map); MAP.layers.push(bubble);
+    }
+    if (!bounds.isEmpty()) { MAP.map.setOptions({ maxZoom: 15 }); MAP.map.fitBounds(bounds, 48); maps.event.addListenerOnce(MAP.map, 'idle', () => MAP.map.setOptions({ maxZoom: null })); }
+    const legs = route.legs;
+    info.innerHTML = failed ? `<p class="ob-map-note">${esc(failed)}</p>`
+      : full && legs.length === 3 ? `<ul class="ob-legs"><li><i class="is-out"></i>Base → Origen <b>${esc(routeKm(legs[0].distanceMeters / 1000))}</b></li><li><i></i>Origen → Destino <b>${esc(routeKm(legs[1].distanceMeters / 1000))}</b></li><li><i class="is-back"></i>Destino → Base <b>${esc(routeKm(legs[2].distanceMeters / 1000))}</b></li><li class="is-total">Total <b>${esc(routeKm(legs.reduce((t, l) => t + num(l.distanceMeters), 0) / 1000))}</b></li></ul>`
+      : !route.path.length ? '<p class="ob-map-note">Sin trazado guardado: se muestran sólo el origen y el destino.</p>' : '';
+  }
+
+  /* Cambiar base: se elige la base, se ve cómo quedan los km y el importe, y recién ahí se guarda.
+     Usa la misma corrección que «Modificar», así queda auditada igual. */
+  function baseBlocker(ctx) {
+    const s = ctx.service || {};
+    if (ctx.mode !== FULL_ROUTE) return 'Los km de esta prestadora no se calculan saliendo y volviendo a la base.';
+    if (s.driver_activated) return 'Es un servicio activado: sus km no salen del recorrido completo.';
+    if (ctx.chain?.previous || ctx.chain?.next) return 'Está enganchado con otro servicio: sus km dependen de los dos.';
+    if (ctx.relay) return 'Tiene relevo: sus km dependen de los dos tramos.';
+    if (!servicePoints(s).origin || !servicePoints(s).destination) return 'Le faltan las coordenadas del origen o del destino.';
+    return '';
+  }
+  function basePanelMarkup() {
+    const e = S.baseEdit;
+    if (!e) return '';
+    const cancel = '<button class="ob-button" type="button" data-ob="base-cancel">Cancelar</button>';
+    if (e.loading) return '<div class="ob-base-panel"><p class="ob-map-hint">Buscando las bases de la prestadora…</p></div>';
+    if (e.blocked) return `<div class="ob-base-panel"><p>${esc(e.blocked)} Cambiá la base desde Modificar, donde también podés revisar los km.</p><div class="ob-base-foot">${cancel}<button class="ob-button primary" type="button" data-ob="base-modify">Modificar servicio</button></div></div>`;
+    if (!e.bases) return `<div class="ob-base-panel"><p class="ob-base-error">${esc(e.error)}</p><div class="ob-base-foot">${cancel}</div></div>`;
+    const options = e.bases.map(b => {
+      const id = String(b.base_id), current = id === e.current;
+      return `<button class="ob-base-option" type="button" data-ob="base-pick" data-base-id="${esc(id)}" title="Distancia en línea recta" aria-pressed="${id === e.pick}" ${current || e.saving || !b.point ? 'disabled' : ''}><b>${esc(b.name)}</b><small>${current ? 'Base actual' : b.point ? `a ${esc(routeKm(b.away))} del origen` : 'Sin ubicación cargada'}</small></button>`;
+    }).join('');
+    const p = e.preview, cur = S.detail?.current_quote?.currency;
+    const cell = (label, before, after) => `<div><small>${label}</small><span>${esc(before)}</span><b>${esc(after)}</b></div>`;
+    const result = e.busy ? '<p class="ob-map-hint">Calculando km e importe con esa base…</p>'
+      : p ? `<div class="ob-base-compare">${cell('Base', p.from, p.base.name)}${cell('Km del servicio', routeKm(p.kmBefore), routeKm(p.km))}${cell('Importe a facturar', money(p.amountBefore, cur), money(p.amount, cur))}</div>${p.manual ? '<p class="ob-base-warn">Los km de este servicio se habían ajustado a mano. Si guardás, se reemplazan por los del recorrido nuevo.</p>' : ''}<p class="ob-map-hint">Los peajes cargados no cambian.</p>` : '';
+    return `<div class="ob-base-panel" role="group" aria-label="Cambiar base"><div class="ob-base-list">${options}</div>${result}${e.error ? `<p class="ob-base-error" role="alert">${esc(e.error)}</p>` : ''}<div class="ob-base-foot">${cancel}<button class="ob-button primary" type="button" data-ob="base-save" ${p && !e.busy && !e.saving ? '' : 'disabled'}>${e.saving ? 'Guardando…' : 'Guardar base'}</button></div></div>`;
+  }
+  function paintBase() {
+    const screen = document.getElementById('screen-facturacion'), slot = screen?.querySelector('.ob-base-slot');
+    if (!slot) return;
+    slot.innerHTML = basePanelMarkup();
+    screen.querySelector('[data-ob="base-edit"]')?.setAttribute('aria-expanded', String(Boolean(S.baseEdit)));
+  }
+  function closeBaseEdit() {
+    if (!S.baseEdit || S.baseEdit.saving) return;
+    const redraw = S.baseEdit.preview;
+    S.baseEdit = null;
+    paintBase();
+    document.querySelector('#screen-facturacion [data-ob="base-edit"]')?.focus({ preventScroll: true });
+    if (redraw) drawRoute();
+  }
+  async function openBaseEdit() {
+    if (!canCorrect() || !S.detail) return;
+    const id = S.detailId, edit = S.baseEdit = { loading: true };
+    paintBase();
+    try {
+      const ask = async (name, args) => { const { data, error } = await db().rpc(name, args); if (error) throw error; return data; };
+      const [ctx, chain, relay, SRM] = await Promise.all([
+        ask('get_operator_billing_service_edit_context_v1', { p_service_id: id }),
+        ask('get_operator_service_chain_v1', { p_service_id: id }),
+        ask('get_operator_service_relay_v1', { p_service_id: id }),
+        ensureRouteMap()
+      ]);
+      const s = ctx?.service;
+      if (!s) throw new Error('No se pudo leer el servicio.');
+      if (!SRM?.distance) throw new Error('No se pudo cargar el mapa. Actualizá la página.');
+      const conf = await ask('get_operator_service_context_v1', { p_company_id: s.company_id, p_scheduled_for: new Date(s.scheduled_for).toISOString() });
+      if (S.baseEdit !== edit) return;
+      edit.ctx = ctx;
+      edit.current = String(s.billing_base_id || '');
+      edit.blocked = baseBlocker({ service: s, chain, relay, mode: conf?.billing?.route_mode });
+      const origin = servicePoints(s).origin;
+      edit.bases = (conf?.bases || []).map(b => { const point = pointOf(b.latitude, b.longitude); return { ...b, point, away: point && origin ? SRM.distance(point, origin) / 1000 : Infinity }; }).sort((a, b) => a.away - b.away);
+    } catch (error) {
+      edit.error = error.message || 'No se pudieron consultar las bases.';
+    }
+    edit.loading = false;
+    if (S.baseEdit === edit) paintBase();
+  }
+  async function pickBase(baseId) {
+    const edit = S.baseEdit, base = edit?.bases?.find(b => String(b.base_id) === String(baseId));
+    if (!base?.point || edit.saving) return;
+    const s = edit.ctx.service, job = edit.job = (edit.job || 0) + 1;
+    Object.assign(edit, { pick: String(baseId), busy: true, error: '', preview: null });
+    paintBase();
+    const stale = () => S.baseEdit !== edit || edit.job !== job;
+    try {
+      const data = await fetchRoute(s, base.point);
+      if (stale()) return;
+      const total = Math.round(num(data.distanceMeters) / 100) / 10;
+      const gravel = Math.min(num(s.estimated_gravel_km), total), asphalt = Math.round((total - gravel) * 10) / 10;
+      const asphaltBefore = num(s.estimated_asphalt_km ?? s.estimated_distance_km), gravelBefore = num(s.estimated_gravel_km);
+      const items = (edit.ctx.items || []).filter(i => i.item_role === 'secondary').map(i => ({ concept_id: i.concept_id, quantity: num(i.quantity) || 1 }));
+      const quote = async (baseRef, a, g) => {
+        const { data: q, error } = await db().rpc('calculate_operator_service_quote_v3_km_v1', { p_company_id: s.company_id, p_base_id: baseRef, p_scheduled_for: new Date(s.scheduled_for).toISOString(), p_category_id: s.primary_concept_id, p_items: items, p_asphalt_km: a, p_gravel_km: g, p_toll_amount: 0, p_is_holiday: Boolean(s.is_holiday) });
+        if (error) throw error;
+        if (q?.company_estimated_total == null) throw new Error('No se pudo calcular el importe con esa base.');
+        return num(q.company_estimated_total);
+      };
+      // Los peajes no cambian: al importe de hoy se le suma sólo la diferencia entre las dos bases.
+      const [before, after] = await Promise.all([quote(s.billing_base_id, asphaltBefore, gravelBefore), quote(base.base_id, asphalt, gravel)]);
+      if (stale()) return;
+      const amountBefore = num(S.detail?.current_quote?.current_company_amount), kmBefore = asphaltBefore + gravelBefore;
+      edit.preview = {
+        base, data, asphalt, gravel, km: total, kmBefore, amountBefore, amount: Math.round((amountBefore + after - before) * 100) / 100,
+        from: S.detail?.service?.billing_base_name || 'Sin base',
+        manual: num(s.route_distance_meters) > 0 && Math.abs(num(s.route_distance_meters) / 1000 - kmBefore) > 1,
+        route: { ...routeModel(s, data.polyline, data.legs), base: base.point }
+      };
+    } catch (error) {
+      if (stale()) return;
+      edit.error = error.message || 'No se pudo calcular el cambio de base.';
+    }
+    edit.busy = false;
+    paintBase();
+    drawRoute();
+  }
+  async function saveBase() {
+    const edit = S.baseEdit, p = edit?.preview, id = S.detailId;
+    if (!p || edit.busy || edit.saving || !canCorrect()) return;
+    edit.saving = true; edit.error = '';
+    paintBase();
+    try {
+      const { error } = await db().rpc('update_operator_billing_service_v2_km_v1', {
+        p_service_id: id,
+        p_payload: {
+          billing_base_id: p.base.base_id, estimated_asphalt_km: p.asphalt, estimated_gravel_km: p.gravel,
+          route_distance_meters: num(p.data.distanceMeters), route_duration_seconds: num(p.data.durationSeconds),
+          route_provider: p.data.provider || 'google_routes', route_calculated_at: new Date().toISOString(), route_legs: p.data.legs || []
+        },
+        p_reason: `Cambio de base desde Facturación: ${p.from} → ${p.base.name}`
+      });
+      if (error) throw error;
+    } catch (error) {
+      edit.saving = false;
+      edit.error = error.message || 'No se pudo guardar la base.';
+      return paintBase();
+    }
+    // El trazado es sólo para el mapa: si no se guarda, se vuelve a consultar cuando haga falta.
+    try { const { error } = await db().rpc('set_operator_service_route_v1', { p_service_id: id, p_polyline: p.data.polyline }); if (error) console.warn('No se guardó el trazado', error.message); } catch (error) { console.warn('No se guardó el trazado', error); }
+    MAP.routes.clear();
+    edit.saving = false;
+    confirmar('Base cambiada', `${p.base.name} · ${routeKm(p.km)}`);
+    if (S.baseEdit === edit) S.baseEdit = null;
+    await load({ force: true });
+    if (S.detailId === id) await openDetail(id);
+  }
+
 
   /* Cada render redibuja la mesa entera: se conserva el scroll de la tabla y el foco del
      control que se usó, así tildar una fila no te manda al principio. */
@@ -1244,6 +1551,15 @@
     }
   }
 
+  /* Lo llama el editor de Servicios al guardar: la lista se pide de nuevo (sin la memoria de
+     2 minutos) y, si el detalle seguía abierto, se actualiza con lo que se acaba de corregir. */
+  async function reloadAfterEdit() {
+    const id = S.detailId;
+    loadCache.clear();
+    await load({ force: true });
+    if (id && S.detail && S.detailId === id) await openDetail(id);
+  }
+
   async function openDetail(id) {
     if (!id) return;
     const token = (S.detailToken || 0) + 1;
@@ -1252,6 +1568,7 @@
     S.detailEnter = !S.detailId;   // el panel se desliza sólo al abrirse, no al pasar de un servicio a otro
     S.detail = null;
     S.detailId = String(id);
+    S.baseEdit = null;
     S.detailLoading = true;
     S.rowAction = null;
     render();
@@ -1293,6 +1610,7 @@
     const id = S.detailId;
     S.detailToken = (S.detailToken || 0) + 1;
     S.detail = null;
+    S.baseEdit = null;
     S.detailId = null;
     S.detailLoading = false;
     render();
@@ -1628,7 +1946,14 @@
     if (action === 'close-invoice') return closeInvoice();
     if (action === 'confirm-invoice') return createInvoice();
     if (action === 'columns') return colsFor(S.tab).open(() => render(), event.target.closest('[data-ob]'));
+    if (action?.startsWith('quick-')) return quickAction(action.slice(6));
     if (action === 'close-detail') return closeDetail();
+    if (action === 'map-bases') { S.mapBases = !S.mapBases; return drawRoute(); }
+    if (action === 'base-edit') return S.baseEdit ? closeBaseEdit() : openBaseEdit();
+    if (action === 'base-cancel') return closeBaseEdit();
+    if (action === 'base-pick') return pickBase(event.target.closest('[data-base-id]')?.dataset.baseId);
+    if (action === 'base-save') return saveBase();
+    if (action === 'base-modify') return editServiceById(S.detailId);
     if (action === 'map-expand') { const btn = event.target.closest('[data-service-id]'); if (btn) ensureRouteMap().then(srm => srm?.open?.(btn.dataset.serviceId, btn)); return; }
     if (action === 'detail-prev') return stepDetail(-1);
     if (action === 'detail-next') return stepDetail(1);
@@ -1648,10 +1973,14 @@
     }
     const typing = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
     if (S.detail || S.detailLoading) {
-      if (S.rowAction || S.invoiceOpen || typing) return;
+      if (S.rowAction || S.invoiceOpen || typing || !detailOnTop()) return;
+      if (event.key === 'Escape' && S.baseEdit) { event.preventDefault(); return closeBaseEdit(); }
       if (event.key === 'Escape') { event.preventDefault(); return closeDetail(); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); return stepDetail(-1); }
       if (event.key === 'ArrowRight') { event.preventDefault(); return stepDetail(1); }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      const quick = { e: 'edit', v: 'view', c: 'copy' }[event.key.toLowerCase()];
+      if (quick && document.querySelector(`#screen-facturacion [data-ob="quick-${quick}"]`)) { event.preventDefault(); quickAction(quick); }
       return;
     }
     const row = event.target.closest?.('[data-ob-open]');
@@ -1689,9 +2018,9 @@
   Object.assign(B, {
     open, load, render, openDetail, clearSelection, canRead, canInvoice, canCorrect,
     openInvoice, createInvoice, selectedRows, selectedTollRows, selectedExcessGroups,
-    _test: { excessGroups, extraBillingState, collectorPill, joinParts, selectionParts, placeParts, placeCell, rowFlag, detailMarkup, servicesFootMarkup, detailNav, COLUMN_DEFS }
+    _test: { excessGroups, extraBillingState, collectorPill, joinParts, selectionParts, placeParts, placeCell, rowFlag, detailMarkup, servicesFootMarkup, detailNav, COLUMN_DEFS, cutRoute, baseBlocker, basePanelMarkup, quickActionsMarkup, detailSummaryText }
   });
-  Object.assign(window, { abrirFacturacionOperador: open, cargarFacturacionOperador: load });
+  Object.assign(window, { abrirFacturacionOperador: open, cargarFacturacionOperador: reloadAfterEdit });
   document.readyState === 'loading'
     ? document.addEventListener('DOMContentLoaded', init, { once: true })
     : init();

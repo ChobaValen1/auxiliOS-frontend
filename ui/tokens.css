@@ -14,6 +14,8 @@
   --ax-surface: #13161d;       /* barra lateral, encabezados */
   --ax-surface-2: #191d27;     /* tarjetas, tablas, modales */
   --ax-surface-3: #20242f;     /* hover, fila seleccionada */
+  --ax-obsidiana: #0a0b0d;    /* fondo del detalle de Facturación (modo oscuro) */
+  --ax-obsidiana-card: #14161b;
   --ax-border: #252a38;
   --ax-border-strong: #343a4d;
 
