@@ -2351,7 +2351,7 @@ function avanceService(p) {
  * 4. OPERACIÓN: Carga los planes de un camión específico y calcula su estado actual
  * por km y por horas de motor (ver estadoServicePlan).
  */
-async function cargarPlanesDetalleOptimizados(truckId, currentKmOverride = null, currentHoursOverride = null) {
+async function cargarPlanesDetalleOptimizados(truckId, currentKmOverride = null, currentHoursOverride = null, previos = null) {
   // A. KM y horas actuales del camión (o los que vienen, para evitar la carrera post-cierre)
   let currentKm = currentKmOverride, currentHours = currentHoursOverride;
   if (currentKm === null || currentHours === null) {
@@ -2361,7 +2361,7 @@ async function cargarPlanesDetalleOptimizados(truckId, currentKmOverride = null,
   }
 
   // B. Traemos solo las suscripciones activas usando JOIN (Inner Join implícito en Supabase)
-  const suscripciones = await _db.from('truck_subscriptions')
+  const suscripciones = previos ? { data: previos.planes.get(String(truckId)) || [] } : await _db.from('truck_subscriptions')
     .select(`
       is_active,
       master_plan_id,
@@ -2379,7 +2379,7 @@ async function cargarPlanesDetalleOptimizados(truckId, currentKmOverride = null,
 
   // C. Consultamos estrictamente el ÚLTIMO log para cada plan asignado
   const planesConEstado = await Promise.all(planesAsignados.map(async (plan) => {
-      const logRes = await _db.from('maintenance_logs')
+      const logRes = previos ? { data: previos.logs.get(`${truckId}|${plan.id}`) || null } : await _db.from('maintenance_logs')
           .select('next_due_km, next_due_hours, km_at_service, hours_at_service, performed_at')
           .eq('truck_id', truckId)
           .eq('master_plan_id', plan.id)
@@ -2425,6 +2425,24 @@ async function cargarHistorialServices(truckId) {
  * 5c. MANTENIMIENTO FLOTA: recorre camiones activos y agrega planes pendientes.
  * Admin/supervisor. Ordena por prioridad (vencido → próximo).
  */
+async function _planesDeLaFlota(ids) {
+  const TOPE = 1000; // lo máximo que devuelve la base por consulta: si se llega, se vuelve a preguntar camión por camión
+  if (!ids.length) return null;
+  const [subs, logs] = await Promise.all([
+    _db.from('truck_subscriptions')
+      .select('truck_id, is_active, master_plan_id, master_service_plans (id, name, trigger_type, interval_km, interval_hours, alert_before_km)')
+      .in('truck_id', ids).eq('is_active', true),
+    _db.from('maintenance_logs')
+      .select('truck_id, master_plan_id, next_due_km, next_due_hours, km_at_service, hours_at_service, performed_at')
+      .in('truck_id', ids).not('master_plan_id', 'is', null)
+      .order('performed_at', { ascending: false }).limit(TOPE),
+  ]);
+  if (subs.error || logs.error || !subs.data || !logs.data || subs.data.length >= TOPE || logs.data.length >= TOPE) return null;
+  const planes = new Map(), ultimos = new Map();
+  subs.data.forEach(s => { const k = String(s.truck_id); if (!planes.has(k)) planes.set(k, []); planes.get(k).push(s); });
+  logs.data.forEach(l => { const k = `${l.truck_id}|${l.master_plan_id}`; if (!ultimos.has(k)) ultimos.set(k, l); }); // vienen del más nuevo al más viejo
+  return { planes, logs: ultimos };
+}
 async function cargarMantenimientoFlota() {
   const { data: trucks, error } = await _db
     .from('trucks')
@@ -2433,10 +2451,12 @@ async function cargarMantenimientoFlota() {
     .order('numero_interno', { ascending: true });
   if (error) { console.error('[Mantenimiento Flota] error:', error.message); return []; }
 
+  // Una consulta para toda la flota en vez de dos o más por camión.
+  const previos = await _planesDeLaFlota((trucks || []).map(t => t.truck_id));
   const items = [];
   await Promise.all((trucks || []).map(async (t) => {
     try {
-      const planes = await cargarPlanesDetalleOptimizados(t.truck_id, t.current_km, t.current_hours ?? 0);
+      const planes = await cargarPlanesDetalleOptimizados(t.truck_id, t.current_km, t.current_hours ?? 0, previos);
       if (!Array.isArray(planes)) return;
       planes.forEach(p => {
         if (p.plan_estado === 'vencido' || p.plan_estado === 'proximo') {

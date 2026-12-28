@@ -57,10 +57,13 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
   Date.prototype.toLocaleString = function (locales, options) {
     return isSpanish(locales) ? nativeString.call(this, 'es-AR', normalize(options, 'datetime')) : nativeString.call(this, locales, options);
   };
-  const NativeDTF = Intl.DateTimeFormat;
+  const NativeDTF = Intl.DateTimeFormat, formatters = new Map();
   function AuxDateTimeFormat(locales, options) {
-    if (!isSpanish(locales)) return new NativeDTF(locales, options);
-    return new NativeDTF('es-AR', normalize(options, 'date'));
+    // Armar un formateador es lento y una lista pide cientos iguales: se guarda uno por combinación (no cambian después de creados).
+    const key = JSON.stringify([locales, options]);
+    let f = formatters.get(key);
+    if (!f) formatters.set(key, f = isSpanish(locales) ? new NativeDTF('es-AR', normalize(options, 'date')) : new NativeDTF(locales, options));
+    return f;
   }
   AuxDateTimeFormat.prototype = NativeDTF.prototype;
   AuxDateTimeFormat.supportedLocalesOf = NativeDTF.supportedLocalesOf.bind(NativeDTF);
@@ -83,7 +86,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'tres-puntos-v789-20261228';
+window.AUXILIOS_BUILD_ID = 'mas-rapido-v790-20261228';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {

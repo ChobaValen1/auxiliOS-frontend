@@ -24,8 +24,10 @@
       if (ev.key === 'Escape') { ev.preventDefault(); if (cancelar) cancelar(); }
     });
     if (cancelar) d.querySelector('button').addEventListener('click', cancelar);
-    document.body.append(d); d.focus({ preventScroll: true });
+    document.body.append(d);
     let abierto = true;
+    // El foco obliga a medir la pantalla: va en el cuadro que igual la va a dibujar.
+    requestAnimationFrame(() => { if (abierto) d.focus({ preventScroll: true }); });
     return {
       paso: t => { const s = d.querySelector('footer span'); if (s.textContent !== t) s.textContent = t; },
       cerrar: volver => {
