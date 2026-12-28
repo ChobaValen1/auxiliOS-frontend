@@ -24,3 +24,11 @@ test('los campos conservan sus ids, etiquetas y teclado numérico',()=>{
   assert.match(h,/id="cb-siguiente"/);assert.match(h,/id="cb-atras"[^>]*aria-label="Volver"/);
   assert.match(fs.readFileSync('sw.js','utf8'),/'\/carga-campos-v1\.js','\/carga-campos-v1\.css'/);
 });
+
+test('el calendario arranca en lunes y no deja elegir días futuros',()=>{
+  const {diasDelMes}=require('../carga-campos-v1.js');
+  const dic=diasDelMes(2026,11,'2026-12-28');
+  assert.equal(dic[0],null);assert.deepEqual(dic[1],{iso:'2026-12-01',dia:1,futuro:false});assert.equal(dic.length,32);
+  assert.equal(dic.find(d=>d&&d.dia===28).futuro,false);assert.equal(dic.find(d=>d&&d.dia===29).futuro,true);
+  assert.equal(diasDelMes(2028,1,'2026-12-28').filter(Boolean).length,29);
+});
