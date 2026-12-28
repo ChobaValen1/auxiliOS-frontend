@@ -49,9 +49,34 @@
     return [
       d.diagnostico && 'Diagnóstico: ' + d.diagnostico, d.movil && 'Móvil necesario: ' + d.movil, d.color && 'Color: ' + d.color, d.anio && 'Modelo: ' + d.anio,
       !destino.calle && destino.localidad && 'Destino informado: ' + destino.localidad,
-      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.referencia_servicio && 'Referencia de servicio: ' + d.referencia_servicio, d.observaciones
+      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio: ' + d.referencia_servicio, d.observaciones
     ].filter(Boolean).join('\n');
   }
+  /* ── Qué está pasando con el pedido en el portal ── */
+
+  /* 'llegada', 'asignado' o 'libre'. '' = el portal no lo dijo. */
+  function enPortal(d) {
+    const e = String(d.estado || '');
+    return /lleg|arrib/i.test(e) ? 'llegada' : /sin asig|acept|deriv|pend/i.test(e) ? 'libre' : /asig|camino/i.test(e) ? 'asignado' : '';
+  }
+  /* Minutos entre que lo derivaron y la hora prometida, de a 5. 0 = no se sabe. */
+  function demoraPrometida(p) {
+    const min = (Date.parse((p.data || {}).prometida) - Date.parse(p.derived_at)) / 60000;
+    if (!(min >= 1 && min <= 1440)) return 0;
+    return [30, 60, 75, 90, 120, 180, 240].find(x => Math.abs(x - min) <= 3) || Math.max(5, Math.round(min / 5) * 5);
+  }
+  /* Quién paga los peajes, como lo elige hoy el operador al leer el mismo texto. Si no es claro, lo elige él. */
+  function formatoPeajes(texto) {
+    const t = plano(texto).replace(/s\.o\.s\.?/g, 'sos').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    const cliente = /(cargo|cuenta) del? (cliente|socio)/, nuestro = /sin cargo|(cargo|cuenta) de (?!l? ?(cliente|socio))/;
+    const partes = t.split('/').map(x => (cliente.test(x) || /cargo del cliente/.test(x) ? 'c' : nuestro.test(x) ? 'p' : '?'));
+    if (partes.includes('?') || (cliente.test(t) && nuestro.test(t) && partes.length === 1)) return '';
+    return partes.every(x => x === 'c') ? 'customer_roundtrip' : partes.every(x => x === 'p') ? 'provider_roundtrip' : 'mixed_manual';
+  }
+  const PEAJES = { customer_roundtrip: 'Peajes a cargo del cliente', provider_roundtrip: 'Peajes a cargo de la prestadora', mixed_manual: 'Peajes: uno y uno' };
+  const movilTexto = v => (/^\d+$/.test(v) ? 'Móvil ' + v : v);
+
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
   const MARCA_DOBLE = /^(alfa romeo|mercedes[ -]benz|land rover|great wall)\b/i;
   function campos(pedido) {
@@ -143,6 +168,7 @@
 
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
   function estado(p) {
+    if (p.loaded_in) return { key: 'revisar', label: 'Ya cargado', nota: `Está en Servicios como ${p.loaded_in}: corregí la prestadora` };
     if (p.gone) return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
     const falta = faltantes(p.data || {});
     if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: `Abrí «Servicio Completo» en ${nombrePortal(p.portal)}` };
@@ -157,8 +183,19 @@
     if (!Number.isFinite(min) || min < 1) return { nivel: 'info', texto: 'Recién llegado' };
     return { nivel: min >= ESPERA_ROJO ? 'danger' : min >= ESPERA_AVISO ? 'warn' : 'info', texto: 'Espera ' + edad(p.derived_at || p.first_seen_at, ahora).replace('hace ', '') };
   }
+  /* El reloj del pedido. Si el portal ya tiene móvil, lo que importa es la hora prometida; si no, cuánto hace que espera. */
+  function reloj(p, ahora) {
+    const d = p.data || {}, fase = enPortal(d), donde = nombrePortal(p.portal), falta = Math.round((Date.parse(d.prometida) - ahora) / 60000);
+    if (fase === 'llegada') return { nivel: 'info', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}` };
+    if (fase === 'asignado') {
+      if (!Number.isFinite(falta)) return { nivel: 'info', texto: `Asignado en ${donde}` };
+      return falta < 0 ? { nivel: 'danger', texto: `Demora vencida ${edad(d.prometida, ahora)}` } : { nivel: falta <= 15 ? 'warn' : 'info', texto: `Asignado en ${donde}, vence en ${duracion(falta)}` };
+    }
+    return espera(p, ahora);
+  }
   const VIAS = { MANUAL: 'Carga manual', CHOFER: 'Chofer' };
   const viaTexto = v => VIAS[v] || 'Portal ' + nombrePortal(v);
+  const duracion = min => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ' ' + (min % 60) + ' min' : ''}`);
   function edad(iso, ahora) {
     const min = Math.floor((ahora - Date.parse(iso)) / 60000);
     if (!Number.isFinite(min) || min < 1) return 'recién';
@@ -227,18 +264,21 @@
   /* Una celda por columna de la tabla de Servicios, en vista compacta o amplia. */
   function celda(k, p) {
     const d = p.data || {}, desde = sitio(d.origen, d.origen_localidad), hasta = sitio(d.destino, d.destino_localidad), iso = llegada(p);
+    const movil = d.movil_asignado && enPortal(d) !== 'libre' ? `<small class="pe-dato">${esc(movilTexto(d.movil_asignado))} en ${esc(nombrePortal(p.portal))}</small>` : '';
     if (k === 'when' || k === 'datetime') return `<b>${esc(dia(iso))}</b><small class="os-scheduled-time">${esc(hora(iso))}</small>`;
     if (k === 'company' || k === 'provider') return `<b>${esc(nombrePortal(p.portal))}</b>`;
-    if (k === 'type') return d.diagnostico ? `<small class="pe-diag"><span class="pe-sr">Diagnóstico: </span>${esc(d.diagnostico)}</small>` : nada;
+    if (k === 'type') return d.diagnostico || d.movil ? `<small class="pe-diag"><span class="pe-sr">Diagnóstico: </span>${esc([d.diagnostico, d.movil && 'Pide ' + d.movil.toLowerCase()].filter(Boolean).join(' · '))}</small>` : nada;
     if (k === 'code') return `<b class="os-service-code">${esc(p.order_number)}</b>${viaHtml(p.portal)}`;
-    if (k === 'route') return desde.texto || hasta.texto ? `<div class="os-hist-route">${lugar(desde, 'Origen')}${lugar(hasta, 'Destino')}</div>` : '<span class="os-muted-value">Sin datos todavía</span>';
+    if (k === 'route') return desde.texto || hasta.texto ? `<div class="os-hist-route">${lugar(desde, 'Origen')}${lugar(hasta, 'Destino')}</div>${PEAJES[formatoPeajes(d.peaje)] ? `<small class="pe-dato">${esc(PEAJES[formatoPeajes(d.peaje)])}</small>` : ''}` : '<span class="os-muted-value">Sin datos todavía</span>';
     if (k === 'origin' || k === 'destination') { const s = k === 'origin' ? desde : hasta; return s.texto ? `<b>${esc(s.calle || s.localidad)}</b>${s.calle && s.localidad ? `<small class="os-location-locality">${esc(s.localidad)}</small>` : ''}` : nada; }
-    if (k === 'client') return d.patente || d.vehiculo ? `<b>${esc(d.patente || 'Sin patente')}</b><small>${esc(d.vehiculo || 'Sin marca / modelo')}</small>` : nada;
+    if (k === 'client') return d.patente || d.vehiculo ? `<b>${esc(d.patente || 'Sin patente')}</b><small>${esc([d.vehiculo || 'Sin marca / modelo', d.color].filter(Boolean).join(' · '))}</small>${d.cliente || d.telefono ? `<small class="pe-dato">${esc([d.cliente, d.telefono].filter(Boolean).join(' · '))}</small>` : ''}` : nada;
     if (k === 'status') {
-      const e = estado(p), t = espera(p, E.ahora);
+      const e = estado(p), t = reloj(p, E.ahora);
       return `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${p.gone ? '' : `<small class="os-alert-time is-${t.nivel}" data-alert="inbound">${ico('clock')}<span>${esc(t.texto)}</span></small>`}${e.nota ? `<small class="pe-nota">${esc(e.nota)}</small>` : ''}`;
     }
-    if ((k === 'crew' || k === 'driver') && puedeCargar()) return `<button type="button" class="btn pe-cargar" data-pe="cargar" data-id="${esc(p.order_id)}" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>`;
+    if (k === 'delay') { const m = demoraPrometida(p); return m ? `<b>${m} min</b><small>Hasta ${esc(hora(d.prometida))}</small>` : nada; }
+    if ((k === 'crew' || k === 'driver' || k === 'mobile') && !(puedeCargar() && k !== 'mobile')) return movil || nada;
+    if (k === 'crew' || k === 'driver') return `<button type="button" class="btn pe-cargar" data-pe="cargar" data-id="${esc(p.order_id)}" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>${movil}`;
     if (k === 'actions') return puedeCargar() ? `<button type="button" class="pe-descartar" data-pe="descartar" data-id="${esc(p.order_id)}" aria-label="Descartar el pedido ${esc(p.order_number)}" data-ax-tip="Descartar">${ico('x')}</button>` : '';
     return nada;
   }
@@ -247,7 +287,7 @@
     const cols = columnas.slice();
     // Si ocultaron Chofer, «Cargar» va debajo del estado: el pedido siempre se puede cargar.
     const sinLugar = !cols.includes('crew') && !cols.includes('driver');
-    return `<tr class="pe-pedido is-${estado(p).key}${p.gone ? '' : espera(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
+    return `<tr class="pe-pedido is-${estado(p).key}${p.gone ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
   }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
   const lista = () => (E.activo && puedeVer() ? E.pedidos : []);
@@ -284,6 +324,10 @@
     await o.openWizard();
     const w = o.S.wizard;
     if (!w || w.mode !== 'create' || w.error) return;
+    // La hora es la del portal, no la de carga: con la demora prometida da la hora a la que hay que llegar.
+    const derivado = Date.parse(p.derived_at), demora = demoraPrometida(p);
+    if (derivado <= Date.now()) global.osSetServicio('scheduled_for', new Date(derivado - 3 * 36e5).toISOString().slice(0, 16));
+    if (demora) global.osSetServicio('granted_delay_minutes', demora);
     if (p.company_id) await global.seleccionarEmpresaServicio(p.company_id);
     if (o.S.wizard !== w) return; // lo cerraron mientras cargaba
     for (const [k, v] of Object.entries(campos(p))) global.osSetServicio(k, v);
@@ -291,6 +335,8 @@
     if (desde.calle) global.osSetServicio('origin', desde.texto);
     if (hasta.calle) global.osSetServicio('destination', hasta.texto);
     w.portalAuto = {};
+    const peajes = formatoPeajes(d.peaje);
+    if (peajes) o.setCommercialCoverage?.(peajes);
     const tipo = tipoSugerido(d, w.items);
     if (tipo && !w.data.primary_concept_id) { w.portalAuto.tipo = tipo.id; w.portalAuto.tipoTexto = tipo.porque; await global.seleccionarPrincipalServicio(tipo.id); }
     if (o.S.wizard !== w) return;
@@ -334,7 +380,7 @@
     setInterval(vuelta, 60000);
   }
 
-  const api = { direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

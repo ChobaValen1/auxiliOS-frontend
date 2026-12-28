@@ -19,10 +19,16 @@
     return { provincia: p[0], localidad: p[1], calle: limpio(p[2].split(',')[0]), nota: limpio(p.slice(3).join(' ').replace(/[*-]+$/, '')) };
   }
 
+  const FECHA = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2})/;
+  function iso(v) {
+    const h = limpio(v).match(FECHA), t = h ? `${h[1]}-${h[2]}-${h[3]}T${h[4]}:00-03:00` : '';
+    return t && !Number.isNaN(Date.parse(t)) ? t : '';
+  }
+
   function pedido(c) {
     const portal = EMPRESAS[clave(c.empresa)], n = limpio(c.cod || c.identifier).match(/(?:^|[^\d])(\d{5,9}-\d{1,2})$/);
     if (!portal || !n) return null;
-    const desde = direccion(c.ubicacion), hasta = direccion(c.destino), h = limpio(c.horainicio || c.hora).match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}:\d{2})/);
+    const desde = direccion(c.ubicacion), hasta = direccion(c.destino);
     const v = valor(c.vehiculo).split(' / '), lugar = x => valor(String(x || '').replace(/^\s*[?!]\s*/, ''));
     const datos = {
       patente: valor(c.patente), vehiculo: v.length === 2 ? limpio(v[1] + ' ' + v[0]) : v.join(' '), color: valor(c.color),
@@ -33,9 +39,13 @@
       // Lo que sigue a «Cia.» y «Geo.» es el registro interno de AsistManager.
       observaciones: valor(String(c.observaciones || '').split(/(?:Cia|Geo)\.[A-Z]/)[0]), completo: desde.calle ? 'si' : ''
     };
+    // El estado sólo sale de la lista; el detalle no siempre lo trae al día.
+    if ('identifier' in c && 'movil' in c) {
+      const llego = limpio(c.horallegada).match(FECHA);
+      Object.assign(datos, { movil_asignado: valor(c.movil), llegada: llego ? llego[4] : '', prometida: iso(c.horaprometida), estado: llego ? 'LLEGADA' : valor(c.movil) ? 'ASIGNADO' : 'SIN ASIGNAR' });
+    }
     for (const k of Object.keys(datos)) { if (!datos[k]) delete datos[k]; else datos[k] = datos[k].slice(0, 500); }
-    const derivado = h ? `${h[1]}-${h[2]}-${h[3]}T${h[4]}:00-03:00` : null;
-    return { portal, numero: n[1], derivado: derivado && !Number.isNaN(Date.parse(derivado)) ? derivado : null, datos };
+    return { portal, numero: n[1], derivado: iso(c.horainicio || c.hora) || null, datos };
   }
 
   /* Tabla de servicios, ubicada por sus títulos. Trae las columnas que el operador tenga visibles. null = no está en pantalla. */

@@ -6,8 +6,6 @@
   'use strict';
   const P = globalThis.AuxSosParser, C = globalThis.AuxPedidosComun, LISTA = '/Trafico.aspx', CADA = 60000;
 
-  const deGrilla = filas => filas.map(f => ({ numero: f.numero, derivado: P.derivadoISO(f.numero, f.derivado), datos: { diagnostico: f.diagnostico, zona: f.zona, prioridad: f.prioridad, programado: f.programado } }));
-
   async function leerPagina() {
     const d = P.leerCompleto(document) || P.leerDetalle(document);
     if (d) await C.anotar('SOS', [d]);
@@ -20,7 +18,7 @@
       if (r.ok) filas = P.leerGrilla(new DOMParser().parseFromString(await r.text(), 'text/html'));
     } catch (e) { return; /* sin red: AuxiliOS avisa solo cuando la última lectura queda vieja */ }
     if (!filas) return C.sinSesion('SOS', true);
-    await C.anotar('SOS', deGrilla(filas));
+    await C.anotar('SOS', filas.map(f => P.pedidoDeFila(f, Date.now())));
     await C.leido('SOS', filas.map(f => f.numero));
   }
 

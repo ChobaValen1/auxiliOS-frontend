@@ -11,12 +11,19 @@
     return r;
   }
 
+  /* La hora prometida se calcula con minutos enteros y baila de a uno: si es la misma, no se vuelve a mandar. */
+  const PROMESA = 3 * 60000;
+  function firme(viejo, nuevo) {
+    const a = viejo && Date.parse(viejo.prometida), b = nuevo && Date.parse(nuevo.prometida);
+    return Math.abs(a - b) < PROMESA ? { ...nuevo, prometida: viejo.prometida } : nuevo;
+  }
+
   async function anotar(portal, pedidos) {
     if (!pedidos.length) return;
     const clave = n => `pedido:${portal}:${n}`, previos = await chrome.storage.local.get(pedidos.map(p => clave(p.numero))), cambios = {};
     for (const p of pedidos) {
       const k = clave(p.numero), antes = cambios[k] || previos[k];
-      const datos = unir(antes && antes.datos, p.datos), derivado = p.derivado || (antes && antes.derivado) || null;
+      const datos = unir(antes && antes.datos, firme(antes && antes.datos, p.datos)), derivado = p.derivado || (antes && antes.derivado) || null;
       if (antes && antes.derivado === derivado && JSON.stringify(antes.datos) === JSON.stringify(datos)) continue;
       cambios[k] = { portal, numero: p.numero, derivado, datos, visto: (antes && antes.visto) || Date.now() };
     }
@@ -42,7 +49,7 @@
   let cola = Promise.resolve();
   const tarea = fn => { cola = cola.then(() => (viva() ? fn() : null)).catch(() => {}); return cola; };
 
-  const api = { unir, anotar, leido, sinSesion, limpiar, viva, tarea };
+  const api = { unir, firme, anotar, leido, sinSesion, limpiar, viva, tarea };
   global.AuxPedidosComun = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

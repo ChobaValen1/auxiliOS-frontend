@@ -36,6 +36,7 @@
         if (!NUMERO.test(numero)) return null;
         return {
           numero, derivado: texto(fila, 'derivado'), diagnostico: texto(fila, 'diagnostico'), zona: texto(fila, 'zona'),
+          asignado: texto(fila, 'asignado'), llegada: texto(fila, 'llegada'), demora: texto(fila, 'dem est') || texto(fila, 'dem. est.'), movil: texto(fila, 'movil'),
           prioridad: texto(fila, 'prioridad'), estado: texto(fila, 'estado'), programado: texto(fila, 'programado')
         };
       }).filter(Boolean);
@@ -72,7 +73,7 @@
   const UNICOS = {
     'titular': 'cliente', 'patente': 'patente', 'marca': 'vehiculo', 'modelo': 'anio', 'color': 'color', 'telefono del cliente': 'telefono',
     'referencia de localizacion': 'referencia', 'referencia de servicio': 'referencia_servicio', 'diagnostico': 'diagnostico',
-    'movil necesario': 'movil', 'monto a cobrar': 'importe', 'peaje': 'peaje', 'codigo de diagnostico': '', 'kms del traslado': '', 'pais': ''
+    'movil necesario': 'movil', 'monto a cobrar': 'importe', 'peaje': 'peaje', 'codigo de diagnostico': '', 'kms del traslado': 'kms', 'pais': ''
   };
   const DOBLES = { 'provincia': 'provincia', 'localidad': 'localidad', 'calle / altura': '' };
   const TITULOS = /^(datos del cliente|origen|destino|datos adicionales del servicio|cerrar)$/;
@@ -122,7 +123,31 @@
     return Number.isNaN(Date.parse(iso)) ? null : iso;
   }
 
-  const api = { leerGrilla, leerDetalle, leerCompleto, completoDeTextos, derivadoISO };
+  /* «Dem. Est.» son los minutos que faltan para la hora prometida (negativos si ya pasó). Al llegar el móvil deja de
+     correr, así que se cuenta desde la llegada; si no llegó, desde ahora. */
+  function prometidaISO(fila, derivado, ahora) {
+    const d = Date.parse(derivado);
+    if (!Number.isFinite(d) || !/^-?\d{1,4}$/.test(fila.demora || '')) return '';
+    let desde = ahora;
+    if (fila.llegada) {
+      desde = Date.parse(derivadoISO(fila.numero, fila.llegada));
+      if (!Number.isFinite(desde)) return '';
+      if (desde < d) desde += 864e5; // llegó pasada la medianoche
+    }
+    const t = Math.round((desde + Number(fila.demora) * 60000) / 60000) * 60000;
+    return t >= d ? new Date(t).toISOString() : '';
+  }
+
+  /* Una fila de la grilla como pedido. */
+  function pedidoDeFila(f, ahora) {
+    const derivado = derivadoISO(f.numero, f.derivado);
+    return { numero: f.numero, derivado, datos: {
+      diagnostico: f.diagnostico, zona: f.zona, prioridad: f.prioridad, programado: f.programado, estado: f.estado,
+      asignado: f.asignado, llegada: f.llegada, movil_asignado: f.movil, prometida: prometidaISO(f, derivado, ahora)
+    } };
+  }
+
+  const api = { leerGrilla, leerDetalle, leerCompleto, completoDeTextos, derivadoISO, prometidaISO, pedidoDeFila };
   global.AuxSosParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

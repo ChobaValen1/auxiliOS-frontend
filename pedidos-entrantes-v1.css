@@ -17,6 +17,7 @@
 #screen-operaciones .os-table .pe-pedido .os-alert-time.is-info { color: var(--ax-text-2) !important; }
 #screen-operaciones .os-table .pe-pedido small.pe-nota { display: block; max-width: 158px; margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; }
 #screen-operaciones .os-table small.pe-diag { display: block; max-width: 170px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+#screen-operaciones .os-table .pe-pedido small.pe-dato { display: block; margin-top: 4px; color: var(--ax-text-2); font-size: var(--ax-fs-xs); line-height: 1.35; white-space: normal; }
 #screen-operaciones .pe-cargar { display: inline-flex; border: 1px solid var(--ax-border-strong); background: transparent; color: var(--ax-text); align-items: center; gap: 6px; white-space: nowrap; }
 #screen-operaciones .pe-cargar:is(:hover, :focus-visible) { border-color: var(--ax-accent); background: var(--ax-accent-soft); color: var(--ax-text); }
 #screen-operaciones .pe-cargar .ax-icon { width: 15px; height: 15px; }
@@ -24,10 +25,10 @@
 #screen-operaciones .pe-descartar { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: var(--ax-radius-sm); background: transparent; color: var(--ax-text-3); cursor: pointer; }
 #screen-operaciones .pe-descartar:hover { background: var(--ax-danger-soft); color: var(--ax-danger); }
 @media (max-width: 720px) {
-  #screen-operaciones .os-table tr.pe-pedido > td:is(.col-delay, .col-amount_due, .col-arrival, .col-finish, .col-base, .col-km, .col-mobile, .col-maps) { display: none; }
+  #screen-operaciones .os-table tr.pe-pedido > td:is(.col-amount_due, .col-arrival, .col-finish, .col-base, .col-km, .col-mobile, .col-maps) { display: none; }
   #screen-operaciones .os-table tr.pe-pedido > td:is(.col-crew, .col-driver) { grid-column: 1 / -1; order: 9; }
   #screen-operaciones .os-table tr.pe-pedido > td:is(.col-crew, .col-driver)::before { display: none; }
-  #screen-operaciones .os-table .pe-pedido :is(small.pe-nota, small.pe-diag) { max-width: none; }
+  #screen-operaciones .os-table .pe-pedido :is(small.pe-nota, small.pe-diag, small.pe-dato) { max-width: none; }
   #screen-operaciones .pe-cargar { width: 100%; min-height: 44px; justify-content: center; }
   #screen-operaciones .pe-descartar { width: 44px; height: 44px; }
 }

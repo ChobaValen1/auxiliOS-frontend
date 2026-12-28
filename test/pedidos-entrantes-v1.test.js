@@ -110,6 +110,27 @@ test('una esquina sólo coincide con la misma esquina',()=>{
   assert.equal(P.direccionSegura({calle:'CALLE 607 10',localidad:'LA PLATA'},[s('C. 607 & C. 10')]),-1);
 });
 
+test('estado, móvil y hora prometida del portal',()=>{
+  const f={numero:'20261228302968',derivado:'12:35',asignado:'13:50',llegada:'14:53',demora:'-107',movil:'3388',estado:'LLEGADA'},A=Date.parse('2026-12-28T18:07:00Z');
+  const d=(x,t=A)=>{const r=Sos.pedidoDeFila({...f,...x},t);return{...r,derived_at:r.derivado,data:r.datos,portal:'SOS'};};
+  assert.equal(P.demoraPrometida(d({})),30,'al llegar el contador se detiene');
+  assert.equal(P.demoraPrometida(d({derivado:'15:01',llegada:'',demora:'70',estado:'ASIGNADO'})),75);
+  assert.equal(P.demoraPrometida(d({derivado:'23:50',llegada:'00:40',demora:'-20'})),30,'cruza la medianoche');
+  assert.equal(P.demoraPrometida(d({demora:''})),0);
+  assert.equal(P.reloj(d({}),A).texto,'Arribado en SOS 14:53');
+  assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado en SOS, vence en 16 min'});
+  assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'-70',estado:'ASIGNADO'}),A),{nivel:'danger',texto:'Demora vencida hace 1 h 10 min'});
+  assert.match(P.reloj(d({llegada:'',estado:'ACEPTADO'}),A).texto,/^Espera/);
+  const c=Asist.pedido({...AM,movil:'Movil 120',horaprometida:'2026/12/28 12:38',horallegada:''}).datos;assert.deepEqual([c.estado,c.movil_asignado,c.prometida],['ASIGNADO','Movil 120','2026-12-28T12:38:00-03:00']);
+  assert.equal(P.demoraPrometida({derived_at:'2026-12-28T11:53:00-03:00',data:c}),45);assert.equal(Asist.pedido({...AM,movil:'',horallegada:''}).datos.estado,'SIN ASIGNAR');
+  assert.equal('estado' in Asist.pedido({...AM,identifier:undefined,cod:'4400001-1'}).datos,false);
+  const {firme}=require('../extension-pedidos/pedidos-comun.js');assert.equal(firme({prometida:'2026-12-28T15:00:00Z'},{prometida:'2026-12-28T15:01:00Z'}).prometida,'2026-12-28T15:00:00Z');
+});
+test('formato de peajes: igual que lo cargan hoy los operadores',()=>{
+  const t={customer_roundtrip:['IDA y VUELTA a cargo del Cliente','Ida y Vuelta a cargo del cliente.','A cargo del socio'],provider_roundtrip:['Sin cargo.','Peajes a cargo de SOS.','Ida y vuelta a cargo de SOS.','no abona, son a cargo de sos (ida y vuelta)'],mixed_manual:['Ida a cargo del cliente / Vuelta sin cargo.','Ida cargo del cliente / vuelta a cargo de S.O.S.'],'':['','cargado socio','Abona solo peajes de ida.','Ida a cargo del cliente, vuelta sin cargo']};
+  for(const [k,l] of Object.entries(t))for(const x of l)assert.equal(P.formatoPeajes(x),k,x);
+});
+
 const SETUP=`create role anon;create role authenticated;create schema auth;create schema app_private;
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('t.uid',true),'')::uuid$$;
 create function app_private.current_auxilios_role() returns text language sql as $$select current_setting('t.role',true)$$;
@@ -117,13 +138,18 @@ create table public.companies(company_id uuid primary key default gen_random_uui
 create table public.operator_services(service_id uuid default gen_random_uuid(),company_id uuid,service_order_number text,status text default 'pending',created_at timestamptz default now());
 create table public.driver_service_intakes(intake_id uuid default gen_random_uuid(),linked_service_id uuid,created_at timestamptz default now());
 insert into public.companies(trade_name,legal_name) values('SOS','Sos'),('Cardinal','Cardinal');`;
-async function base(){const db=new PGlite();await db.exec(SETUP);await db.exec(read('migrations/20261228170000_pedidos_entrantes_v1.sql'));
+async function base(){const db=new PGlite();await db.exec(SETUP);for(const m of ['20261228170000_pedidos_entrantes_v1','20261228190000_pedidos_entrantes_v2'])await db.exec(read(`migrations/${m}.sql`));
   const como=r=>db.query(`select set_config('t.role',$1,false),set_config('t.uid','11111111-1111-1111-1111-111111111111',false)`,[r]);await como('operador');
   return{db,como,guardar:(o,p=[])=>db.query('select public.save_inbound_orders_v1($1,$2) r',[JSON.stringify(o),JSON.stringify(p)]),listar:async()=>(await db.query('select public.list_inbound_orders_v1() r')).rows[0].r};}
 test('SQL: un pedido de Cardinal se guarda con su empresa y sale al cargar el servicio',async()=>{
   const {db,guardar,listar}=await base();await guardar([Asist.pedido({...AM,...AMD})]);
   const o=(await listar()).orders[0];assert.equal(o.order_number,'4400001-1');assert.equal(o.data.tipo,'Vehículos / REMOLQUE');assert.ok(o.company_id);
   await db.query(`insert into public.operator_services(company_id,service_order_number) select company_id,'4400001-1' from public.companies where trade_name='Cardinal'`);assert.equal((await listar()).orders.length,0);
+});
+test('SQL: avisa si el número está cargado en otra prestadora y reconoce el -1 sin guion',async()=>{
+  const {db,guardar,listar}=await base();await guardar([ped({estado:'ASIGNADO',kms:'12'}),Asist.pedido(AM)]);
+  await db.query(`insert into public.operator_services(company_id,service_order_number) select company_id,x from public.companies,unnest(array[$1,'4400001']) x where trade_name='Cardinal'`,[N]);
+  const o=(await listar()).orders;assert.deepEqual(o.map(x=>[x.order_number,x.loaded_in]),[[N,'Cardinal']]);assert.equal(o[0].data.kms,'12');assert.equal(P.estado(o[0]).label,'Ya cargado');
 });
 const N='20261228302141',ped=(datos={},numero=N)=>({portal:'SOS',numero,derivado:'2026-12-28T11:36:00-03:00',datos});
 

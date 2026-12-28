@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Lee los pedidos de los portales de las prestadoras que ya tenés abiertos (SOS y Cardinal) y los pasa a AuxiliOS. No acepta, asigna ni modifica nada en los portales.",
   "permissions": [
     "storage"
