@@ -193,3 +193,18 @@
 #screen-operaciones .sv-table td.col-code > :is(.os-chain-clip, .os-relay-mark) { position: absolute; top: 32px; right: 4px; margin: 0; width: 22px; height: 22px; }
 #screen-operaciones .sv-table td.col-code > .os-chain-clip ~ .os-relay-mark, #screen-operaciones .sv-table td.col-code > .os-relay-mark ~ .os-chain-clip { right: 26px; }
 @media (max-width: 720px) { #screen-operaciones .sv-table td.col-code > :is(.os-chain-clip, .os-relay-mark) { top: auto; bottom: 0; right: 0; width: 32px; height: 32px; } #screen-operaciones .sv-table td.col-code > .os-chain-clip ~ .os-relay-mark, #screen-operaciones .sv-table td.col-code > .os-relay-mark ~ .os-chain-clip { right: 34px; } }
+
+/* ── Carga automática ── Lo que quedó sin validar va en ámbar en el dato mismo. */
+#screen-operaciones .sv-table .is-revisar-dato, #screen-operaciones .sv-table .is-revisar-dato :is(.sv-calle, .sv-localidad) { color: var(--ax-warn); }
+#screen-operaciones .sv-lugar.is-revisar-dato > i { border-color: var(--ax-warn); }
+#screen-operaciones .sv-lugar.is-destino.is-revisar-dato > i { background: var(--ax-warn); }
+#screen-operaciones .sv-auto { display: flex; align-items: center; justify-content: space-between; gap: var(--ax-sp-3); margin-bottom: var(--ax-sp-3); padding: 10px 14px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-surface-2); }
+#screen-operaciones .sv-auto[hidden], #screen-operaciones.os-map-mode .sv-auto { display: none; }
+#screen-operaciones .sv-auto b { margin-right: 10px; color: var(--ax-text); font-size: var(--ax-fs-md); font-weight: var(--ax-fw-semibold); }
+#screen-operaciones .sv-auto span { color: var(--ax-text-2); font-size: var(--ax-fs-sm); }
+.sv-auto-boton { position: relative; flex: 0 0 40px; width: 40px; height: 24px; padding: 0; border: 1px solid var(--ax-border-strong); border-radius: 12px; background: var(--ax-surface-3); cursor: pointer; }
+.sv-auto-boton i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ax-text-2); transition: transform .15s ease; }
+.sv-auto-boton[aria-checked="true"] { border-color: var(--ax-accent); background: var(--ax-accent-soft); }
+.sv-auto-boton[aria-checked="true"] i { background: var(--ax-accent); transform: translateX(16px); }
+.sv-auto-boton:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+@media (prefers-reduced-motion: reduce) { .sv-auto-boton i { transition: none; } }

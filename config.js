@@ -83,7 +83,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'servicios-vista-v784-20261228';
+window.AUXILIOS_BUILD_ID = 'carga-automatica-v785-20261228';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -236,6 +236,8 @@ async function loadCriticalAuxiliosModules() {
   await loadAuxiliosModule('auxilios-private-service-v1', '/private-service-v1.js');
   // Pedidos entrantes: lo que la extensión lee en el portal de la prestadora.
   loadAuxiliosStyle('auxilios-pedidos-entrantes-v1-css', '/pedidos-entrantes-v1.css');
+  // Va antes que los pedidos: la primera lectura ya sabe si la carga automática está prendida.
+  await loadAuxiliosModule('auxilios-carga-automatica-v1', '/carga-automatica-v1.js');
   await loadAuxiliosModule('auxilios-pedidos-entrantes-v1', '/pedidos-entrantes-v1.js');
   // «Instalar extensión»: botón de la barra y del menú del usuario.
   loadAuxiliosStyle('auxilios-extension-instalar-v1-css', '/extension-instalar-v1.css');

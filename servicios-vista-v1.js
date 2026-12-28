@@ -9,6 +9,9 @@
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ico = n => `<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#${n}"/></svg>`;
   const titulo = v => global.AuxTexto.toTitleCase(v);
+  /* Lo que quedó sin validar en un servicio que se cargó solo (carga-automatica-v1.js). */
+  const C = () => global.AuxCargaAutomatica;
+  const falta = s => (C() ? C().falta(s.service_id) : []);
   const clave = s => O().normalizedStatus(s.status);
   const tercerizado = s => s.logistics_type === 'third_party';
 
@@ -34,7 +37,7 @@
     if (k === 'all') return true;
     if (k === 'por_revisar') return porRevisar(s);
     if (porRevisar(s)) return false;
-    if (k === 'attention') return sinEquipo(s) || atrasado(s);
+    if (k === 'attention') return sinEquipo(s) || atrasado(s) || falta(s).length > 0;
     return k === 'en_curso' && (clave(s) !== 'pending' || !sinEquipo(s));
   }
   /* Pedido del portal que ya no puede esperar: demora vencida, o el móvil llegó y sigue sin cargar. */
@@ -58,7 +61,7 @@
   const PASO = 1e13; // más grande que cualquier fecha en milisegundos: primero manda el grupo, después la antigüedad
   const cuando = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : PASO - 1; };
   function prioridad(s) {
-    const g = porRevisar(s) ? 6 : O().isProgrammedService(s) ? 7 : sinEquipo(s) ? 1 : atrasado(s) ? 2 : clave(s) === 'at_origin' ? 4 : 5;
+    const g = porRevisar(s) ? 6 : O().isProgrammedService(s) ? 7 : sinEquipo(s) ? 1 : atrasado(s) || falta(s).length ? 2 : clave(s) === 'at_origin' ? 4 : 5;
     return g * PASO + cuando(g === 4 ? s.arrived_at || s.scheduled_for : s.scheduled_for);
   }
   function prioridadPedido(p) {
@@ -81,12 +84,12 @@
   const linea = (texto, clase, extra) => (texto ? `<span class="sv-l ${clase || ''}" title="${esc(extra || texto)}">${esc(texto)}</span>` : '');
   const junto = (...v) => v.filter(Boolean).join(' · ');
 
-  function lugar(tipo, calle, localidad, completa) {
+  function lugar(tipo, calle, localidad, completa, revisar) {
     const c = titulo(calle), l = titulo(localidad), texto = junto(c, l) || (tipo === 'origen' ? 'Origen sin informar' : 'Destino sin informar');
-    return `<span class="sv-lugar is-${tipo}" title="${esc((tipo === 'origen' ? 'Origen: ' : 'Destino: ') + (titulo(completa) || texto))}"><i aria-hidden="true"></i>${c && l ? `<span class="sv-calle">${esc(c)}</span><span class="sv-localidad">${esc(l)}</span>` : `<span class="sv-calle${c || l ? '' : ' sv-nada'}">${esc(texto)}</span>`}</span>`;
+    return `<span class="sv-lugar is-${tipo}${revisar ? ' is-revisar-dato' : ''}" title="${esc((revisar ? 'Sin validar en el mapa. ' : '') + (tipo === 'origen' ? 'Origen: ' : 'Destino: ') + (titulo(completa) || texto))}"><i aria-hidden="true"></i>${c && l ? `<span class="sv-calle">${esc(c)}</span><span class="sv-localidad">${esc(l)}</span>` : `<span class="sv-calle${c || l ? '' : ' sv-nada'}">${esc(texto)}</span>`}</span>`;
   }
   /* Origen y destino a la izquierda; km y tipo, siempre en el mismo lugar a la derecha. */
-  const recorrido = (desde, hasta, km, tipo, tipoTitulo) => `<div class="sv-ruta"><div class="sv-celda">${desde}${hasta}</div><div class="sv-celda sv-medida"><span class="sv-l is-2">${esc(km)}</span><span class="sv-l is-3" title="${esc(tipoTitulo || tipo)}">${esc(tipo)}</span></div></div>`;
+  const recorrido = (desde, hasta, km, tipo, tipoTitulo, revisar = []) => `<div class="sv-ruta"><div class="sv-celda">${desde}${hasta}</div><div class="sv-celda sv-medida"><span class="sv-l is-2${revisar.includes('km') ? ' is-revisar-dato' : ''}">${esc(km || (revisar.includes('km') ? 'Sin km' : ''))}</span><span class="sv-l is-3${revisar.includes('tipo') ? ' is-revisar-dato' : ''}" title="${esc(tipoTitulo || (revisar.includes('tipo') ? `${tipo}, sugerido: confirmalo` : tipo))}">${esc(tipo)}</span></div></div>`;
   /* De hoy alcanza con la hora; de otro día va también la fecha. */
   const momento = v => (O().fmtDay(v) === O().fmtDay(new Date().toISOString()) ? O().fmtTime(v) : `${O().fmtDay(v).slice(0, 5)} ${O().fmtTime(v)}`);
   const vehiculo = (patente, modelo) => `<div class="sv-celda"><b class="sv-patente">${esc(String(patente || 'Sin patente').toUpperCase() === 'SIN PATENTE' ? 'Sin patente' : String(patente).toUpperCase())}</b>${linea(titulo(modelo) || 'Sin marca ni modelo', 'is-2')}</div>`;
@@ -96,6 +99,9 @@
   function estadoDe(s) {
     const o = O(), activado = o.isDriverActivated(s) && !['completed', 'cancelled'].includes(s.status);
     if (activado) return { tono: 'amber', texto: 'Activado', pie: tiempo('warn', 'triangle-alert', 'Falta decidir el cierre', s.cancellation_reason_detail || s.cancellation_reason || '') };
+    const solo = C() && C().de(s.service_id);
+    // No se anula solo: el portal también saca de la lista lo que ya cerró.
+    if (solo && solo.gone) return { tono: 'amber', texto: 'Sin asignar', pie: tiempo('warn', 'triangle-alert', `Ya no está en ${P().nombrePortal(solo.portal)}`, `Ya no figura en ${P().nombrePortal(solo.portal)}: puede estar anulado. Verificalo antes de mandar un móvil.`) };
     if (o.isProgrammedService(s)) return { tono: 'programmed', texto: 'Programado', pie: tiempo('info', 'calendar-clock', o.programmedWhen(s)) };
     const meta = o.statusMeta[clave(s)] || o.statusMeta.pending;
     if (porRevisar(s)) return { tono: meta.tone, texto: meta.label, pie: tiempo('warn', 'file-check', o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Remito para revisar' : 'Documento observado') };
@@ -105,11 +111,11 @@
     return { tono: meta.tone, texto: meta.label, pie: clave(s) === 'assigned' && s.estimated_arrival_at ? tiempo('info', 'clock', 'Llega ' + momento(s.estimated_arrival_at), 'Llegada estimada al origen') : '' };
   }
   function asignacion(s) {
-    const o = O(), base = titulo(s.billing_base_name);
+    const o = O(), base = titulo(s.billing_base_name), dudosa = falta(s).includes('base'), marca = dudosa ? ' class="is-falta" title="Base sugerida: confirmala"' : '';
     if (tercerizado(s)) return `<div class="sv-celda">${s.outsourced_provider_name ? `<b class="sv-l" title="${esc(s.outsourced_provider_name)}">${esc(titulo(s.outsourced_provider_name))}</b>` : `<b class="sv-nada">${s._outsourcedNameUnavailable ? 'Nombre no disponible' : 'Sin elegir'}</b>`}<span class="sv-l is-2">Tercerizado</span></div>`;
     const d = o.crewValue(s, 'driver'), m = o.crewValue(s, 'mobile'), movil = m.missing || /^m[oó]vil\b/i.test(m.label) ? m.label : 'Móvil ' + m.label;
-    if (d.missing && m.missing) return `<div class="sv-celda">${puedeAsignar(s) ? `<button type="button" class="sv-asignar" data-sv="asignar" aria-label="Asignar chofer y móvil al servicio ${esc(numero(s))}">${ico('plus')}Asignar</button>` : '<span class="sv-l sv-nada">Sin asignar</span>'}${linea(base && 'Base ' + base, 'is-2')}</div>`;
-    return `<div class="sv-celda"><b class="sv-l${d.missing ? ' sv-nada' : ''}" title="${esc(d.label)}">${esc(d.missing ? d.label : titulo(d.label))}</b><span class="sv-l is-2" title="${esc(junto(movil, base && 'Base ' + base))}"><span${m.missing ? ' class="is-falta"' : ''}>${esc(movil)}</span>${base ? ` · ${esc(base)}` : ''}</span></div>`;
+    if (d.missing && m.missing) return `<div class="sv-celda">${puedeAsignar(s) ? `<button type="button" class="sv-asignar" data-sv="asignar" aria-label="Asignar chofer y móvil al servicio ${esc(numero(s))}">${ico('plus')}Asignar</button>` : '<span class="sv-l sv-nada">Sin asignar</span>'}${base ? `<span class="sv-l is-2" title="${esc(dudosa ? `Base ${base}, sugerida: confirmala` : 'Base ' + base)}"><span${marca}>${esc('Base ' + base)}</span></span>` : ''}</div>`;
+    return `<div class="sv-celda"><b class="sv-l${d.missing ? ' sv-nada' : ''}" title="${esc(d.label)}">${esc(d.missing ? d.label : titulo(d.label))}</b><span class="sv-l is-2" title="${esc(junto(movil, base && 'Base ' + base))}"><span${m.missing ? ' class="is-falta"' : ''}>${esc(movil)}</span>${base ? ` · <span${marca}>${esc(base)}</span>` : ''}</span></div>`;
   }
   const numero = s => String(s.service_order_number || s.service_number || '—');
   const puedeAsignar = s => O().canTransitionState() && clave(s) === 'pending' && !O().isDriverActivated(s) && !!global.asignarServicioRapido;
@@ -122,17 +128,18 @@
   }
   function accion(s) {
     const o = O(), boton = (que, texto) => `<button type="button" class="sv-accion" data-sv="${que}" aria-label="${texto}, servicio ${esc(numero(s))}">${texto}</button>`;
-    const principal = puedeAsignar(s) && sinEquipo(s) ? boton('asignar', 'Asignar') : o.hasSignedRemito(s) ? boton('remito', 'Ver remito')
+    const pendiente = falta(s).length && o.canManage() && !['completed', 'cancelled'].includes(s.status);
+    const principal = pendiente ? `<button type="button" class="sv-accion" data-sv="completar" title="Falta validar ${esc(C().textoFalta(s.service_id))}" aria-label="Completar el servicio ${esc(numero(s))}: falta validar ${esc(C().textoFalta(s.service_id))}">Completar</button>` : puedeAsignar(s) && sinEquipo(s) ? boton('asignar', 'Asignar') : o.hasSignedRemito(s) ? boton('remito', 'Ver remito')
       : clave(s) === 'at_origin' ? (b => `<span class="sv-espera" title="${b ? 'El chofer tiene el remito en borrador' : 'Falta el remito del chofer'}">${b ? 'En borrador' : 'Sin remito'}</span>`)(s.remito_status === 'borrador' || s.document_status === 'draft') : '';
     return `<div class="sv-acciones"><div class="sv-principal">${principal}${cobro(s)}</div><button type="button" class="os-more" data-os-menu="${esc(s.service_id)}" aria-label="Más acciones, servicio ${esc(numero(s))}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button></div>`;
   }
   function filaServicio(s) {
-    const o = O(), alerta = porRevisar(s) ? null : o.serviceAlert(s), e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' ? '' : v);
+    const o = O(), alerta = porRevisar(s) ? null : o.serviceAlert(s), e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
     const km = o.serviceKm(s), tipo = s.concept_name || (o.concept(s.primary_concept_id) || {}).name || '', via = P() && P().viaDe && P().viaDe(s);
     const empresa = s.company_name || (o.company(s.company_id) || {}).trade_name || '';
     return fila(`data-service-id="${esc(s.service_id)}"`, [porRevisar(s) && 'is-revisar', alerta && `is-${alerta.level}`], {
       code: `<div class="sv-celda"><b class="os-service-code" title="${esc(numero(s))}">${esc(numero(s))}</b>${linea(junto(momento(s.scheduled_for), via && via !== 'MANUAL' ? P().viaTexto(via) : empresa), 'is-2', junto(`${o.fmtDay(s.scheduled_for)} ${o.fmtTime(s.scheduled_for)}`, empresa, via && P().viaTexto(via)))}</div>`,
-      route: recorrido(lugar('origen', limpio(desde.address), limpio(desde.locality), desde.raw), lugar('destino', limpio(hasta.address), limpio(hasta.locality), hasta.raw), km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : '', tipo),
+      route: recorrido(lugar('origen', limpio(desde.address), limpio(desde.locality), limpio(desde.raw), dudas.includes('origen')), lugar('destino', limpio(hasta.address), limpio(hasta.locality), limpio(hasta.raw), dudas.includes('destino')), km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : '', tipo, '', dudas),
       client: vehiculo(o.svcFirst(s.vehicle_plate, s.remito_vehicle_plate), o.svcFirst(s.vehicle_make_model, s.remito_vehicle_make_model)),
       crew: asignacion(s),
       status: `<span class="os-status ${e.tono}">${esc(e.texto)}</span>${e.pie}`,
@@ -176,6 +183,7 @@
     const id = tr.dataset.serviceId, pedido = tr.dataset.inboundId, menu = ev.target.closest('.os-more'), que = (ev.target.closest('[data-sv]') || {}).dataset;
     if (menu) { ev.stopPropagation(); return pedido ? menuPedido(menu, pedido) : global.abrirMenuServicio({ currentTarget: menu, preventDefault() {}, stopPropagation() {} }, id); }
     if (que && que.sv === 'asignar') return global.asignarServicioRapido(id);
+    if (que && que.sv === 'completar') return global.editarServicioOperador(id);
     if (que && que.sv === 'remito') return global.abrirRemitoFirmadoOperador(id);
     if (ev.target.closest('button, a, [role="button"]')) return; // «Cargar» y el menú de estado los atienden sus módulos
     if (String(global.getSelection && global.getSelection() || '')) return; // está copiando un dato

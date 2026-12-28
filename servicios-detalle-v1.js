@@ -32,11 +32,20 @@
 
   /* ── Servicio activo ── */
 
+  /* El servicio entró solo desde un portal: qué quedó sin validar, o que ya está completo. */
+  function cargadoSolo(s, gestiona) {
+    const C = global.AuxCargaAutomatica, x = C && C.de(s.service_id);
+    if (!x) return '';
+    const falta = C.textoFalta(s.service_id), portal = P().nombrePortal(x.portal), tapada = P().patenteTapada(s.vehicle_plate);
+    const texto = [`Entró desde ${portal} a las ${O().fmtTime(x.created_at)}.`, x.gone && `Ya no figura en ${portal}: verificá si lo anularon.`, falta ? `Falta validar ${falta}.` : 'No queda nada sin validar.', tapada && `${portal} manda la patente tapada.`].filter(Boolean).join(' ');
+    return seccion('Cargado solo', `<div class="hd-note"><p>${esc(texto)}</p></div>${falta && gestiona ? `<button type="button" class="hd-pill" data-hd="revisado" title="Quita la marca y deja los datos como están">${ico('check')}Está bien así</button>` : ''}`);
+  }
+
   function deServicio(id, base) {
     const o = O(), s = o.service(id), e = V().estadoDe(s), firmado = o.hasSignedRemito(s), gestiona = o.canManage(), n = o.num;
     const plata = (label, cantidad, total) => (n(cantidad) > 0 || n(total) > 0 ? renglon(label, `${n(cantidad) || ''} ${n(total) > 0 ? '· ' + o.fmtMoney(total) : ''}`.trim().replace(/^· /, '')) : '');
     const km = o.serviceKm(s), remito = base.docs.length ? datos(...base.docs.map(([l, v]) => renglon(l, v))) : '<p class="hd-muted">Todavía no hay remito.</p>';
-    const cuerpo = seccion('Cliente', cliente({ nombre: base.customer.name, telefono: base.customer.phone, documento: base.customer.document }) || '<p class="hd-muted">Sin datos del cliente.</p>')
+    const cuerpo = cargadoSolo(s, gestiona) + seccion('Cliente', cliente({ nombre: base.customer.name, telefono: base.customer.phone, documento: base.customer.document }) || '<p class="hd-muted">Sin datos del cliente.</p>')
       + seccion('Vehículo', auto(base.vehicle.plate, base.vehicle.model))
       + seccion('Diagnóstico y notas', base.notes.map(x => nota(x.label, x.text)).join('') || '<p class="hd-muted">Sin notas.</p>')
       + seccion('Recorrido', datos(renglon('Base', titulo(base.base)), renglon('Origen', titulo(base.route.origin)), renglon('Destino', titulo(base.route.destination)), renglon('Distancia', km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : ''))
@@ -94,6 +103,7 @@
       (global.navigator.clipboard ? global.navigator.clipboard.writeText(boton.dataset.valor) : Promise.reject()).then(listo, () => O().notify('No se pudo copiar', 'error'));
     } else if (que === 'remito') { cerrar(); global.abrirRemitoFirmadoOperador(id); }
     else if (que === 'asignar') { cerrar(); global.asignarServicioRapido(id); }
+    else if (que === 'revisado') global.AuxCargaAutomatica.revisado(id, true);
     else if (que === 'cargar') { cerrar(); P().abrir(String(id).slice(PEDIDO.length)); }
     else if (que === 'descartar') P().descartar(String(id).slice(PEDIDO.length));
     else return false;
