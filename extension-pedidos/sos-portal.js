@@ -53,7 +53,7 @@
     }, true);
   }
   let avisado = 0;
-  function usar() { if (C.viva() && Date.now() - avisado > 1000) { avisado = Date.now(); chrome.storage.local.set({ 'sos:uso': avisado }).catch(() => {}); } }
+  function usar() { if (C.viva() && C.permitido() && Date.now() - avisado > 1000) { avisado = Date.now(); chrome.storage.local.set({ 'sos:uso': avisado }).catch(() => {}); } }
   chrome.storage.onChanged.addListener(c => {
     if (c['sos:leyendo']) { tapar(c['sos:leyendo'].newValue > Date.now()); if (!c['sos:leyendo'].newValue) revisarCarga(); }
     if (c['sos:recargar']) recargar();

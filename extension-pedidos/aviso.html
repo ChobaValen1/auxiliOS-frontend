@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuxiliOS · Pedidos entrantes</title>
+<link rel="icon" href="icon-48.png">
+<link rel="stylesheet" href="aviso.css">
+</head>
+<body>
+<main>
+  <header><img src="icon-128.png" alt="" width="56" height="56"><p>AuxiliOS · Pedidos entrantes</p></header>
+
+  <h1 id="titulo">Antes de empezar, mirá qué datos lee</h1>
+  <p class="bajada">La extensión copia los pedidos de auxilio de los portales donde ya iniciaste sesión y los pasa a tu cuenta de AuxiliOS, para que no los tengas que tipear. No lee nada hasta que aceptes.</p>
+
+  <section>
+    <h2>Qué lee</h2>
+    <ul>
+      <li>De cada pedido: número, fecha, estado, móvil asignado, hora prometida, diagnóstico, importe a cobrar, peajes y observaciones.</li>
+      <li>Del cliente del pedido: nombre, teléfono, direcciones de origen y destino, patente y datos del vehículo, y aseguradora y póliza si el portal las muestra.</li>
+      <li>Si tu sesión del portal está abierta o cerrada, y cuándo usaste por última vez la pantalla, para no interrumpirte.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Dónde y cómo</h2>
+    <ul>
+      <li>Sólo en los portales de SOS, Cardinal (AsistManager), 24siete y Wayla, y en AuxiliOS. No mira ninguna otra página.</li>
+      <li>En SOS y Cardinal abre cada pedido nuevo para leerlo completo y vuelve al que estaba. En 24siete recarga la lista cuando nadie la usa.</li>
+      <li>No lee tus contraseñas. No acepta, asigna, cotiza ni cierra pedidos.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Para qué se usan</h2>
+    <ul>
+      <li>Sólo para mostrar los pedidos en AuxiliOS y cargar el servicio. Los ven los usuarios autorizados de tu empresa.</li>
+      <li>Los pedidos quedan hasta 3 días en este navegador y se guardan en la cuenta de AuxiliOS de tu empresa.</li>
+      <li>No se venden ni se usan para publicidad.</li>
+    </ul>
+  </section>
+  <p><a href="https://auxilios-arg.vercel.app/extension-privacidad.html" target="_blank" rel="noopener">Política de privacidad completa</a></p>
+
+  <div id="elegir" class="acciones">
+    <button type="button" id="aceptar" class="principal">Aceptar y activar</button>
+    <button type="button" id="rechazar">No aceptar</button>
+  </div>
+  <div id="activa" class="acciones" hidden>
+    <button type="button" id="apagar">Dejar de leer y borrar lo guardado acá</button>
+  </div>
+  <p id="estado" role="status"></p>
+</main>
+<script src="aviso.js"></script>
+</body>
+</html>

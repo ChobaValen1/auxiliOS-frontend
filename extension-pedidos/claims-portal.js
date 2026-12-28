@@ -23,7 +23,7 @@
   /* ── Mantener la lista al día ── */
   for (const t of ['pointerdown', 'keydown', 'wheel', 'pointermove']) window.addEventListener(t, () => { uso = Date.now(); }, { capture: true, passive: true });
   function refrescar() {
-    if (!PAGINA.test(location.pathname) || Date.now() - uso < QUIETO || Date.now() - cargo < ENTRE || !P.solapa(document)) return;
+    if (!C.permitido() || !PAGINA.test(location.pathname) || Date.now() - uso < QUIETO || Date.now() - cargo < ENTRE || !P.solapa(document)) return;
     if (document.querySelector('.modal.show, [role=dialog], .dropdown-menu.show') || [...document.querySelectorAll('input,textarea')].some(i => i === document.activeElement)) return;
     cargo = Date.now();
     sessionStorage.setItem('auxilios-solapa', document.hidden ? 'todas' : P.solapa(document));
