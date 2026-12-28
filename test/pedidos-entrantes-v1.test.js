@@ -144,6 +144,15 @@ test('un pedido de Cardinal: estado, tipo y campos',()=>{
   const m=P.campos({order_number:'1',data:{vehiculo:'MERCEDES BENZ SPRINTER'}});assert.deepEqual([m.vehicle_make,m.vehicle_model],['MERCEDES BENZ','SPRINTER']);
   assert.equal(P.viaTexto('CARDINAL'),'Portal Cardinal');assert.match(P.alertas([{portal:'CARDINAL',session_ok:true}],Date.now())[0],/Asignador/);
 });
+test('reconoce la dirección aunque Google la abrevie, y no la confunde con otra',()=>{
+  const PB=', Provincia de Buenos Aires',va=(calle,localidad,mainText,zona)=>P.direccionSegura({calle,localidad},[{mainText,secondaryText:zona}]);
+  for(const x of [['INTENDENTE CELESTINO GALVÁN 1106','LUIS GUILLON','Int. Celestino Galván 1106','Luis Guillon'+PB],['AVENIDA V. FAIR 337','MONTE GRANDE','Vicente Fair 337','Monte Grande'+PB],['PASEO 128 1189','VILLA GESELL','P.º. 128 1189','Villa Gesell'+PB],['LOS LAURELES - 502 2534','Gobernador Costa','Los Laureles 2534','Gdor. Costa'+PB],['Calle 149 1100 & Calle 13','Berisso','C. 149 & C. 13','Berisso'+PB],['AV PUEYRREDON (ESQUINA VALENTIN GOMEZ)','Ciudad Autónoma de Buenos Aires','Av. Pueyrredón & Valentín Gómez','Buenos Aires'],['PRESIDENTE CARLOS PELLEGRINI 1','GENERAL MADARIAGA','Carlos Pellegrini 1','General Juan Madariaga'+PB]])assert.equal(va(...x),0,x[0]);
+  for(const x of [['PASEO 128 1189','VILLA GESELL','Av. 128 1189','Villa Gesell'+PB],['V. LOPEZ 337','MONTE GRANDE','Vicente Fair 337','Monte Grande'+PB],['J. PEREZ 100','LANUS','Juan Gomez 100','Lanus'+PB],['AV PUEYRREDON 100','Ciudad Autónoma de Buenos Aires','Av. Pueyrredón 100','San Martín, Buenos Aires'],['Calle 149 1100 & Calle 13','Berisso','C. 1100 & C. 13','Berisso'+PB]])assert.equal(va(...x),-1,x[0]);
+});
+test('las indicaciones de SOS van una por renglón',()=>{
+  assert.equal(P.observaciones({referencia_servicio:'HORA HASTA: 16:00 LLAVES DEL VEHICULO: SI RECIBE VEHICULO: TALLER TELEFONO RECIBE VEHICULO: 1100'}),'Referencia de servicio:\nHORA HASTA: 16:00\nLLAVES DEL VEHICULO: SI\nRECIBE VEHICULO: TALLER\nTELEFONO RECIBE VEHICULO: 1100');
+  assert.equal(P.campos({order_number:'1',data:{vehiculo:'VW FOX 1.6'}}).vehicle_make,'VOLKSWAGEN');
+});
 test('una esquina sólo coincide con la misma esquina',()=>{
   const s=mainText=>({mainText,secondaryText:'La Plata, Provincia de Buenos Aires, Argentina'}),d={calle:'Calle 607 & Calle 10',localidad:'La Plata'};
   assert.equal(P.direccionSegura(d,[s('C. 607 10'),s('C. 10 & C. 607')]),1);
@@ -158,7 +167,7 @@ test('estado, móvil y hora prometida del portal',()=>{
   assert.equal(P.demoraPrometida(d({derivado:'15:01',llegada:'',demora:'70',estado:'ASIGNADO'})),75);
   assert.equal(P.demoraPrometida(d({derivado:'23:50',llegada:'00:40',demora:'-20'})),30,'cruza la medianoche');
   assert.equal(P.demoraPrometida(d({demora:''})),0);
-  assert.equal(P.reloj(d({}),A).texto,'Arribado en SOS 14:53');
+  assert.deepEqual(P.reloj(d({}),A),{nivel:'danger',texto:'Arribado en SOS 14:53, sin cargar'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado, vence en 16 min'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'-70',estado:'ASIGNADO'}),A),{nivel:'danger',texto:'Demora vencida hace 1 h 10 min'});
   assert.match(P.reloj(d({llegada:'',estado:'ACEPTADO'}),A).texto,/^Espera/);

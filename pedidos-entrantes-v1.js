@@ -42,7 +42,8 @@
   function sitio(calle, localidad) {
     // «LA PLATA · PC1»: la zona es un código interno de la prestadora, no va en la dirección.
     const loc = String(localidad || '').split(' · ')[0].trim();
-    return { calle: String(calle || '').trim(), localidad: loc, texto: [String(calle || '').trim(), loc].filter(Boolean).join(', ') };
+    const via = String(calle || '').trim().replace(/\s+0$/, ''); // «RUTA 74 0»: sin altura
+    return { calle: via, localidad: loc, texto: [via, loc].filter(Boolean).join(', ') };
   }
   /* Lo que hay que completar a mano, dicho antes de abrir el formulario. */
   function faltantes(d) {
@@ -53,12 +54,15 @@
     if (!d.destino && !enElLugar(d)) f.push('dirección de destino');
     return f;
   }
+  /* SOS manda las indicaciones en un solo renglón: una por renglón se lee. */
+  const INDICACIONES = /\s+(?=(?:HORA (?:DESDE|HASTA)|Personas junto al veh[ií]culo|Menor junto al veh[ií]culo|Acompañantes - |TARJETA VERDE|LLAVES DEL VEH[IÍ]CULO|AUTORIZACI[OÓ]N|(?:TEL[EÉ]FONO )?RECIBE VEH[IÍ]CULO|RUEDAS GIRAN|INDICAR RUEDAS|VEH[IÍ]CULOS DELANTE|CONFORMIDAD DE ARRASTRE|CARGA ¿?)[^:\n]*:)/gi;
+  const enRenglones = v => String(v || '').replace(INDICACIONES, '\n').replace(/(TEL[EÉ]FONO)\n(RECIBE)/gi, '$1 $2');
   function observaciones(d) {
     const destino = sitio(d.destino, d.destino_localidad);
     return [
       d.diagnostico && 'Diagnóstico: ' + d.diagnostico, d.movil && 'Móvil necesario: ' + d.movil, d.color && 'Color: ' + d.color, d.anio && 'Modelo: ' + d.anio,
       !destino.calle && destino.localidad && 'Destino informado: ' + destino.localidad,
-      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio: ' + d.referencia_servicio, d.observaciones
+      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio:\n' + enRenglones(d.referencia_servicio), d.observaciones
     ].filter(Boolean).join('\n');
   }
   /* ── Qué está pasando con el pedido en el portal ── */
@@ -89,7 +93,7 @@
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
   const MARCA_DOBLE = /^(alfa romeo|mercedes[ -]benz|land rover|great wall)\b/i;
   function campos(pedido) {
-    const d = pedido.data || {}, auto = String(d.vehiculo || '').trim().replace(/\s+/g, ' '), marca = (auto.match(MARCA_DOBLE) || auto.match(/^\S+/) || [''])[0], c = {};
+    const d = pedido.data || {}, auto = String(d.vehiculo || '').trim().replace(/\s+/g, ' ').replace(/^VW\b/i, 'VOLKSWAGEN'), marca = (auto.match(MARCA_DOBLE) || auto.match(/^\S+/) || [''])[0], c = {};
     const poner = (k, x) => { if (x) c[k] = x; };
     poner('service_order_number', pedido.order_number);
     poner('vehicle_make', marca); poner('vehicle_model', auto.slice(marca.length).trim());
@@ -104,24 +108,49 @@
   const plano = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   /* Localidades del partido de La Plata: Google las nombra a veces por su nombre y a veces «La Plata». */
   const LA_PLATA = ['la plata', 'villa elvira', 'tolosa', 'los hornos', 'city bell', 'gonnet', 'manuel b gonnet', 'ringuelet', 'san carlos', 'altos de san lorenzo', 'melchor romero', 'lisandro olmos', 'olmos', 'abasto', 'angel etcheverry', 'etcheverry', 'villa elisa', 'jose hernandez', 'gorina', 'joaquin gorina', 'arturo segui'];
-  const calleClave = v => plano(v).replace(/\bdiag(onal)?\b\.?/g, 'diag').split(/[^a-z0-9]+/).filter(x => x && !/^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|presidente|cnel|coronel|bv|blvd|boulevard)$/.test(x));
+  /* Tratamientos y tipos de calle: cada uno los escribe a su manera, no distinguen una dirección de otra. */
+  const SOBRA = /^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|pte|presidente|cnel|coronel|bv|blvd|boulevard|int|intendente|gob|gdor|gobernador|ing|ingeniero|alte|almirante|cap|capitan|tte|teniente|cte|cdte|comandante|brig|brigadier|prof|profesor|sgto|sargento)$/;
+  const calleClave = v => plano(v).replace(/\bp\.?\s?º\.?/g, 'paseo ').replace(/\bdiag(onal)?\b\.?/g, 'diag').replace(/\b(pje|psje)\b\.?/g, 'pasaje').split(/[^a-z0-9]+/).filter(x => x && !SOBRA.test(x));
+  const zonaClave = v => plano(v).replace(/[^a-z0-9]+/g, ' ').trim().replace(/^[a-z]\d{4}[a-z]{0,3} /, '').replace(/\b(gral|gdor|gob|pte|int|cnel|ing|sta|sto|cdad)\b/g, x => ({ gral: 'general', gdor: 'gobernador', gob: 'gobernador', pte: 'presidente', int: 'intendente', cnel: 'coronel', ing: 'ingeniero', sta: 'santa', sto: 'santo', cdad: 'ciudad' }[x]));
+  /* Localidades que el portal y Google nombran distinto. */
+  const OTRO_NOMBRE = { 'general madariaga': 'general juan madariaga', 'ciudad autonoma de buenos aires': 'caba' };
   /* Posición de la sugerencia de Google que es, sin duda, la dirección del pedido: misma calle, misma altura y misma
      localidad, y una sola que cumpla. Si no, -1 y la elige el operador: la dirección define los km y el precio. */
   /* «Calle 607 & Calle 10»: las dos calles, sin importar el orden. null = no es una esquina. */
   function esquina(v) {
-    const p = plano(v).split(/&|\besq(?:uina)?\b\.?|\sy\s/).map(x => calleClave(x).join(' ')).filter(Boolean);
+    const lado = x => {
+      const k = calleClave(x), n = k.length;
+      // «Calle 149 1100 & Calle 13»: en una esquina la altura sobra.
+      if (n > 1 && /^\d+$/.test(k[n - 1]) && (/^\d+$/.test(k[n - 2]) || (Number(k[n - 1]) >= 100 && !/^(diag|ruta|paseo|alameda|pasaje|camino)$/.test(k[n - 2])))) k.pop();
+      return k.join(' ');
+    };
+    const p = plano(v).split(/&|\besq(?:uina)?\b\.?|\sy\s/).map(lado).filter(Boolean);
     return p.length === 2 ? p.sort().join('|') : null;
   }
+  /* «V. Fair» es «Vicente Fair»: una inicial vale por su palabra, si además coincide una palabra entera. */
+  function mismasPalabras(quiero, hay) {
+    const letra = x => /^[a-z]$/.test(x), igual = (x, y) => x === y || (letra(x) && /^[a-z]/.test(y) && y[0] === x) || (letra(y) && /^[a-z]/.test(x) && x[0] === y);
+    return quiero.every(x => hay.some(y => igual(x, y))) && quiero.slice(0, -1).some(x => !letra(x) && hay.includes(x));
+  }
+  function mismaAltura(calle, hay) {
+    // «Los Laureles - 502 2534»: la calle con sus dos nombres. Alcanza con uno.
+    const dos = calle.match(/^(.+?)\s+-\s+(.+?)\s+(\d+)$/), formas = [calle, ...(dos ? [`${dos[1]} ${dos[3]}`, `${dos[2]} ${dos[3]}`] : [])];
+    return formas.some(f => {
+      const quiero = calleClave(f), alt = quiero[quiero.length - 1];
+      return quiero.length > 1 && /^\d+$/.test(alt) && hay[hay.length - 1] === alt && mismasPalabras(quiero, hay) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x));
+    });
+  }
   function direccionSegura(sit, sugerencias) {
-    const quiero = calleClave(sit.calle), loc = plano(sit.localidad).replace(/[^a-z0-9]+/g, ' ').trim(), cruce = esquina(sit.calle);
-    if (!loc || (!cruce && (quiero.length < 2 || !/^\d+$/.test(quiero[quiero.length - 1])))) return -1;
-    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : loc === 'ciudad autonoma de buenos aires' ? [loc, 'cdad autonoma de buenos aires', 'caba'] : [loc];
+    const loc = zonaClave(sit.localidad), cruce = esquina(sit.calle);
+    if (!loc) return -1;
+    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc, OTRO_NOMBRE[loc]].filter(Boolean);
     const sirven = (sugerencias || []).map((s, i) => {
-      const titulo = s.mainText || String(s.text || '').split(',')[0], hay = calleClave(titulo), otra = esquina(titulo);
+      const titulo = s.mainText || String(s.text || '').split(',')[0], otra = esquina(titulo);
       // Una esquina no es una altura: «607 y 10» no es «Calle 607 número 10».
-      const igual = cruce || otra ? cruce === otra : quiero.every(x => hay.includes(x)) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x)) && hay[hay.length - 1] === quiero[quiero.length - 1];
-      const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(x => plano(x).replace(/[^a-z0-9]+/g, ' ').trim());
-      return igual && partes.some(x => nombres.includes(x)) ? i : -1;
+      const igual = cruce || otra ? cruce === otra : mismaAltura(sit.calle, calleClave(titulo));
+      const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(zonaClave);
+      // La ciudad de Buenos Aires a veces viene sola como «Buenos Aires»; en la provincia, antes va la localidad.
+      return igual && (partes.some(x => nombres.includes(x)) || (nombres.includes('caba') && partes[0] === 'buenos aires')) ? i : -1;
     }).filter(i => i >= 0);
     return sirven.length === 1 ? sirven[0] : -1;
   }
@@ -203,7 +232,8 @@
   /* El reloj del pedido. Si el portal ya tiene móvil, lo que importa es la hora prometida; si no, cuánto hace que espera. */
   function reloj(p, ahora) {
     const d = p.data || {}, fase = enPortal(d), donde = nombrePortal(p.portal), falta = Math.round((Date.parse(d.prometida) - ahora) / 60000);
-    if (fase === 'llegada') return { nivel: 'info', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}` };
+    // El móvil ya llegó y el servicio sigue sin cargar: es lo más atrasado de la lista.
+    if (fase === 'llegada') return { nivel: 'danger', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}, sin cargar` };
     if (fase === 'asignado') {
       if (!Number.isFinite(falta)) return { nivel: 'info', texto: `Asignado en ${donde}` };
       return falta < 0 ? { nivel: 'danger', texto: `Demora vencida ${edad(d.prometida, ahora)}` } : { nivel: falta <= 15 ? 'warn' : 'info', texto: `Asignado, vence en ${duracion(falta)}` };
