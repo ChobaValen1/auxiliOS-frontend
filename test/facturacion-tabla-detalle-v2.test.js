@@ -196,3 +196,14 @@ test('la base se guarda recién al confirmar, con la corrección administrativa 
   assert.match(save, /!canCorrect\(\)/);
   assert.match(billing, /canCorrect\(\) \? `<button class="ob-pill" type="button" data-ob="base-edit"/);
 });
+
+test('los accesos rápidos del detalle respetan los permisos y piden confirmación para revertir y anular', () => {
+  const quick = billing.split('function quickActionsMarkup(')[1].split('function detailSummaryText(')[0];
+  assert.match(quick, /canCorrect\(\) \? item\('quick-edit'/);
+  assert.match(quick, /canRevert\(\) \? item\('quick-revert'/);
+  assert.match(quick, /canCorrect\(\) \? item\('quick-annul'/);
+  // Revertir y Anular no tienen tecla: pasan por el mismo cuadro de confirmación que la fila.
+  assert.match(billing, /const quick = \{ e: 'edit', v: 'view', c: 'copy' \}/);
+  assert.match(billing, /if \(type === 'revert' \|\| type === 'annul'\) return openRowAction\(id, type\);/);
+  assert.match(billing, /typing \|\| !detailOnTop\(\)\) return;/);
+});

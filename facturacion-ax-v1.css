@@ -903,8 +903,23 @@
   #screen-facturacion .ob-map-box { min-height: 380px; }
 }
 
+/* accesos rápidos */
+#screen-facturacion .ob-quickbar { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 24px 14px; }
+#screen-facturacion .ob-quick { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1px solid var(--obd-line); border-radius: 11px; background: var(--obd-card); color: var(--ax-text); font: var(--ax-fw-medium) var(--ax-fs-md) var(--ax-font); cursor: pointer; transition: background var(--ax-dur-fast) var(--ax-ease), border-color var(--ax-dur-fast) var(--ax-ease); }
+#screen-facturacion .ob-quick .ax-icon { width: 16px; height: 16px; color: var(--ax-accent); }
+#screen-facturacion .ob-quick:hover { border-color: color-mix(in srgb, var(--ax-accent) 60%, transparent); background: var(--obd-tint); }
+#screen-facturacion .ob-quick:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
+#screen-facturacion .ob-quick kbd { min-width: 18px; padding: 1px 5px; border: 1px solid var(--obd-line); border-radius: 5px; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-xs) var(--ax-font); text-align: center; }
+#screen-facturacion .ob-quick.is-apart { margin-left: auto; }
+#screen-facturacion .ob-quick.is-danger, #screen-facturacion .ob-quick.is-danger .ax-icon { color: var(--ax-danger); }
+#screen-facturacion .ob-quick.is-danger:hover { border-color: color-mix(in srgb, var(--ax-danger) 60%, transparent); background: color-mix(in srgb, var(--ax-danger) 12%, var(--obd-card)); }
+
 /* celular: acordeones, una columna */
 @media (max-width: 760px) {
+  #screen-facturacion .ob-quickbar { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 0 12px 10px; }
+  #screen-facturacion .ob-quick { flex-direction: column; justify-content: center; gap: 4px; height: 54px; padding: 0 2px; font-size: var(--ax-fs-xs); line-height: 1.1; text-align: center; }
+  #screen-facturacion .ob-quick.is-apart { margin-left: 0; }
+  #screen-facturacion .ob-quick kbd { display: none; }
   #screen-facturacion .ob-detail.ob-detail-areas { width: 100%; }
   #screen-facturacion .ob-detail-areas .ob-detail-head { padding: 12px 14px; }
   #screen-facturacion .ob-detail-badge { display: none; }

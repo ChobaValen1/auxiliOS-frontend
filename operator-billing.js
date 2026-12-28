@@ -948,6 +948,55 @@
   }
   const isMobileView = () => Boolean(window.matchMedia?.('(max-width: 760px)').matches);
 
+  /* Accesos rápidos del detalle: las mismas acciones (y permisos) del menú de la fila, a la vista.
+     Las letras funcionan sólo con el detalle al frente; revertir y anular no tienen, a propósito. */
+  function quickActionsMarkup() {
+    const item = (action, icon, label, key = '', cls = '') => `<button class="ob-quick${cls}" type="button" data-ob="${action}"${key ? ` aria-keyshortcuts="${key}"` : ''}>${ico(icon)}<span>${label}</span>${key ? `<kbd aria-hidden="true">${key}</kbd>` : ''}</button>`;
+    return `<div class="ob-quickbar" role="group" aria-label="Accesos rápidos">${canCorrect() ? item('quick-edit', 'pencil', 'Modificar', 'E') + item('quick-view', 'eye', 'Ver servicio', 'V') : ''}${item('quick-copy', 'copy', 'Copiar datos', 'C')}${canRevert() ? item('quick-revert', 'rotate-ccw', 'Revertir', '', ' is-apart') : ''}${canCorrect() ? item('quick-annul', 'ban', 'Anular', '', ' is-danger') : ''}</div>`;
+  }
+
+  function detailSummaryText() {
+    const s = S.detail?.service || {}, quote = S.detail?.current_quote || {};
+    const km = BD()?.kilometros(quote, s)?.facturable;
+    const line = (label, value) => value ? `${label}: ${value}` : '';
+    return [
+      line('Servicio', s.service_order_number || s.service_number),
+      line('Fecha', s.scheduled_for ? date(s.scheduled_for) : ''),
+      line('Prestadora', s.company_name),
+      line('Base', s.billing_base_name),
+      line('Cliente', s.customer_name),
+      line('Vehículo', [s.vehicle_make_model, s.vehicle_plate].filter(Boolean).join(' · ')),
+      line('Origen', s.origin),
+      line('Destino', s.destination),
+      line('Km facturables', km != null ? num(km).toLocaleString('es-AR', { maximumFractionDigits: 1 }) : ''),
+      line('Importe', money(quote.current_company_amount, quote.currency))
+    ].filter(Boolean).join('\n');
+  }
+
+  async function quickAction(type) {
+    const id = S.detailId;
+    if (!id || !S.detail) return;
+    if (type === 'edit') return editServiceById(id);
+    if (type === 'view') {
+      if (!canCorrect()) return;
+      return typeof window.verServicioOperador === 'function' ? window.verServicioOperador(id) : notify('Servicios todavía se está cargando', 'warning');
+    }
+    if (type === 'copy') {
+      try { await navigator.clipboard.writeText(detailSummaryText()); notify('Datos del servicio copiados', 'success'); }
+      catch { notify('No se pudo copiar', 'error'); }
+      return;
+    }
+    if (type === 'revert' || type === 'annul') return openRowAction(id, type);
+  }
+
+  // El detalle está al frente (no tapado por el editor, el remito o el mapa grande).
+  function detailOnTop() {
+    const head = document.querySelector('#screen-facturacion .ob-detail-head');
+    if (!head) return false;
+    const box = head.getBoundingClientRect();
+    return head.contains(document.elementFromPoint(box.left + box.width / 2, box.top + 6));
+  }
+
   function detailMarkup() {
     const detail = S.detail;
     const service = detail.service || {};
@@ -1002,7 +1051,7 @@
     const history = `<details class="ob-area ob-area-history" data-ob-area="history"><summary><span class="ob-area-title"><span class="ob-area-icon" aria-hidden="true">${ico('file-check')}</span><span class="ob-tariff-name">${tariff}</span></span><span class="ob-history-link">Historial de Facturación (${revisions.length})<span class="ob-area-chev" aria-hidden="true">${ico('chevron-down')}</span></span></summary><div class="ob-area-body">${revisionTimeline(revisions, cur)}</div></details>`;
 
     const fade = S.detailFade; S.detailFade = false;
-    return `<aside class="ob-detail ob-detail-areas${fade ? ' is-stepping' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-detail-title" tabindex="-1">${detailHeadMarkup(service.service_order_number || service.service_number || 'Servicio')}<div class="ob-detail-body">
+    return `<aside class="ob-detail ob-detail-areas${fade ? ' is-stepping' : ''}" role="dialog" aria-modal="true" aria-labelledby="ob-detail-title" tabindex="-1">${detailHeadMarkup(service.service_order_number || service.service_number || 'Servicio')}${quickActionsMarkup()}<div class="ob-detail-body">
       ${alerts ? `<div class="ob-alerts">${alerts}</div>` : ''}<div class="ob-cols"><div class="ob-col">${areaFact}${detailArea('cliente', 'Cliente y Vehículo', areaCliente, true)}${detailArea('desglose', 'Desglose de costos', areaDesglose, open)}</div><div class="ob-col">${detailArea('recorrido', 'Recorrido', areaRecorrido, true)}${detailArea('mapa', 'Recorrido en mapa', areaMapa, open)}</div></div>${history}
     </div><footer class="ob-detail-foot"><small class="ob-foot-amount"><span class="ob-foot-icon" aria-hidden="true">${ico('trending-up')}</span>Importe a facturar <b class="ob-money">${esc(money(quote.current_company_amount, cur))}</b>${selected ? `<span class="ob-foot-picked">${esc(joinParts(selectionParts()))} en la factura</span>` : ''}</small><div>${remito}${pick}</div></footer></aside>`;
   }
@@ -1502,6 +1551,15 @@
     }
   }
 
+  /* Lo llama el editor de Servicios al guardar: la lista se pide de nuevo (sin la memoria de
+     2 minutos) y, si el detalle seguía abierto, se actualiza con lo que se acaba de corregir. */
+  async function reloadAfterEdit() {
+    const id = S.detailId;
+    loadCache.clear();
+    await load({ force: true });
+    if (id && S.detail && S.detailId === id) await openDetail(id);
+  }
+
   async function openDetail(id) {
     if (!id) return;
     const token = (S.detailToken || 0) + 1;
@@ -1888,6 +1946,7 @@
     if (action === 'close-invoice') return closeInvoice();
     if (action === 'confirm-invoice') return createInvoice();
     if (action === 'columns') return colsFor(S.tab).open(() => render(), event.target.closest('[data-ob]'));
+    if (action?.startsWith('quick-')) return quickAction(action.slice(6));
     if (action === 'close-detail') return closeDetail();
     if (action === 'map-bases') { S.mapBases = !S.mapBases; return drawRoute(); }
     if (action === 'base-edit') return S.baseEdit ? closeBaseEdit() : openBaseEdit();
@@ -1914,11 +1973,14 @@
     }
     const typing = event.target.closest?.('input, textarea, select, [contenteditable="true"]');
     if (S.detail || S.detailLoading) {
-      if (S.rowAction || S.invoiceOpen || typing) return;
+      if (S.rowAction || S.invoiceOpen || typing || !detailOnTop()) return;
       if (event.key === 'Escape' && S.baseEdit) { event.preventDefault(); return closeBaseEdit(); }
       if (event.key === 'Escape') { event.preventDefault(); return closeDetail(); }
       if (event.key === 'ArrowLeft') { event.preventDefault(); return stepDetail(-1); }
       if (event.key === 'ArrowRight') { event.preventDefault(); return stepDetail(1); }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+      const quick = { e: 'edit', v: 'view', c: 'copy' }[event.key.toLowerCase()];
+      if (quick && document.querySelector(`#screen-facturacion [data-ob="quick-${quick}"]`)) { event.preventDefault(); quickAction(quick); }
       return;
     }
     const row = event.target.closest?.('[data-ob-open]');
@@ -1956,9 +2018,9 @@
   Object.assign(B, {
     open, load, render, openDetail, clearSelection, canRead, canInvoice, canCorrect,
     openInvoice, createInvoice, selectedRows, selectedTollRows, selectedExcessGroups,
-    _test: { excessGroups, extraBillingState, collectorPill, joinParts, selectionParts, placeParts, placeCell, rowFlag, detailMarkup, servicesFootMarkup, detailNav, COLUMN_DEFS, cutRoute, baseBlocker, basePanelMarkup }
+    _test: { excessGroups, extraBillingState, collectorPill, joinParts, selectionParts, placeParts, placeCell, rowFlag, detailMarkup, servicesFootMarkup, detailNav, COLUMN_DEFS, cutRoute, baseBlocker, basePanelMarkup, quickActionsMarkup, detailSummaryText }
   });
-  Object.assign(window, { abrirFacturacionOperador: open, cargarFacturacionOperador: load });
+  Object.assign(window, { abrirFacturacionOperador: open, cargarFacturacionOperador: reloadAfterEdit });
   document.readyState === 'loading'
     ? document.addEventListener('DOMContentLoaded', init, { once: true })
     : init();
