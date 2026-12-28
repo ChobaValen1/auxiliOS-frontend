@@ -91,13 +91,24 @@
     return item ? { id: item.concept_id, porque: `${item.name}: ${mismo ? 'el origen y el destino son el mismo lugar' : pesado ? 'es camioneta o utilitario grande' : 'por el vehículo'}` } : null;
   }
   const numero = v => (v === '' || v == null ? NaN : Number(v));
-  function baseCercana(bases, lat, lng) {
+  /* Bases habilitadas de la prestadora, de la más cercana al origen a la más lejana (en línea recta). */
+  function basesPorDistancia(bases, lat, lng) {
     const r = Math.PI / 180, la = numero(lat), lo = numero(lng);
     const dist = b => { const bl = numero(b.latitude), bo = numero(b.longitude), h = Math.sin((bl - la) * r / 2) ** 2 + Math.cos(la * r) * Math.cos(bl * r) * Math.sin((bo - lo) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
     const todas = (bases || []).map(b => ({ id: b.base_id, nombre: b.name || b.base_code || 'Base', km: dist(b) }));
     // Si a una base le falta la ubicación no se puede saber cuál es la más cercana.
-    if (!todas.length || todas.some(b => !Number.isFinite(b.km))) return null;
-    return todas.sort((a, b) => a.km - b.km)[0];
+    if (todas.some(b => !Number.isFinite(b.km))) return [];
+    return todas.sort((a, b) => a.km - b.km);
+  }
+  const baseCercana = (bases, lat, lng) => basesPorDistancia(bases, lat, lng)[0] || null;
+  /* Etiqueta del campo Base. Con una sola base habilitada no hay nada que comparar. */
+  function etiquetaBase(w) {
+    const d = w && w.data;
+    if (!d || !d.billing_base_id) return null;
+    const orden = basesPorDistancia(w.context && w.context.bases, d.origin_lat, d.origin_lng), i = orden.findIndex(b => String(b.id) === String(d.billing_base_id));
+    if (orden.length < 2 || i < 0) return null;
+    const lugar = i === 0 ? 'Más cercana' : i === orden.length - 1 ? 'Más lejana' : `${i + 1}.ª más cercana`;
+    return { nivel: i === 0 ? 'cerca' : i === orden.length - 1 ? 'lejos' : 'media', texto: `${lugar} · ${Math.round(orden[i].km)} km` };
   }
   /* Al validarse el origen de un pedido del portal. No pisa una base que haya elegido el operador. */
   async function origenListo(w) {
@@ -105,15 +116,15 @@
     if (!a || (d.billing_base_id && d.billing_base_id !== a.base)) return;
     const b = baseCercana(w.context && w.context.bases, d.origin_lat, d.origin_lng);
     if (!b) return;
-    a.base = b.id; a.baseTexto = `${b.nombre}: la más cercana al origen, a ${Math.round(b.km)} km en línea recta`;
+    a.base = b.id;
     if (d.billing_base_id !== b.id) await global.cambiarBaseServicio(b.id);
   }
   /* Qué puso el sistema, mientras siga puesto: si el operador lo cambia, deja de decirlo. */
   function notaAuto(w) {
     const a = w && w.portalAuto;
     if (!a) return '';
-    const t = [a.base && a.base === w.data.billing_base_id && a.baseTexto, a.tipo && a.tipo === w.data.primary_concept_id && a.tipoTexto].filter(Boolean);
-    return t.length ? 'Sugerido por AuxiliOS. ' + t.join('. ') + '.' : '';
+    const base = a.base && a.base === w.data.billing_base_id, tipo = a.tipo && a.tipo === w.data.primary_concept_id;
+    return base || tipo ? `${base && tipo ? 'Base y tipo sugeridos' : base ? 'Base sugerida' : 'Tipo sugerido'} por AuxiliOS.${tipo ? ' ' + a.tipoTexto + '.' : ''}` : '';
   }
 
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
@@ -306,7 +317,7 @@
     setInterval(vuelta, 60000);
   }
 
-  const api = { direccionSegura, tipoSugerido, baseCercana, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

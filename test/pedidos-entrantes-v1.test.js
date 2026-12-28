@@ -58,6 +58,13 @@ test('la base sugerida sale sólo de las habilitadas para la prestadora y no pis
   try{await P.origenListo(w([B]));await P.origenListo(w([]));await P.origenListo(w([B],'otra'));}finally{delete globalThis.cambiarBaseServicio;}
   assert.deepEqual(puestas,['e'],'La Plata queda más cerca, pero no está habilitada');
 });
+test('la etiqueta de la base compara sólo las habilitadas',()=>{
+  const B=[['p','Pinamar',-37.1,-56.88],['e','Etcheverry',-35.0745,-58.0816],['l','La Plata',-34.9383,-57.973]].map(([base_id,name,latitude,longitude])=>({base_id,name,latitude,longitude}));
+  const e=(base,bases=B,lat=-34.92)=>P.etiquetaBase({context:{bases},data:{billing_base_id:base,origin_lat:lat,origin_lng:-57.95}});
+  assert.deepEqual(['l','e','p'].map(b=>e(b).texto.split(' · ')[0]),['Más cercana','2.ª más cercana','Más lejana']);
+  assert.equal(e('e',B.slice(0,2)).nivel,'cerca','sin La Plata habilitada, Etcheverry es la más cercana');
+  assert.deepEqual([e(''),e('l',[B[2]]),e('l',B,'')],[null,null,null]);
+});
 test('la dirección se pone sola únicamente si es la misma y hay una sola',()=>{
   const s=(mainText,secondaryText)=>({mainText,secondaryText}),d={calle:'CALLE 10 2330',localidad:'VILLA ELVIRA'},LP='La Plata, Provincia de Buenos Aires, Argentina';
   assert.equal(P.direccionSegura(d,[s('C. 10 2330','Berisso, Provincia de Buenos Aires'),s('C. 10 2330',LP)]),1);
