@@ -65,6 +65,16 @@ test('la fila tiene seis celdas y no muestra teléfono, documento, diagnóstico 
   assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), /35 min tarde/);
 });
 
+test('cada celda son dos renglones: hora y vía, móvil y base, llegada estimada', () => {
+  const { V, P, O } = mesa(); P.E.ahora = Date.now(); P.E.leido = true; P.E.vias = { 1: 'SOS' };
+  const base = { company_name: 'SOS', billing_base_name: 'LA PLATA', scheduled_for: hace(0) };
+  const portal = texto(V.filaServicio(S('1', base))), manual = texto(V.filaServicio(S('2', { ...base, status: 'assigned', ...con, estimated_arrival_at: hace(-1) })));
+  assert.match(portal, / 1 \d\d:\d\d · Portal SOS /); assert.match(portal, /Asignar Base La Plata/);
+  assert.match(manual, / 2 \d\d:\d\d · SOS /); assert.match(manual, /Móvil 12 · La Plata/); assert.match(manual, /Llega (\d\d\/\d\d )?\d\d:\d\d/);
+  const ayer = hace(60 * 30); assert.ok(texto(V.filaServicio(S('3', { ...base, scheduled_for: ayer }))).includes(O.fmtDay(ayer).slice(0, 5)), 'si no es de hoy, lleva la fecha');
+  assert.doesNotMatch(V.filaServicio(S('4', base)), /sv-pie|sv-chip/);
+});
+
 test('quien sólo mira no ve botones para asignar ni cargar', () => {
   const { V, P } = mesa('supervision'); P.E.ahora = Date.now();
   assert.doesNotMatch(V.filaServicio(S('1')), /data-sv="asignar"/); assert.doesNotMatch(V.filaPedido(pedido('1', 5)), /data-pe="cargar"|data-pe-menu/);
