@@ -185,7 +185,7 @@ test('Servicios abre la revisión desde cada servicio y no duplica una bandeja d
   assert.match(review,/reportedExcessPayment/);
   assert.match(review,/AuxiliosFinishTime\.finalize/);
   assert.match(review,/Elegí Rechazar, Modificar o Aprobar/);
-  const menu=services.split('function openRowMenu')[1].split('function closeRowMenu')[0];
+  const menu=services.split('function rowMenuHtml')[1].split('function closeRowMenu')[0];
   assert.match(menu,/Ver servicio/);
   assert.match(read("operator-service-commercial-addons-v1.js"),/Ver remito firmado/);
   assert.doesNotMatch(menu,/Aprobar remito/);

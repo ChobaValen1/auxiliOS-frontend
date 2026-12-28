@@ -1,5 +1,5 @@
 /* Servicios activos · qué se ve en la mesa del operador: cinco pestañas por intención, orden por prioridad
-   operativa y una tabla de seis columnas que entra sin desplazarse de costado desde 1280 px.
+   operativa y una tabla de cinco columnas que entra sin desplazarse de costado desde 1280 px.
    Servicios y pedidos de los portales comparten tabla. Los datos y las reglas de negocio vienen de
    operator-services.js y pedidos-entrantes-v1.js; acá sólo se decide qué mostrar y en qué orden. */
 (function (global) {
@@ -76,7 +76,7 @@
 
   /* ── Tabla ── */
 
-  const COLUMNAS = [['code', 'Servicio', 'date'], ['route', 'Recorrido', 'km'], ['client', 'Vehículo', 'client'], ['crew', 'Asignación', 'driver'], ['status', 'Estado', 'status'], ['actions', 'Acción', '']];
+  const COLUMNAS = [['code', 'Servicio', 'date'], ['route', 'Recorrido', 'km'], ['client', 'Vehículo', 'client'], ['crew', 'Asignación', 'driver'], ['status', 'Estado', 'status']];
   const encabezado = orden => COLUMNAS.map(([k, label, campo]) => (campo && orden ? orden.th(campo, label, { className: 'col-' + k }) : `<th class="col-${k}">${label}</th>`)).join('');
   const camposOrden = () => ['priority', ...COLUMNAS.map(c => c[2]).filter(Boolean)];
 
@@ -126,12 +126,16 @@
     const partes = [monto > 0 && O().fmtMoney(monto).replace(/,00$/, ''), peajes > 0 && `${peajes} peaje${peajes === 1 ? '' : 's'}`, extras > 0 && `${extras} excedente${extras === 1 ? '' : 's'}`].filter(Boolean), corto = partes.join(', ').replace(/(peajes?, \d+) excedentes?/, '$1 exc.');
     return partes.length ? `<span class="sv-cobro" title="${esc((monto > 0 ? 'A cobrar al cliente: ' : 'Informado por el chofer: ') + partes.join(', '))}">${esc(corto)}</span>` : '';
   }
-  function accion(s) {
-    const o = O(), boton = (que, texto) => `<button type="button" class="sv-accion" data-sv="${que}" aria-label="${texto}, servicio ${esc(numero(s))}">${texto}</button>`;
-    const pendiente = falta(s).length && o.canManage() && !['completed', 'cancelled'].includes(s.status);
-    const principal = pendiente ? `<button type="button" class="sv-accion" data-sv="completar" title="Falta validar ${esc(C().textoFalta(s.service_id))}" aria-label="Completar el servicio ${esc(numero(s))}: falta validar ${esc(C().textoFalta(s.service_id))}">Completar</button>` : puedeAsignar(s) && sinEquipo(s) ? boton('asignar', 'Asignar') : o.hasSignedRemito(s) ? boton('remito', 'Ver remito')
-      : clave(s) === 'at_origin' ? (b => `<span class="sv-espera" title="${b ? 'El chofer tiene el remito en borrador' : 'Falta el remito del chofer'}">${b ? 'En borrador' : 'Sin remito'}</span>`)(s.remito_status === 'borrador' || s.document_status === 'draft') : '';
-    return `<div class="sv-acciones"><div class="sv-principal">${principal}${cobro(s)}</div><button type="button" class="os-more" data-os-menu="${esc(s.service_id)}" aria-label="Más acciones, servicio ${esc(numero(s))}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button></div>`;
+  /* Todo lo que se hace con un servicio sale de Estado. Lo que espera al operador va primero en su menú. */
+  const pendiente = s => falta(s).length > 0 && O().canManage() && !['completed', 'cancelled'].includes(s.status);
+  function primeroDelMenu(s) {
+    const id = esc(s.service_id), uno = (que, icono, texto, detalle) => `<button type="button" role="menuitem" class="sv-primero" data-sv-menu="${que}" data-id="${id}">${ico(icono)}<span>${texto}${detalle ? `<small>${esc(detalle)}</small>` : ''}</span></button>`;
+    const h = (pendiente(s) ? uno('completar', 'pencil', 'Completar', 'Falta validar ' + C().textoFalta(s.service_id)) : '') + (O().hasSignedRemito(s) ? uno('remito', 'file-check', 'Ver remito', '') : '');
+    return h && h + '<hr>';
+  }
+  function celdaEstado(s, e) {
+    const pie = e.pie || (pendiente(s) ? tiempo('warn', 'pencil', 'Falta ' + C().textoFalta(s.service_id)) : ''), plata = cobro(s);
+    return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span>${O().isDriverActivated(s) || O().isProgrammedService(s) ? '' : O().remitoChip(s)}</span>${pie || plata ? `<div class="sv-pie">${pie}${plata}</div>` : ''}`;
   }
   function filaServicio(s) {
     const o = O(), alerta = porRevisar(s) ? null : o.serviceAlert(s), e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
@@ -142,8 +146,7 @@
       route: recorrido(lugar('origen', limpio(desde.address), limpio(desde.locality), limpio(desde.raw), dudas.includes('origen')), lugar('destino', limpio(hasta.address), limpio(hasta.locality), limpio(hasta.raw), dudas.includes('destino')), km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : '', tipo, '', dudas),
       client: vehiculo(o.svcFirst(s.vehicle_plate, s.remito_vehicle_plate), o.svcFirst(s.vehicle_make_model, s.remito_vehicle_make_model)),
       crew: asignacion(s),
-      status: `<span class="os-status ${e.tono}">${esc(e.texto)}</span>${e.pie}`,
-      actions: accion(s)
+      status: celdaEstado(s, e)
     });
   }
 
@@ -157,14 +160,14 @@
     const enLugar = !hasta.texto && A.enElLugar(d), pide = d.movil ? titulo(d.movil) : '';
     // Un solo renglón debajo del estado: lo urgente gana; si no, lo que hay que hacer. Todo junto está en el detalle.
     const pie = e.nota && (t.nivel === 'info' || !enMarcha(p)) ? tiempo('info', 'info', corto(e.nota), junto(e.nota, enMarcha(p) && t.texto)) : tiempo(t.nivel, 'clock', corto(t.texto), junto(t.texto, e.nota));
-    const cargable = o.canManage() && !A.oferta(p);
-    return fila(`data-inbound-id="${esc(p.order_id)}"`, ['pe-pedido', enMarcha(p) && (urgente ? 'is-danger' : 'is-warn')], {
+    const cargable = o.canManage() && !A.oferta(p) && !A.E.tomados[p.order_id], paraCargar = cargable && enMarcha(p);
+    return fila(`data-inbound-id="${esc(p.order_id)}"`, ['pe-pedido', paraCargar && 'is-cargar', enMarcha(p) && (urgente ? 'is-danger' : 'is-warn')], {
       code: `<div class="sv-celda"><b class="os-service-code" title="${esc(p.order_number)}">${esc(p.order_number)}</b>${linea(junto(momento(llego), A.viaTexto(p.portal)), 'is-2')}</div>`,
       route: desde.texto || hasta.texto ? recorrido(lugar('origen', desde.calle, desde.localidad, desde.texto), enLugar ? '<span class="sv-l is-2">Se atiende en el lugar</span>' : lugar('destino', hasta.calle, hasta.localidad, hasta.texto), '', pide || (enLugar ? 'En el lugar' : ''), pide ? 'Pide ' + pide : '') : '<span class="sv-nada">Sin datos todavía</span>',
       client: d.patente || d.vehiculo ? vehiculo(d.patente, d.vehiculo) : NADA,
       crew: movil ? `<div class="sv-celda"><b class="sv-l">${esc(movil)}</b><span class="sv-l is-2">Según el portal</span></div>` : NADA,
-      status: `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${pie}`,
-      actions: `<div class="sv-acciones"><div class="sv-principal">${cargable ? `<button type="button" class="sv-accion" data-pe="cargar" aria-label="Cargar el pedido ${esc(p.order_number)}">Cargar</button>` : ''}</div>${o.canManage() ? `<button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más acciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button>` : ''}</div>`
+      status: cargable ? `<span class="sv-cargar"><button type="button" data-pe="cargar" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button><button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('chevron-down')}</button></span>${pie}`
+        : `<span class="os-status-line"><span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${o.canManage() ? `<button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button>` : ''}</span>${pie}`
     });
   }
   const filas = lista => lista.map(x => (x.pedido ? filaPedido(x.pedido) : filaServicio(x.servicio))).join('');
@@ -184,13 +187,13 @@
     return O().canManage() ? P().abrir(pedido) : global.AuxServiciosDetalle.abrir('pedido:' + pedido);
   }
   function alTocar(ev) {
+    const m = ev.target.closest('[data-sv-menu]');
+    if (m) return m.dataset.svMenu === 'remito' ? global.abrirRemitoFirmadoOperador(m.dataset.id) : global.editarServicioOperador(m.dataset.id);
     const tr = ev.target.closest('#os-table-body tr[data-service-id], #os-table-body tr[data-inbound-id]');
     if (!tr || !tr.closest('.sv-table')) return;
     const id = tr.dataset.serviceId, pedido = tr.dataset.inboundId, menu = ev.target.closest('.os-more'), que = (ev.target.closest('[data-sv]') || {}).dataset;
-    if (menu) { ev.stopPropagation(); return pedido ? menuPedido(menu, pedido) : global.abrirMenuServicio({ currentTarget: menu, preventDefault() {}, stopPropagation() {} }, id); }
+    if (menu) { ev.stopPropagation(); return menuPedido(menu, pedido); }
     if (que && que.sv === 'asignar') return global.asignarServicioRapido(id);
-    if (que && que.sv === 'completar') return global.editarServicioOperador(id);
-    if (que && que.sv === 'remito') return global.abrirRemitoFirmadoOperador(id);
     if (ev.target.closest('button, a, [role="button"]')) return; // «Cargar» y el menú de estado los atienden sus módulos
     if (String(global.getSelection && global.getSelection() || '')) return; // está copiando un dato
     abrirFila(tr);
@@ -212,7 +215,7 @@
     });
   }
 
-  const api = { PESTANAS, NOMBRES, esPestana, enPestana, porRevisar, sinEquipo, pedidosDe, pedidoUrgente, contar, pestanaInicial, pestanas, prioridad, prioridadPedido, mezclar, encabezado, camposOrden, filas, filaServicio, filaPedido, estadoDe, vacio };
+  const api = { PESTANAS, NOMBRES, esPestana, enPestana, porRevisar, sinEquipo, pedidosDe, pedidoUrgente, contar, pestanaInicial, pestanas, prioridad, prioridadPedido, mezclar, encabezado, camposOrden, filas, filaServicio, filaPedido, primeroDelMenu, estadoDe, vacio };
   global.AuxServiciosVista = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

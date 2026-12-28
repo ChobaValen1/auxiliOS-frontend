@@ -106,6 +106,15 @@
   const textoPeajes = v => PEAJES[formatoPeajes(v)] || '';
   const movilTexto = v => (/^\d+$/.test(v) ? 'Móvil ' + v : v);
 
+  /* Nuestro móvil, según el portal. Cardinal usa la misma numeración que AuxiliOS («M116», «Movil 120»). SOS usa códigos propios
+     que no siguen al móvil: ahí no se deduce nada. */
+  const MISMO_NUMERO = { CARDINAL: true };
+  const cifras = v => ((String(v || '').match(/^\s*(?:m[oó]vil|m)?\s*(\d+)\s*$/i) || [])[1] || '').replace(/^0+/, '');
+  function movilNuestro(portal, texto, moviles) {
+    const n = MISMO_NUMERO[portal] ? cifras(texto) : '', hay = n ? (moviles || []).filter(t => cifras(t.numero_interno) === n) : [];
+    return hay.length === 1 ? hay[0] : null;
+  }
+
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
   const MARCA_DOBLE = /^(alfa romeo|mercedes[ -]benz|land rover|great wall)\b/i;
   function campos(pedido) {
@@ -426,6 +435,21 @@
   const elegido = id => { const el = document.getElementById(id); return el && el.value ? (el.options[el.selectedIndex] || {}).text : ''; };
   const campoDe = foco => (foco === 'peajes' ? document.querySelector('.osv4-reactive .osca-format') : document.getElementById(foco));
   const cajaDe = foco => { const el = campoDe(foco); return el && (foco === 'peajes' ? el : el.closest('label') || el.closest('.osv4-address-input') || el); };
+  /* Quién lo tiene según el portal, listo para usar de un toque. El chofer es el que hoy tiene abierta la jornada de ese móvil. */
+  function equipoPortal(w) {
+    const t = w.data.logistics_type !== 'third_party' && !w.data.assigned_truck_id && movilNuestro(w.portalAuto.portal, w.portalAuto.movil, O().S.trucks);
+    if (!t) return '';
+    const chofer = t.active_driver_id && O().driver(t.active_driver_id);
+    return `<button type="button" class="pe-usar" data-pe-movil="${esc(t.truck_id)}">Usar Móvil ${esc(cifras(t.numero_interno))}${chofer ? ' con ' + esc(global.AuxTexto.toTitleCase(chofer.full_name)) : ''}</button>`;
+  }
+  function usarMovil(id) {
+    const el = document.getElementById('osv4-truck');
+    if (!el) return;
+    el.value = id;
+    if (el.value !== id) return avisar('Ese móvil no está disponible ahora.', 'info');
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    setTimeout(guiar, 0);
+  }
   function guiar() {
     const caja = document.getElementById('osv4-guia'), w = O() && O().S && O().S.wizard;
     if (!caja) return;
@@ -441,7 +465,7 @@
     document.querySelectorAll('.pe-falta').forEach(x => x.classList.remove('pe-falta'));
     if (!g) return;
     g.pasos.filter(p => p.estado === 'falta').forEach(p => { const c = cajaDe(p.foco); if (c) c.classList.add('pe-falta'); });
-    const html = `<div class="pe-guia-que" role="status">${ico(g.listo ? 'circle-check' : 'list-checks')}<div><b>${esc(g.titulo)}</b><small>${esc(g.detalle)}</small></div></div><ul>${g.pasos.map(p => `<li><button type="button" class="is-${p.estado}" data-pe-ir="${p.foco}">${ico(p.estado === 'ok' ? 'check' : 'pencil')}<span>${esc(p.texto)}</span>${p.estado === 'ok' ? '<i class="pe-sr">, listo</i>' : ''}</button></li>`).join('')}</ul>`;
+    const html = `<div class="pe-guia-que" role="status">${ico(g.listo ? 'circle-check' : 'list-checks')}<div><b>${esc(g.titulo)}</b><small>${esc(g.detalle)}</small></div>${equipoPortal(w)}</div><ul>${g.pasos.map(p => `<li><button type="button" class="is-${p.estado}" data-pe-ir="${p.foco}">${ico(p.estado === 'ok' ? 'check' : 'pencil')}<span>${esc(p.texto)}</span>${p.estado === 'ok' ? '<i class="pe-sr">, listo</i>' : ''}</button></li>`).join('')}</ul>`;
     caja.classList.toggle('is-listo', g.listo);
     if (caja.__html !== html) {
       const foco = caja.contains(document.activeElement) ? document.activeElement.dataset.peIr : '';
@@ -526,7 +550,7 @@
     const d = p.data || {}, desde = lugarDe(d, 'origen'), hasta = lugarDe(d, 'destino');
     if (desde.calle) global.osSetServicio('origin', desde.texto);
     if (hasta.calle) global.osSetServicio('destination', hasta.texto);
-    w.portalAuto = { donde: nombrePortal(p.portal), movil: d.movil_asignado && enPortal(d) !== 'libre' ? movilTexto(d.movil_asignado) : '', pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
+    w.portalAuto = { portal: p.portal, donde: nombrePortal(p.portal), movil: d.movil_asignado && enPortal(d) !== 'libre' ? movilTexto(d.movil_asignado) : '', pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
     const peajes = formatoPeajes(d.peaje);
     if (peajes) o.setCommercialCoverage?.(peajes);
     const tipo = tipoSugerido(d, w.items);
@@ -567,6 +591,8 @@
   function iniciar() {
     document.addEventListener('click', ev => {
       if (ev.target.closest && ev.target.closest('#osv4-guia [data-hd="revisado"]')) { Promise.resolve(auto().revisado(O().S.wizard.serviceId, true)).then(guiar); return; }
+      const usar = ev.target.closest && ev.target.closest('#osv4-guia [data-pe-movil]');
+      if (usar) return usarMovil(usar.dataset.peMovil);
       const ir = ev.target.closest && ev.target.closest('[data-pe-ir]');
       if (ir) return irA(ir.dataset.peIr);
       // El botón carga; tocar el resto de la fila abre el detalle (servicios-vista-v1.js).
@@ -592,7 +618,7 @@
     }, 15000);
   }
 
-  const api = { E, VENTANA, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
+  const api = { E, VENTANA, movilNuestro, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

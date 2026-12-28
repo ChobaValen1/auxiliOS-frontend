@@ -15,7 +15,7 @@
 #servicio-esqueleto .sk-fila { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
 #servicio-esqueleto .sk-campo { display: grid; gap: 7px; }
 /* El brillo cruza toda la pantalla a la vez: el fondo es fijo y cada bloque muestra su parte. */
-#servicio-esqueleto .sk-b { display: block; border-radius: 6px; background: linear-gradient(100deg, var(--ax-surface-3) 38%, var(--ax-border-strong) 50%, var(--ax-surface-3) 62%) fixed; background-size: 220% 100%; animation: sk-brillo 1.6s linear infinite; }
+#servicio-esqueleto .sk-b { display: block; border-radius: 6px; background: linear-gradient(100deg, var(--ax-surface-3) 38%, var(--ax-border-strong) 50%, var(--ax-surface-3) 62%) fixed; background-size: 220% 100%; animation: sk-brillo .8s linear infinite; }
 #servicio-esqueleto .sk-rotulo { width: 45%; height: 9px; }
 #servicio-esqueleto .sk-titulo { width: 38%; height: 12px; }
 #servicio-esqueleto .sk-caja { height: 34px; border-radius: 8px; }
