@@ -4,7 +4,8 @@
 (function (root) {
   'use strict';
   var CAMPOS = ['cb-fecha', 'cb-litros', 'cb-precio', 'cb-km'];
-  var actual = 'escanear', pasos = [], metodo = '', app = '', pintando = false, totalAntes = '$0';
+  var actual = 'escanear', pasos = [], metodo = '', app = '', pintando = false, totalAntes = '$0', mesVisto = null;
+  var MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
   var doc = root.document, $ = function (id) { return doc.getElementById(id); };
   var valor = function (id) { return String(($(id) || {}).value || '').trim(); };
 
@@ -38,13 +39,41 @@
     }
     return null;
   }
+  /* Días del mes para el calendario: huecos hasta el primer lunes y { iso, dia, futuro }. */
+  function diasDelMes(anio, mes, hoy) {
+    var dos = function (n) { return (n < 10 ? '0' : '') + n; };
+    var huecos = (new Date(anio, mes, 1).getDay() + 6) % 7, total = new Date(anio, mes + 1, 0).getDate(), lista = [];
+    for (var h = 0; h < huecos; h++) lista.push(null);
+    for (var d = 1; d <= total; d++) { var iso = anio + '-' + dos(mes + 1) + '-' + dos(d); lista.push({ iso: iso, dia: d, futuro: iso > hoy }); }
+    return lista;
+  }
+  /* mover: -1 o 1 mes; sin mover, se abre en la fecha cargada o en hoy. */
+  function calendario(mover) {
+    var caja = $('cb-calendario'), hoy = _fuelHoy(), elegida = valor('cb-fecha'), base = (elegida || hoy).split('-');
+    if (!mover || !mesVisto) mesVisto = [+base[0], +base[1] - 1];
+    else { var m = new Date(mesVisto[0], mesVisto[1] + mover, 1); mesVisto = [m.getFullYear(), m.getMonth()]; }
+    var ultimo = mesVisto[0] + '-' + ('0' + (mesVisto[1] + 1)).slice(-2) >= hoy.slice(0, 7);
+    var nombre = MESES[mesVisto[1]] + ' ' + mesVisto[0];
+    caja.innerHTML = '<div class="cc-mes"><button type="button" data-mes="-1" aria-label="Mes anterior"></button><strong aria-live="polite">' + nombre + '</strong><button type="button" data-mes="1" aria-label="Mes siguiente"' + (ultimo ? ' disabled' : '') + '></button></div>'
+      + '<div class="cc-dias">' + ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(function (d) { return '<span aria-hidden="true">' + d + '</span>'; }).join('')
+      + diasDelMes(mesVisto[0], mesVisto[1], hoy).map(function (d) {
+        return !d ? '<span></span>' : '<button type="button" data-dia="' + d.iso + '" aria-label="' + d.dia + ' de ' + nombre + (d.iso === hoy ? ', hoy' : '') + '" aria-pressed="' + (d.iso === elegida) + '"' + (d.iso === hoy ? ' class="hoy"' : '') + (d.futuro ? ' disabled' : '') + '>' + d.dia + '</button>';
+      }).join('') + '</div>';
+  }
+  function elegirDia(iso) {
+    var campo = $('cb-fecha');
+    campo.value = iso;
+    campo.dispatchEvent(new Event('input', { bubbles: true })); // guarda el borrador y marca que la eligió el chofer
+    $('cb-calendario').querySelectorAll('[data-dia]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-dia') === iso)); });
+    setTimeout(function () { if (actual === 'cb-fecha' && valor('cb-fecha') === iso) siguiente(); }, 260); // se ve la elección y avanza
+  }
   function pregunta(paso) {
     var N = root.AuxFuelNumbers, l = root._fuelLectura || {}, litros = valor('cb-litros');
     var ultimo = Number(_truckActual && _truckActual.current_km) || 0;
     switch (paso) {
       case 'escanear': return ['Empezá por el ticket', $('cb-scan-hint').textContent];
       case 'leyendo': return ['Leyendo el ticket', 'Tarda unos segundos.'];
-      case 'cb-fecha': return ['¿De qué día es el ticket?', 'No pudimos leer la fecha.'];
+      case 'cb-fecha': return ['¿De qué día es el ticket?', valor('cb-fecha') ? 'Tocá el día.' : 'No pudimos leer la fecha. Tocá el día.'];
       case 'cb-litros': return ['¿Cuántos litros cargaste?', 'Fijate en el ticket.'];
       case 'cb-precio': return ['¿Cuánto salió el litro?', (l.tipo === 'ypf_ruta' ? 'Tu ticket no lo trae. ' : '') + (litros ? 'Cargaste ' + litros + ' L.' : '')];
       case 'cb-km': return ['¿Cuántos km marca el tablero?', (l.kmTicket ? 'El ticket dice ' + N.miles(l.kmTicket) + ' y no coincide con el camión. ' : '') + (ultimo ? 'Último registro: ' + N.miles(ultimo) + ' km.' : '')];
@@ -63,6 +92,7 @@
     caja.querySelector('h2').textContent = texto[0]; caja.querySelector('p').textContent = texto[1];
     var i = pasos.indexOf(paso), avance = $('cb-avance');
     avance.innerHTML = i < 0 ? '' : pasos.map(function (_, k) { return '<i' + (k <= i ? ' class="on"' : '') + '></i>'; }).join('');
+    if (paso === 'cb-fecha') calendario();
     if (paso === 'resumen') { var km = root.AuxFuelNumbers.km(valor('cb-km')); if (km) $('cb-km').value = root.AuxFuelNumbers.miles(km); }
     if (paso === 'resumen' && root._fuelLectura) { // los avisos que siguen valiendo después de completar
       var estado = $('cb-scan-status'), avisos = root._fuelLectura.avisos || [];
@@ -117,6 +147,7 @@
     var total = $('cb-total'), texto = total.textContent, partes = texto.split(',');
     total.innerHTML = ''; total.append(partes[0]);
     if (partes[1]) { var c = doc.createElement('small'); c.textContent = ',' + partes[1]; total.append(c); }
+    modal.classList.toggle('cc-sin-fecha', !valor('cb-fecha'));
     modal.classList.toggle('cc-sin-total', !/[1-9]/.test(total.textContent));
     if (root.AuxCargaMovimiento && totalAntes !== texto) root.AuxCargaMovimiento.cifras(total, totalAntes);
     totalAntes = texto;
@@ -141,11 +172,18 @@
     });
     doc.addEventListener('click', function (ev) {
       if (!enModal(ev)) return;
+      var dia = ev.target.closest('#cb-calendario button');
+      if (dia && !dia.disabled) { if (dia.dataset.dia) elegirDia(dia.dataset.dia); else calendario(+dia.dataset.mes); return; }
       var boton = ev.target.closest('.fuel-pay button, .app-btn2');
       if (!boton || boton.disabled) return;
       if (actual === 'resumen' && boton.id === 'cb-app') { pasos = ['cb-pay']; ir('cb-pay'); } // hay que elegir cuál
       else if (actual === 'cb-pay' && boton.id !== 'cb-app') setTimeout(function () { if (actual === 'cb-pay') siguiente(); }, 220); // se ve la elección y avanza
     });
+    // En el resumen, tocar la fecha abre el calendario en vez del campo para escribirla.
+    doc.addEventListener('click', function (ev) {
+      if (actual !== 'resumen' || !enModal(ev) || !ev.target.closest('.fuel-fecha') || $('cb-fecha').disabled) return;
+      ev.preventDefault(); ev.stopPropagation(); pasos = ['cb-fecha']; ir('cb-fecha');
+    }, true);
     // Al salir del km se muestra con puntos de miles, como en el tablero: 212800 → 212.800.
     doc.addEventListener('focusout', function (ev) {
       if (!ev.target || ev.target.id !== 'cb-km') return;
@@ -162,6 +200,6 @@
       vv.addEventListener('resize', ajustar); vv.addEventListener('scroll', ajustar);
     }
   }
-  root.AuxCargaCampos = { pintar: pintar, empezar: empezar, siguiente: siguiente, atras: atras, pago: pago, faltantes: faltantes, revisar: revisar, paso: function () { return actual; } };
+  root.AuxCargaCampos = { pintar: pintar, empezar: empezar, siguiente: siguiente, atras: atras, pago: pago, faltantes: faltantes, revisar: revisar, diasDelMes: diasDelMes, paso: function () { return actual; } };
   if (typeof module === 'object' && module.exports) module.exports = root.AuxCargaCampos;
 })(typeof window !== 'undefined' ? window : globalThis);
