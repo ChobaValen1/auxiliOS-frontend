@@ -177,6 +177,12 @@
 
   /* ── Clics de la tabla: el botón hace lo suyo, el resto de la fila abre el detalle ── */
 
+  /* Una fila abre la ficha completa. Un pedido todavía no es un servicio: se carga, o se ve su detalle si no se puede cargar. */
+  function abrirFila(tr) {
+    const pedido = tr.dataset.inboundId;
+    if (!pedido) return global.verServicioOperador(tr.dataset.serviceId);
+    return O().canManage() ? P().abrir(pedido) : global.AuxServiciosDetalle.abrir('pedido:' + pedido);
+  }
   function alTocar(ev) {
     const tr = ev.target.closest('#os-table-body tr[data-service-id], #os-table-body tr[data-inbound-id]');
     if (!tr || !tr.closest('.sv-table')) return;
@@ -187,7 +193,7 @@
     if (que && que.sv === 'remito') return global.abrirRemitoFirmadoOperador(id);
     if (ev.target.closest('button, a, [role="button"]')) return; // «Cargar» y el menú de estado los atienden sus módulos
     if (String(global.getSelection && global.getSelection() || '')) return; // está copiando un dato
-    global.AuxServiciosDetalle.abrir(pedido ? 'pedido:' + pedido : id);
+    abrirFila(tr);
   }
   function menuPedido(boton, id) {
     O().showRowMenu(boton, `<button type="button" role="menuitem" data-pe-accion="ver">${ico('eye')}Ver detalle</button><hr><button type="button" role="menuitem" class="danger" data-pe-accion="descartar">${ico('trash-2')}Descartar pedido</button>`);
@@ -202,7 +208,7 @@
     document.addEventListener('click', alTocar);
     document.addEventListener('keydown', ev => {
       const tr = ev.key === 'Enter' && ev.target.matches && ev.target.matches('.sv-table tbody tr') && ev.target;
-      if (tr) { ev.preventDefault(); global.AuxServiciosDetalle.abrir(tr.dataset.inboundId ? 'pedido:' + tr.dataset.inboundId : tr.dataset.serviceId); }
+      if (tr) { ev.preventDefault(); abrirFila(tr); }
     });
   }
 

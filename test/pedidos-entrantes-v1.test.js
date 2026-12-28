@@ -140,6 +140,18 @@ test('lector de Cardinal: las coordenadas de la lista, sólo si son un punto',()
   assert.deepEqual(g('-34.9,-57.9,-34.9,-57.9','-35.0123456789,-58.1,-35.0,-58.1'),['-34.900000,-57.900000','-35.012346,-58.100000']);
   assert.deepEqual(g(',,,','[object Object]'),[undefined,undefined]);
 });
+test('lector de Cardinal: lee aunque el operador haya ocultado «Empresa» e «Identifier»',()=>{
+  const celda=(t,tagName='TD')=>({textContent:t,tagName}),doc=(titulos,...filas)=>({querySelectorAll:q=>q==='table'?[{querySelectorAll:()=>titulos.map(t=>celda(t,'TH')),rows:[{cells:titulos.map(t=>celda(t,'TH'))},...filas.map(f=>({cells:f.map(x=>celda(x))}))]}]:[]});
+  const d=doc(['Movil','HoraInicio','Patente','CodAutorizacion'],['Movil 1','2026/12/28 11:53','AB-123-CD','4400001-1'],['','2026/12/28 12:00','AC-456-EF','4400002-1']);
+  assert.deepEqual(Asist.leerLista(d,{}),[]);assert.deepEqual(Asist.sinEmpresa(d,{}),['4400001-1','4400002-1']);
+  const l=Asist.leerLista(d,{'4400001-1':'Cardinal','4400002-1':'Otra'});
+  assert.deepEqual([l.length,l[0].numero,l[0].datos.patente,l[0].datos.estado,l[0].datos.movil_asignado],[1,'4400001-1','AB-123-CD','ASIGNADO','Movil 1']);
+  assert.deepEqual(Asist.sinEmpresa(d,{'4400001-1':'Cardinal','4400002-1':'Otra'}),[]);
+  assert.equal(Asist.celdaPedido(d,'4400002-1').textContent,'AC-456-EF');assert.equal(Asist.celdaPedido(d,'9999999-1'),null);
+  const v=doc(['Identifier','Empresa','Movil','Patente'],['_BPC4400003-1','Cardinal','','AD']);
+  assert.deepEqual([Asist.leerLista(v)[0].numero,Asist.sinEmpresa(v,{}).length],['4400003-1',0]);
+  assert.equal(Asist.leerLista(doc(['Unidad','Chofer'],['M1','X'])),null);
+});
 test('un pedido de Cardinal: estado, tipo y campos',()=>{
   const p=x=>({portal:'CARDINAL',order_number:'4400001-1',data:Asist.pedido({...AM,...x}).datos}),I=[{concept_id:'u',name:'UML',single_address:true},{concept_id:'s',name:'Semipesado'}].map(x=>({...x,can_be_primary:true,available:true,has_price:true}));
   assert.deepEqual([P.estado(p({})).label,P.estado(p(AMD)).label,P.estado(p(AMD)).nota],['Nuevo','Listo para cargar','']);
@@ -202,8 +214,8 @@ test('estado, móvil y hora prometida del portal',()=>{
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado, vence en 16 min'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'-70',estado:'ASIGNADO'}),A),{nivel:'danger',texto:'Demora vencida hace 1 h 10 min'});
   assert.match(P.reloj(d({llegada:'',estado:'ACEPTADO'}),A).texto,/^Espera/);
-  const c=Asist.pedido({...AM,movil:'Movil 120',horaprometida:'2026/12/28 12:38',horallegada:''}).datos;assert.deepEqual([c.estado,c.movil_asignado,c.prometida],['ASIGNADO','Movil 120','2026-12-28T12:38:00-03:00']);
-  assert.equal(P.demoraPrometida({derived_at:'2026-12-28T11:53:00-03:00',data:c}),45);assert.equal(Asist.pedido({...AM,movil:'',horallegada:''}).datos.estado,'SIN ASIGNAR');
+  const c=Asist.pedido({...AM,movil:'Movil 120',horaprometida:'2026/12/28 12:38',horallegada:''},true).datos;assert.deepEqual([c.estado,c.movil_asignado,c.prometida],['ASIGNADO','Movil 120','2026-12-28T12:38:00-03:00']);
+  assert.equal(P.demoraPrometida({derived_at:'2026-12-28T11:53:00-03:00',data:c}),45);assert.equal(Asist.pedido({...AM,movil:'',horallegada:''},true).datos.estado,'SIN ASIGNAR');
   assert.equal('estado' in Asist.pedido({...AM,identifier:undefined,cod:'4400001-1'}).datos,false);
   const {firme}=require('../extension-pedidos/pedidos-comun.js');assert.equal(firme({prometida:'2026-12-28T15:00:00Z'},{prometida:'2026-12-28T15:01:00Z'}).prometida,'2026-12-28T15:00:00Z');
 });

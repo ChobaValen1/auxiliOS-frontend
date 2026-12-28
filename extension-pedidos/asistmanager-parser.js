@@ -31,8 +31,9 @@
     return t && !Number.isNaN(Date.parse(t)) ? t : '';
   }
 
-  function pedido(c) {
-    const portal = EMPRESAS[clave(c.empresa)], n = limpio(c.cod || c.identifier).match(/(?:^|[^\d])(\d{5,9}-\d{1,2})$/);
+  /* c: columnas de la lista o campos del detalle. deLista: sólo la lista trae el estado al día. */
+  function pedido(c, deLista) {
+    const portal = EMPRESAS[clave(c.empresa)], n = limpio(c.cod || c.identifier || c.codautorizacion).match(/(?:^|[^\d])(\d{5,9}-\d{1,2})$/);
     if (!portal || !n) return null;
     const desde = direccion(c.ubicacion), hasta = direccion(c.destino);
     const v = valor(c.vehiculo).split(' / '), lugar = x => valor(String(x || '').replace(/^\s*[?!]\s*/, ''));
@@ -45,8 +46,7 @@
       // Lo que sigue a «Cia.» y «Geo.» es el registro interno de AsistManager.
       observaciones: valor(String(c.observaciones || '').split(/(?:Cia|Geo)\.[A-Z]/)[0]), completo: desde.calle ? 'si' : ''
     };
-    // El estado sólo sale de la lista; el detalle no siempre lo trae al día.
-    if ('identifier' in c && 'movil' in c) {
+    if (deLista && 'movil' in c) {
       const llego = limpio(c.horallegada).match(FECHA);
       Object.assign(datos, { movil_asignado: valor(c.movil), llegada: llego ? llego[4] : '', prometida: iso(c.horaprometida), estado: llego ? 'LLEGADA' : valor(c.movil) ? 'ASIGNADO' : 'SIN ASIGNAR' });
     }
@@ -54,18 +54,31 @@
     return { portal, numero: n[1], derivado: iso(c.horainicio || c.hora) || null, datos };
   }
 
-  /* Tabla de servicios, ubicada por sus títulos. Trae las columnas que el operador tenga visibles. null = no está en pantalla. */
-  function leerLista(doc) {
+  /* Tabla de servicios, ubicada por sus títulos. Cada operador elige qué columnas ve: alcanza con que esté la patente y una
+     de las dos que traen el código. null = no está en pantalla. */
+  const CODIGOS = ['codautorizacion', 'identifier'];
+  const digitos = v => (limpio(v).match(/(\d{5,9}-\d{1,2})$/) || [])[1] || '';
+  function tablaServicios(doc) {
     for (const tabla of doc.querySelectorAll('table')) {
-      const titulos = [...tabla.querySelectorAll('th')].map(x => clave(x.textContent));
-      if (!titulos.includes('identifier') || !titulos.includes('empresa')) continue;
-      return [...tabla.rows].map(f => {
-        const celdas = [...f.cells];
-        if (celdas.length !== titulos.length || celdas[0].tagName === 'TH') return null;
-        return pedido(Object.fromEntries(titulos.map((t, i) => [t, celdas[i].textContent])));
-      }).filter(Boolean);
+      const titulos = [...tabla.querySelectorAll('th')].map(x => clave(x.textContent)), id = titulos.findIndex(t => CODIGOS.includes(t));
+      if (id < 0 || !titulos.includes('patente')) continue;
+      return { titulos, id, filas: [...tabla.rows].filter(r => r.cells.length === titulos.length && r.cells[0].tagName !== 'TH') };
     }
     return null;
+  }
+  /* empresas: { código: empresa } de los pedidos cuya empresa ya se vio en el detalle, por si la columna está oculta. */
+  function leerLista(doc, empresas) {
+    const t = tablaServicios(doc);
+    return t && t.filas.map(f => {
+      const c = Object.fromEntries(t.titulos.map((k, i) => [k, f.cells[i].textContent]));
+      if (!('empresa' in c)) c.empresa = (empresas || {})[digitos(f.cells[t.id].textContent)];
+      return pedido(c, true);
+    }).filter(Boolean);
+  }
+  /* Códigos de la lista de los que no se sabe la empresa: hay que mirar su detalle. */
+  function sinEmpresa(doc, empresas) {
+    const t = tablaServicios(doc);
+    return !t || t.titulos.includes('empresa') ? [] : t.filas.map(f => digitos(f.cells[t.id].textContent)).filter(n => n && !(n in (empresas || {})));
   }
 
   /* Panel «Detalle servicio»: el pedido que el operador tiene seleccionado. */
@@ -79,20 +92,16 @@
     return c;
   }
   function leerDetalle(doc) { const c = camposDetalle(doc); return c.cod && c.empresa ? pedido(c) : null; }
+  const empresaDetalle = doc => { const c = camposDetalle(doc), n = digitos(c.cod); return n && c.empresa ? { [n]: limpio(c.empresa) } : {}; };
   /* Código del pedido seleccionado, sea de la empresa que sea. */
   const seleccionado = doc => limpio(camposDetalle(doc).cod);
-  /* Celda «Empresa» de un pedido: tocarla lo selecciona y muestra su detalle, nada más. null = no está en la lista. */
+  /* Celda «Patente» de un pedido: tocarla lo selecciona y muestra su detalle, nada más. null = no está en la lista. */
   function celdaPedido(doc, codigo) {
-    for (const tabla of doc.querySelectorAll('table')) {
-      const titulos = [...tabla.querySelectorAll('th')].map(x => clave(x.textContent)), id = titulos.indexOf('identifier'), emp = titulos.indexOf('empresa');
-      if (id < 0 || emp < 0 || !codigo) continue;
-      const f = [...tabla.rows].find(r => r.cells.length === titulos.length && r.cells[0].tagName !== 'TH' && limpio(r.cells[id].textContent).replace(/^\D+/, '') === codigo.replace(/^\D+/, ''));
-      if (f) return f.cells[emp];
-    }
-    return null;
+    const t = tablaServicios(doc), n = digitos(codigo), f = t && n && t.filas.find(r => digitos(r.cells[t.id].textContent) === n);
+    return f ? f.cells[t.titulos.indexOf('patente')] : null;
   }
 
-  const api = { direccion, pedido, leerLista, leerDetalle, seleccionado, celdaPedido };
+  const api = { direccion, pedido, leerLista, sinEmpresa, empresaDetalle, leerDetalle, seleccionado, celdaPedido };
   global.AuxAsistManagerParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

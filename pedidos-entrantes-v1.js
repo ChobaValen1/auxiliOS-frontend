@@ -263,7 +263,7 @@
       const n = nombrePortal(p.portal), tope = OCASIONAL[p.portal];
       if (tope && !(ahora - Date.parse(p.last_read_at) < tope)) return '';
       if (!p.session_ok) return `Se cerró la sesión de ${n}. No están entrando pedidos: volvé a iniciar sesión en su portal.`;
-      if (!p.last_read_at || ahora - Date.parse(p.last_read_at) > VIEJA) return `No se está leyendo ${n}${p.last_read_at ? ' (última lectura ' + edad(p.last_read_at, ahora) + ')' : ''}. Abrí ${DONDE[p.portal] || 'su portal'} en Chrome para recibir los pedidos.`;
+      if (!p.last_read_at || ahora - Date.parse(p.last_read_at) > VIEJA) return `No se está leyendo ${n}${p.last_read_at ? ' (última lectura ' + edad(p.last_read_at, ahora) + ')' : ''}. Abrí ${DONDE[p.portal] || 'su portal'} en Chrome. Si ya está abierto, apretá F5 en esa pestaña.`;
       return '';
     }).filter(Boolean);
   }
@@ -385,7 +385,7 @@
     const portal = E.portales.find(x => x.portal === p.portal);
     return /^(SOS|CARDINAL)$/.test(p.portal) && !(p.data || {}).completo && !p.gone && !!E.version && !!portal && portal.session_ok && E.ahora - Date.parse(portal.last_read_at) < VIEJA;
   }
-  const TRAER = 15000, TOPE = 45000;
+  const TRAER = 8000, TOPE = 45000;
   async function traer(p, sigue) {
     E.traido = '';
     global.postMessage({ canal: 'auxilios-pedidos', tipo: 'traer', portal: p.portal, numero: p.order_number }, location.origin);
@@ -400,21 +400,15 @@
     return buscar(p.order_id) || p;
   }
 
-  /* Tapa la pantalla hasta que el servicio esté validado: el operador nunca ve un formulario a medio completar. */
+  /* Tapa la pantalla con la ficha en bloques vacíos hasta que el servicio esté validado: el operador nunca ve un formulario a medio completar. */
   function mostrarCarga(p) {
-    const donde = nombrePortal(p.portal), pasos = [['portal', `Datos del pedido en ${donde}`], ['prestadora', 'Prestadora, tarifas y tipo de servicio'], ['direcciones', 'Direcciones y base'], ['km', 'Recorrido y kilómetros']];
-    const foco = document.activeElement, d = document.createElement('div');
-    d.id = 'pe-cargando'; d.tabIndex = -1; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'pe-cargando-t');
-    d.innerHTML = `<div class="pe-carga"><h2 id="pe-cargando-t">Cargando el servicio</h2><p>${esc(donde)} · ${esc(p.order_number)}</p><ol aria-live="polite">${pasos.map(([k, t]) => `<li data-paso="${k}"><i aria-hidden="true"></i><span>${esc(t)}</span></li>`).join('')}</ol><button type="button" class="btn" data-pe-cancelar>Cancelar</button></div>`;
+    const donde = nombrePortal(p.portal), pasos = { portal: `Trayendo los datos del pedido desde ${donde}…`, prestadora: 'Buscando tarifas y tipo de servicio…', direcciones: 'Ubicando las direcciones y la base más cercana…', km: 'Calculando el recorrido…' };
     const c = { cancelado: false, abierto: true }, modal = () => document.getElementById('modal-operador-wizard');
-    c.paso = k => { let antes = true; d.querySelectorAll('li').forEach(li => { if (li.dataset.paso === k) { antes = false; li.className = 'is-ahora'; } else li.className = antes ? 'is-listo' : ''; }); if (modal()) modal().inert = true; };
-    c.cerrar = () => { if (!c.abierto) return; c.abierto = false; clearTimeout(corte); d.remove(); if (modal()) modal().inert = false; };
-    const cancelar = () => { c.cancelado = true; c.cerrar(); if (foco && foco.isConnected) foco.focus({ preventScroll: true }); if (c.alCancelar) c.alCancelar(); };
-    d.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Escape') { ev.preventDefault(); cancelar(); } if (ev.key === 'Tab') { ev.preventDefault(); d.querySelector('button').focus(); } });
-    d.querySelector('button').addEventListener('click', cancelar);
+    const e = global.AuxServicioEsqueleto.poner({ titulo: 'Cargando el servicio', detalle: `${donde} · ${p.order_number}`, paso: pasos.prestadora, cancelar: () => { c.cancelado = true; c.cerrar(true); if (c.alCancelar) c.alCancelar(); } });
+    c.paso = k => { if (!c.abierto) return; e.paso(pasos[k]); if (modal()) modal().inert = true; };
+    c.cerrar = volver => { if (!c.abierto) return; c.abierto = false; clearTimeout(corte); if (modal()) modal().inert = false; e.cerrar(volver); };
     // Si algo no contesta, no queda tapado para siempre.
     const corte = setTimeout(() => { if (c.abierto) { c.cerrar(); avisar('Está tardando más de lo normal. Revisá los datos que falten.', 'info'); } }, TOPE);
-    document.body.append(d); d.focus({ preventScroll: true });
     return c;
   }
   /* Lo que el sistema no pudo validar solo y tiene que mirar el operador. */
@@ -435,6 +429,12 @@
   function guiar() {
     const caja = document.getElementById('osv4-guia'), w = O() && O().S && O().S.wizard;
     if (!caja) return;
+    if (w && w.mode !== 'create') {
+      const D = global.AuxServiciosDetalle, html = (D && D.cargadoSolo && O().service(w.serviceId) && D.cargadoSolo(O().service(w.serviceId), O().canManage())) || '';
+      caja.hidden = !html;
+      if (caja.__html !== html) { caja.innerHTML = html; caja.__html = html; }
+      return;
+    }
     const demora = document.querySelector('#osv4-delay [data-delay-pending]');
     const g = guia(w, { peajes: ((O().commercialState && O().commercialState()) || {}).toll_coverage_mode, demora: !!demora && !demora.hidden, chofer: elegido('osv4-driver'), movil: elegido('osv4-truck') });
     caja.hidden = !g;
@@ -472,22 +472,26 @@
     if (oferta(p)) return avisar(estado(p).nota + '.', 'info');
     if (auto() && auto().A.ahora === p.order_id) return avisar('Este pedido se está cargando solo.', 'info');
     E.abierto = p.order_id;
+    let carga = mostrarCarga(p);
+    // Mientras se pide la marca ya se van ubicando las direcciones: son las dos cosas que más esperan.
+    let lugares = traible(p) ? null : ubicarLugares(p);
     const toma = await tomar(p.order_id, true);
+    if (carga.cancelado) { await tomar(p.order_id, false); return; }
     if (!toma.ok) {
       const pedir = global.OperatorServiceLifecycleV2 && global.OperatorServiceLifecycleV2.confirmAction;
+      carga.cerrar(true);
       E.tomados[p.order_id] = toma.por;
       if (o.renderServices) o.renderServices();
       if (!pedir) return avisar(`Lo está cargando ${toma.por}.`, 'info');
       if (!await pedir({ title: `Lo está cargando ${toma.por}`, subtitle: `${nombrePortal(p.portal)} · ${p.order_number}`, message: 'Si lo cargan los dos, sólo se guarda el primero.', confirmLabel: 'Cargarlo yo' })) return;
       await tomar(p.order_id, true, true);
       delete E.tomados[p.order_id];
+      carga = mostrarCarga(p);
     }
-    const carga = mostrarCarga(p);
     try {
-      carga.paso('portal');
-      if (traible(p)) p = await traer(p, () => carga.abierto);
+      if (!lugares) { carga.paso('portal'); p = await traer(p, () => carga.abierto); lugares = ubicarLugares(p); }
       if (carga.cancelado) { await tomar(p.order_id, false); return; }
-      const w = await completarFormulario(p, o, carga);
+      const w = await completarFormulario(p, o, carga, lugares);
       if (!w || carga.cancelado || o.S.wizard !== w) return;
       const falta = sinValidar(w), g = guiar();
       carga.cerrar();
@@ -497,7 +501,12 @@
       if (!g) avisar(falta.length ? `Falta revisar ${falta.join(', ')}.` : 'Servicio validado. Elegí chofer y móvil.', falta.length ? 'info' : 'success');
     } finally { carga.cerrar(); }
   }
-  async function completarFormulario(p, o, carga) {
+  /* Las dos puntas a la vez, cada una con su sesión de Google. */
+  function ubicarLugares(p) {
+    const d = p.data || {}, una = lado => reconocer(lugarDe(d, lado), d[lado + '_provincia'], referenciaDe(d, lado), d[lado + '_geo'], auto().nuevoMapa()).catch(() => null);
+    return { origen: una('origen'), destino: enElLugar(d) ? Promise.resolve(null) : una('destino') };
+  }
+  async function completarFormulario(p, o, carga, lugares) {
     carga.paso('prestadora');
     await o.openWizard();
     const w = o.S.wizard;
@@ -530,22 +539,17 @@
     carga.paso('direcciones');
     // El destino va primero: al validar el origen se elige la base y el recorrido se calcula una sola vez.
     const uno = !!(w.items || []).find(x => x.concept_id === w.data.primary_concept_id && x.single_address);
-    const validar = async (kind, sit, provincia, referencia, mostrar) => {
-      const lado = kind === 'origin' ? 'origen' : 'destino', geo = d[lado + '_geo'];
-      const r = await reconocer(sit, provincia, referencia, geo, auto().MAPA).catch(() => null);
-      if (O().S.wizard !== w) return;
-      // Lo probable se ofrece en la lista con su motivo, y lo elige el operador: la dirección define los km y el precio.
-      if (r && r.nivel !== 'segura') w.portalAuto.pistas[kind] = [r.porque, referencia].filter(Boolean).join('. ');
-      const elegir = l => {
-        if (!r || r.nivel !== 'segura') return -1;
-        const n = r.elegida ? l.findIndex(x => x.placeId === r.elegida) : l.length ? 0 : -1;
-        if (n >= 0 && mostrar) carga.paso('km');
-        return n;
-      };
-      await R.autoAddress(kind, r ? r.consulta : consultas(sit, provincia)[0], elegir, mostrar, () => true);
+    const validar = async (kind, sit, provincia, r, referencia) => {
+      // Segura: ya se sabe el punto y no hace falta volver a preguntar. Lo probable se ofrece en la lista con su motivo y lo elige
+      // el operador: la dirección define los km y el precio.
+      if (r && r.nivel === 'segura') { if (kind === 'origin') carga.paso('km'); return R.setAddress(kind, r); }
+      if (r) { w.portalAuto.pistas[kind] = [r.porque, referencia].filter(Boolean).join('. '); }
+      return R.autoAddress(kind, r ? r.consulta : consultas(sit, provincia)[0], () => -1, kind === 'origin', () => true);
     };
-    if ((hasta.calle || d.destino_geo) && !uno) await validar('destination', hasta, d.destino_provincia, w.portalAuto.pistas.destination, false);
-    if (o.S.wizard === w && (desde.calle || d.origen_geo)) await validar('origin', desde, d.origen_provincia, w.portalAuto.pistas.origin, true);
+    const [de, a] = await Promise.all([lugares.origen, uno ? null : lugares.destino]);
+    if (o.S.wizard !== w) return null;
+    if ((hasta.calle || d.destino_geo) && !uno) await validar('destination', hasta, d.destino_provincia, a, w.portalAuto.pistas.destination);
+    if (o.S.wizard === w && (desde.calle || d.origen_geo)) await validar('origin', desde, d.origen_provincia, de, w.portalAuto.pistas.origin);
     return w;
   }
 
@@ -562,6 +566,7 @@
 
   function iniciar() {
     document.addEventListener('click', ev => {
+      if (ev.target.closest && ev.target.closest('#osv4-guia [data-hd="revisado"]')) { Promise.resolve(auto().revisado(O().S.wizard.serviceId, true)).then(guiar); return; }
       const ir = ev.target.closest && ev.target.closest('[data-pe-ir]');
       if (ir) return irA(ir.dataset.peIr);
       // El botón carga; tocar el resto de la fila abre el detalle (servicios-vista-v1.js).

@@ -83,7 +83,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'reconocer-direcciones-v786-20261228';
+window.AUXILIOS_BUILD_ID = 'carga-esqueleto-v787-20261228';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -207,6 +207,8 @@ async function loadCriticalAuxiliosModules() {
 
   // El botón Nuevo servicio no se habilita hasta que el modal definitivo y sus dependencias estén listos.
   await loadAuxiliosModule('auxilios-operator-service-workspace-reactive-v1', '/operator-service-workspace-reactive-v1.js');
+  loadAuxiliosStyle('auxilios-servicio-esqueleto-v1-css', '/servicio-esqueleto-v1.css');
+  await loadAuxiliosModule('auxilios-servicio-esqueleto-v1', '/servicio-esqueleto-v1.js');
   await loadAuxiliosModule('auxilios-operator-wizard', '/operator-service-wizard.js');
   await loadAuxiliosModule('auxilios-toll-route-detection-v1', '/toll-route-detection-v1.js');
   await loadAuxiliosModule('auxilios-finish-time-v1', '/finish-time-v1.js');

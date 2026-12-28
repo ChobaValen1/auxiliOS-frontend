@@ -32,8 +32,7 @@
     return { texto: d.formattedAddress || sugerencia.text || sugerencia.mainText, id: d.placeId || sugerencia.placeId, lat: l.latitude, lng: l.longitude };
   }
   // Las búsquedas y el punto que se elige van en una misma sesión de Google, que se cobra una sola vez.
-  let sesion = '';
-  const MAPA = { buscar: t => buscar(t, sesion = sesion || token()), punto: s => { const t = sesion || token(); sesion = ''; return punto(s, t); } };
+  const nuevoMapa = () => { let sesion = ''; return { buscar: t => buscar(t, sesion = sesion || token()), punto: s => { const t = sesion || token(); sesion = ''; return punto(s, t); } }; };
   /* Sin origen validado, la base se elige desde la localidad y queda para revisar. */
   async function baseAproximada(bases, sit, provincia) {
     if (sit.localidad) {
@@ -61,8 +60,8 @@
     if (!sugerido) falta.push('tipo');
 
     const uno = !!tipo.single_address, desde = A2.lugarDe(d, 'origen'), hasta = A2.lugarDe(d, 'destino');
-    const origen = await conMapa(() => D().reconocer(desde, d.origen_provincia, A2.referenciaDe(d, 'origen'), d.origen_geo, MAPA));
-    const destino = uno ? origen : await conMapa(() => D().reconocer(hasta, d.destino_provincia, A2.referenciaDe(d, 'destino'), d.destino_geo, MAPA));
+    const origen = await conMapa(() => D().reconocer(desde, d.origen_provincia, A2.referenciaDe(d, 'origen'), d.origen_geo, nuevoMapa()));
+    const destino = uno ? origen : await conMapa(() => D().reconocer(hasta, d.destino_provincia, A2.referenciaDe(d, 'destino'), d.destino_geo, nuevoMapa()));
 
     const cerca = origen && A2.baseCercana(bases, origen.lat, origen.lng);
     const base = cerca ? cerca.id : bases.length === 1 ? bases[0].base_id : await conMapa(() => baseAproximada(bases, desde, d.origen_provincia)) || bases[0].base_id;
@@ -209,7 +208,7 @@
     document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-sv-auto]')) cambiar(); });
   }
 
-  const api = { A, MAPA, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, estado, render, cambiar, revisado, SIN_DATO };
+  const api = { A, nuevoMapa, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, estado, render, cambiar, revisado, SIN_DATO };
   global.AuxCargaAutomatica = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

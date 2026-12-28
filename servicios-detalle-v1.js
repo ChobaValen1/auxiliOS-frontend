@@ -110,7 +110,7 @@
     return true;
   }
 
-  const api = { abrir: id => global.abrirDetalleHistorial(id), modelo, dePedido, accion, esPedido, telefono };
+  const api = { cargadoSolo, abrir: id => global.abrirDetalleHistorial(id), modelo, dePedido, accion, esPedido, telefono };
   global.AuxServiciosDetalle = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
