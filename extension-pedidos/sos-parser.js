@@ -122,14 +122,7 @@
     return Number.isNaN(Date.parse(iso)) ? null : iso;
   }
 
-  /* Un dato nuevo pisa al viejo; uno vacío nunca borra lo que ya se leyó. */
-  function unir(viejo, nuevo) {
-    const r = { ...(viejo || {}) };
-    for (const [k, v] of Object.entries(nuevo || {})) if (v !== '' && v != null) r[k] = v;
-    return r;
-  }
-
-  const api = { leerGrilla, leerDetalle, leerCompleto, completoDeTextos, derivadoISO, unir };
+  const api = { leerGrilla, leerDetalle, leerCompleto, completoDeTextos, derivadoISO };
   global.AuxSosParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

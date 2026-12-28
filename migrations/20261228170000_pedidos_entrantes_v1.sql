@@ -1,4 +1,4 @@
--- Pedidos entrantes: lo que la extensión lee en el portal de la prestadora (primero SOS), para cargarlo sin copiar a mano.
+-- Pedidos entrantes: lo que la extensión lee en el portal de la prestadora (SOS y Cardinal), para cargarlo sin copiar a mano.
 -- Sólo agrega: dos tablas nuevas y tres funciones. No toca servicios ni facturación.
 --  * La lista devuelve también la vía por la que entró cada servicio reciente (portal o chofer); el resto es carga manual.
 --  * Un pedido desaparece de la lista cuando existe un servicio de esa prestadora con el mismo número, o si se descarta.
@@ -45,7 +45,7 @@ begin
     -- Sólo los datos conocidos, como texto corto y sin vacíos.
     select coalesce(jsonb_object_agg(e.key,left(btrim(e.value),500)),'{}'::jsonb) into v_data
       from jsonb_each_text(case when jsonb_typeof(o->'datos')='object' then o->'datos' else '{}'::jsonb end) e
-     where btrim(coalesce(e.value,''))<>'' and e.key in ('patente','vehiculo','color','origen','origen_localidad','destino','destino_localidad','telefono','cliente','diagnostico','movil','importe','peaje','observaciones','zona','prioridad','programado','origen_provincia','destino_provincia','anio','referencia','referencia_servicio','completo');
+     where btrim(coalesce(e.value,''))<>'' and e.key in ('patente','vehiculo','color','origen','origen_localidad','destino','destino_localidad','telefono','cliente','diagnostico','movil','importe','peaje','observaciones','zona','prioridad','programado','origen_provincia','destino_provincia','anio','referencia','referencia_servicio','completo','tipo');
     insert into public.inbound_service_orders as t(portal,order_number,derived_at,data,created_by)
     values(o->>'portal',o->>'numero',(o->>'derivado')::timestamptz,v_data,auth.uid())
     on conflict(portal,order_number) do update set data=t.data||excluded.data,derived_at=coalesce(excluded.derived_at,t.derived_at),updated_at=now();

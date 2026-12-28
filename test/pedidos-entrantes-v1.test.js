@@ -6,6 +6,8 @@ const {PGlite}=require('@electric-sql/pglite');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 const P=require('../pedidos-entrantes-v1.js');
 const Sos=require('../extension-pedidos/sos-parser.js');
+const Asist=require('../extension-pedidos/asistmanager-parser.js');
+const {unir}=require('../extension-pedidos/pedidos-comun.js');
 
 const SOS={patente:'EOB6XXX',vehiculo:'VOLKSWAGEN GOL 1.9 D',color:'AZUL',origen:'DIAGONAL 112 39',origen_localidad:'LA PLATA · PC1',destino_localidad:'TOLOSA · PN1',telefono:'221 555-0101',diagnostico:'GRUA',peaje:'Ida a cargo del cliente / Vuelta sin cargo.'};
 
@@ -32,14 +34,15 @@ test('avisa cuando el portal dejó de leerse',()=>{
 test('lector de SOS: fecha del número y datos vacíos que no borran',()=>{
   assert.equal(Sos.derivadoISO('20261228302141','11:36'),'2026-12-28T11:36:00-03:00');
   assert.equal(Sos.derivadoISO('20261228302141',''),null);
-  assert.deepEqual(Sos.unir({patente:'AB123CD'},{patente:'',color:'GRIS'}),{patente:'AB123CD',color:'GRIS'});
+  assert.deepEqual(unir({patente:'AB123CD'},{patente:'',color:'GRIS'}),{patente:'AB123CD',color:'GRIS'});
 });
-test('la extensión sólo entra a SOS y a AuxiliOS, y no hace clics ni envía formularios',()=>{
+test('la extensión sólo entra a los portales y a AuxiliOS, y no hace clics ni envía formularios',()=>{
   const m=JSON.parse(read('extension-pedidos/manifest.json'));
   assert.deepEqual(m.permissions,['storage']);
   assert.equal(m.host_permissions,undefined);
   for(const s of m.content_scripts)for(const u of s.matches)assert.doesNotMatch(u,/\/\/\*|<all_urls>/);
-  assert.doesNotMatch(read('extension-pedidos/sos-portal.js')+read('extension-pedidos/sos-parser.js'),/\.click\(|\.submit\(|__doPostBack|method:/);
+  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-portal','asistmanager-parser'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|method:|XMLHttpRequest/,f);
+  assert.doesNotMatch(read('extension-pedidos/asistmanager-portal.js'),/fetch\(/,'en AsistManager no se pide nada');
 });
 
 const COMPLETO=[['SERVICIO: 20261227301381','h'],['- FECHA: 27/12/2026','h'],['Datos del cliente','t1'],['Titular:','a'],['PRUEBA ANA','b'],['Patente:','c'],['ABC1XXX','d'],['Marca:','e'],['PEUGEOT 207 COMPACT','f'],['Modelo:','g'],['2013','g2'],['Color:','i'],['Teléfono del cliente:','k'],['2215550101','l'],
@@ -81,6 +84,32 @@ test('tipo de servicio y base sugeridos',()=>{
   assert.equal(P.baseCercana(B,-34.92,-57.95).id,'l');assert.equal(P.baseCercana(B,'',''),null);assert.equal(P.baseCercana([...B,{base_id:'x',latitude:null,longitude:null}],-34.92,-57.95),null);
 });
 
+const AM={identifier:'_BPC4400001-1',empresa:'Cardinal',horainicio:'2026/12/28 11:53',localidad:'? Melchor Romero',patente:'AB-123-CD',vehiculo:'Ranger / FORD',desperfecto:'Sistema eléctrico'};
+const AMD={ubicacion:'Provincia de Buenos Aires == Melchor Romero == Calle 172  & Calle 529, Melchor Romero, Partido de La Plata, Buenos Aires, Melchor Romero == CALLE 530 / CALLE 171 Y CALLE 172*-*',destino:'Provincia de Buenos Aires == San Carlos == AV 44 2017, La Plata, Buenos Aires, San Carlos == 9h a 18h.',titular:'PRUEBA ANA',telefono:'—',tiposervicioinicial:'Vehículos / REMOLQUE',observaciones:'Llave en guantera Cia.Origen: x | Geo.DiagnosticoOrigen: y'};
+test('lector de Cardinal: la lista trae lo que muestra y el detalle completa',()=>{
+  const l=Asist.pedido(AM);assert.deepEqual([l.portal,l.numero,l.derivado],['CARDINAL','4400001-1','2026-12-28T11:53:00-03:00']);
+  assert.deepEqual(l.datos,{patente:'AB-123-CD',vehiculo:'FORD Ranger',origen_localidad:'Melchor Romero',diagnostico:'Sistema eléctrico'});
+  const d=Asist.pedido({...AM,...AMD,identifier:'',cod:'4400001-1'}).datos;
+  assert.deepEqual([d.origen,d.origen_localidad,d.origen_provincia,d.destino,d.destino_localidad],['Calle 172 & Calle 529','Melchor Romero','Provincia de Buenos Aires','AV 44 2017','San Carlos']);
+  assert.equal('telefono' in d,false);assert.equal(d.observaciones,'Llave en guantera');assert.equal(d.referencia,'Origen: CALLE 530 / CALLE 171 Y CALLE 172. Destino: 9h a 18h.');
+  assert.equal(Asist.pedido({...AM,empresa:'Otra'}),null);assert.equal(Asist.pedido({...AM,identifier:'x'}),null);assert.deepEqual(Asist.direccion('Sin Destino'),{});
+});
+test('un pedido de Cardinal: estado, tipo y campos',()=>{
+  const p=x=>({portal:'CARDINAL',order_number:'4400001-1',data:Asist.pedido({...AM,...x}).datos}),I=[{concept_id:'u',name:'UML',single_address:true},{concept_id:'s',name:'Semipesado'}].map(x=>({...x,can_be_primary:true,available:true,has_price:true}));
+  assert.deepEqual([P.estado(p({})).label,P.estado(p(AMD)).label,P.estado(p(AMD)).nota],['Nuevo','Listo para cargar','']);
+  const local=p({...AMD,destino:'Sin Destino',tiposervicioinicial:'Vehículos / MECANICA LIGERA'});assert.equal(P.estado(local).nota,'');
+  assert.deepEqual([P.tipoSugerido(local.data,I).id,P.tipoSugerido(p(AMD).data,I).id],['u','s']);
+  const c=P.campos(p(AMD));assert.deepEqual([c.service_order_number,c.vehicle_make,c.vehicle_model,c.vehicle_plate],['4400001-1','FORD','Ranger','AB123CD']);
+  const m=P.campos({order_number:'1',data:{vehiculo:'MERCEDES BENZ SPRINTER'}});assert.deepEqual([m.vehicle_make,m.vehicle_model],['MERCEDES BENZ','SPRINTER']);
+  assert.equal(P.viaTexto('CARDINAL'),'Portal Cardinal');assert.match(P.alertas([{portal:'CARDINAL',session_ok:true}],Date.now())[0],/Asignador/);
+});
+test('una esquina sólo coincide con la misma esquina',()=>{
+  const s=mainText=>({mainText,secondaryText:'La Plata, Provincia de Buenos Aires, Argentina'}),d={calle:'Calle 607 & Calle 10',localidad:'La Plata'};
+  assert.equal(P.direccionSegura(d,[s('C. 607 10'),s('C. 10 & C. 607')]),1);
+  for(const l of [[s('C. 607 10')],[s('C. 607 & C. 11')],[s('C. 607 & C. 10'),s('C. 10 y C. 607')]])assert.equal(P.direccionSegura(d,l),-1);
+  assert.equal(P.direccionSegura({calle:'CALLE 607 10',localidad:'LA PLATA'},[s('C. 607 & C. 10')]),-1);
+});
+
 const SETUP=`create role anon;create role authenticated;create schema auth;create schema app_private;
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('t.uid',true),'')::uuid$$;
 create function app_private.current_auxilios_role() returns text language sql as $$select current_setting('t.role',true)$$;
@@ -91,6 +120,11 @@ insert into public.companies(trade_name,legal_name) values('SOS','Sos'),('Cardin
 async function base(){const db=new PGlite();await db.exec(SETUP);await db.exec(read('migrations/20261228170000_pedidos_entrantes_v1.sql'));
   const como=r=>db.query(`select set_config('t.role',$1,false),set_config('t.uid','11111111-1111-1111-1111-111111111111',false)`,[r]);await como('operador');
   return{db,como,guardar:(o,p=[])=>db.query('select public.save_inbound_orders_v1($1,$2) r',[JSON.stringify(o),JSON.stringify(p)]),listar:async()=>(await db.query('select public.list_inbound_orders_v1() r')).rows[0].r};}
+test('SQL: un pedido de Cardinal se guarda con su empresa y sale al cargar el servicio',async()=>{
+  const {db,guardar,listar}=await base();await guardar([Asist.pedido({...AM,...AMD})]);
+  const o=(await listar()).orders[0];assert.equal(o.order_number,'4400001-1');assert.equal(o.data.tipo,'Vehículos / REMOLQUE');assert.ok(o.company_id);
+  await db.query(`insert into public.operator_services(company_id,service_order_number) select company_id,'4400001-1' from public.companies where trade_name='Cardinal'`);assert.equal((await listar()).orders.length,0);
+});
 const N='20261228302141',ped=(datos={},numero=N)=>({portal:'SOS',numero,derivado:'2026-12-28T11:36:00-03:00',datos});
 
 test('SQL: guarda sin duplicar, no borra con vacíos y descarta claves desconocidas',async()=>{

@@ -23,6 +23,12 @@
 
   /* ── Reglas (sin pantalla, con pruebas) ─────────────────────────────── */
 
+  /* El portal viaja en mayúsculas; en pantalla va como se lo nombra. */
+  const nombrePortal = v => (String(v || '').length > 3 ? v[0] + v.slice(1).toLowerCase() : String(v || ''));
+  /* Dónde abre el operador los pedidos de cada prestadora. */
+  const DONDE = { CARDINAL: 'el Asignador de AsistManager' };
+  /* Asistencia en el lugar, dicha por el portal: no lleva destino. */
+  const enElLugar = d => /mec[aá]nica ligera/i.test(d.tipo || '');
   const patenteTapada = p => /X{3}|\*{2}/i.test(String(p || ''));
   function sitio(calle, localidad) {
     // «LA PLATA · PC1»: la zona es un código interno de la prestadora, no va en la dirección.
@@ -35,7 +41,7 @@
     if (!d.patente && !d.vehiculo && !d.origen) return ['Abrí el servicio en el portal para traer el detalle'];
     if (!d.patente) f.push('patente'); else if (patenteTapada(d.patente)) f.push('patente completa');
     if (!d.origen) f.push('dirección de origen');
-    if (!d.destino) f.push('dirección de destino');
+    if (!d.destino && !enElLugar(d)) f.push('dirección de destino');
     return f;
   }
   function observaciones(d) {
@@ -47,11 +53,12 @@
     ].filter(Boolean).join('\n');
   }
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
+  const MARCA_DOBLE = /^(alfa romeo|mercedes[ -]benz|land rover|great wall)\b/i;
   function campos(pedido) {
-    const d = pedido.data || {}, v = String(d.vehiculo || '').trim().split(/\s+/).filter(Boolean), c = {};
+    const d = pedido.data || {}, auto = String(d.vehiculo || '').trim().replace(/\s+/g, ' '), marca = (auto.match(MARCA_DOBLE) || auto.match(/^\S+/) || [''])[0], c = {};
     const poner = (k, x) => { if (x) c[k] = x; };
     poner('service_order_number', pedido.order_number);
-    poner('vehicle_make', v.shift()); poner('vehicle_model', v.join(' '));
+    poner('vehicle_make', marca); poner('vehicle_model', auto.slice(marca.length).trim());
     poner('vehicle_plate', String(d.patente || '').replace(/[^0-9A-Za-z*]/g, '').toUpperCase());
     poner('customer_phone', String(d.telefono || '').replace(/\D/g, ''));
     poner('customer_name', d.cliente);
@@ -66,29 +73,36 @@
   const calleClave = v => plano(v).replace(/\bdiag(onal)?\b\.?/g, 'diag').split(/[^a-z0-9]+/).filter(x => x && !/^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|presidente|cnel|coronel|bv|blvd|boulevard)$/.test(x));
   /* Posición de la sugerencia de Google que es, sin duda, la dirección del pedido: misma calle, misma altura y misma
      localidad, y una sola que cumpla. Si no, -1 y la elige el operador: la dirección define los km y el precio. */
+  /* «Calle 607 & Calle 10»: las dos calles, sin importar el orden. null = no es una esquina. */
+  function esquina(v) {
+    const p = plano(v).split(/&|\besq(?:uina)?\b\.?|\sy\s/).map(x => calleClave(x).join(' ')).filter(Boolean);
+    return p.length === 2 ? p.sort().join('|') : null;
+  }
   function direccionSegura(sit, sugerencias) {
-    const quiero = calleClave(sit.calle), loc = plano(sit.localidad).replace(/[^a-z0-9]+/g, ' ').trim();
-    if (quiero.length < 2 || !/^\d+$/.test(quiero[quiero.length - 1]) || !loc) return -1;
-    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc];
+    const quiero = calleClave(sit.calle), loc = plano(sit.localidad).replace(/[^a-z0-9]+/g, ' ').trim(), cruce = esquina(sit.calle);
+    if (!loc || (!cruce && (quiero.length < 2 || !/^\d+$/.test(quiero[quiero.length - 1])))) return -1;
+    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : loc === 'ciudad autonoma de buenos aires' ? [loc, 'cdad autonoma de buenos aires', 'caba'] : [loc];
     const sirven = (sugerencias || []).map((s, i) => {
-      const hay = calleClave(s.mainText || String(s.text || '').split(',')[0]);
-      const igual = quiero.every(x => hay.includes(x)) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x)) && hay[hay.length - 1] === quiero[quiero.length - 1];
+      const titulo = s.mainText || String(s.text || '').split(',')[0], hay = calleClave(titulo), otra = esquina(titulo);
+      // Una esquina no es una altura: «607 y 10» no es «Calle 607 número 10».
+      const igual = cruce || otra ? cruce === otra : quiero.every(x => hay.includes(x)) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x)) && hay[hay.length - 1] === quiero[quiero.length - 1];
       const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(x => plano(x).replace(/[^a-z0-9]+/g, ' ').trim());
       return igual && partes.some(x => nombres.includes(x)) ? i : -1;
     }).filter(i => i >= 0);
     return sirven.length === 1 ? sirven[0] : -1;
   }
-  /* Tipo de servicio: SOS no lo nombra. Se deduce de dos datos del pedido y sólo entre los tipos con precio:
+  /* Tipo de servicio: SOS no lo nombra y Cardinal sólo separa «mecánica ligera» de «remolque». Se deduce de dos datos del pedido y sólo entre los tipos con precio:
      mismo origen y destino → se resuelve en el lugar; con traslado → según el vehículo. Sin destino no se sugiere. */
   const SEMIPESADO = /\b(ranger|amarok|hilux|s-?10|frontier|alaskan|l-?200|ram(?! rampage)|f-? ?(100|150|250|350|4000)|sprinter|transit|ducato|jumper|master|daily)\b/i;
   function tipoSugerido(d, items) {
     const libres = (items || []).filter(x => x.can_be_primary && x.available && x.has_price), por = re => libres.find(x => re.test(x.name));
-    if (!d.origen || !d.destino || /viajero/i.test(d.diagnostico || '')) return null;
+    const local = enElLugar(d);
+    if (!d.origen || (!d.destino && !local) || /viajero/i.test(d.diagnostico || '')) return null;
     const igual = (a, b) => calleClave(a).join(' ') === calleClave(b).join(' ');
-    const mismo = igual(d.origen, d.destino) && igual(sitio('', d.origen_localidad).localidad, sitio('', d.destino_localidad).localidad);
+    const mismo = local || igual(d.origen, d.destino) && igual(sitio('', d.origen_localidad).localidad, sitio('', d.destino_localidad).localidad);
     const v = String(d.vehiculo || ''), pesado = SEMIPESADO.test(v) || /\bpeugeot\b.*\bboxer\b/i.test(v);
     const item = mismo ? libres.find(x => x.single_address && /^uml\b/i.test(x.name)) : !v ? null : pesado ? por(/^semipesado\b/i) : por(/^liviano\b/i);
-    return item ? { id: item.concept_id, porque: `${item.name}: ${mismo ? 'el origen y el destino son el mismo lugar' : pesado ? 'es camioneta o utilitario grande' : 'por el vehículo'}` } : null;
+    return item ? { id: item.concept_id, porque: `${item.name}: ${local ? 'el portal lo informa como mecánica ligera' : mismo ? 'el origen y el destino son el mismo lugar' : pesado ? 'es camioneta o utilitario grande' : 'por el vehículo'}` } : null;
   }
   const numero = v => (v === '' || v == null ? NaN : Number(v));
   /* Bases habilitadas de la prestadora, de la más cercana al origen a la más lejana (en línea recta). */
@@ -129,9 +143,11 @@
 
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
   function estado(p) {
-    if (p.gone) return { key: 'fuera', label: `Fuera de ${p.portal}`, nota: 'Puede estar anulado o cerrado' };
+    if (p.gone) return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
     const falta = faltantes(p.data || {});
-    if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: `Abrí «Servicio Completo» en ${p.portal}` };
+    if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: `Abrí «Servicio Completo» en ${nombrePortal(p.portal)}` };
+    // El Asignador siempre muestra patente y vehículo; la dirección, sólo si el pedido está seleccionado o la columna visible.
+    if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: 'Falta la dirección: hacé clic en el pedido en AsistManager' };
     // El destino y el titular sólo están en «Servicio Completo».
     if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: 'Falta destino: abrí «Servicio Completo» en SOS' };
     return { key: 'listo', label: 'Listo para cargar', nota: falta.length ? 'Falta ' + falta.join(', ') : '' };
@@ -142,7 +158,7 @@
     return { nivel: min >= ESPERA_ROJO ? 'danger' : min >= ESPERA_AVISO ? 'warn' : 'info', texto: 'Espera ' + edad(p.derived_at || p.first_seen_at, ahora).replace('hace ', '') };
   }
   const VIAS = { MANUAL: 'Carga manual', CHOFER: 'Chofer' };
-  const viaTexto = v => VIAS[v] || 'Portal ' + v;
+  const viaTexto = v => VIAS[v] || 'Portal ' + nombrePortal(v);
   function edad(iso, ahora) {
     const min = Math.floor((ahora - Date.parse(iso)) / 60000);
     if (!Number.isFinite(min) || min < 1) return 'recién';
@@ -153,8 +169,9 @@
   /* Bandeja vacía ≠ no hay pedidos: si el portal dejó de leerse, se dice fuerte. */
   function alertas(portales, ahora) {
     return (portales || []).map(p => {
-      if (!p.session_ok) return `Se cerró la sesión de ${p.portal}. No están entrando pedidos: volvé a iniciar sesión en su portal.`;
-      if (!p.last_read_at || ahora - Date.parse(p.last_read_at) > VIEJA) return `No se está leyendo ${p.portal}${p.last_read_at ? ' (última lectura ' + edad(p.last_read_at, ahora) + ')' : ''}. Abrí su portal en Chrome para recibir los pedidos.`;
+      const n = nombrePortal(p.portal);
+      if (!p.session_ok) return `Se cerró la sesión de ${n}. No están entrando pedidos: volvé a iniciar sesión en su portal.`;
+      if (!p.last_read_at || ahora - Date.parse(p.last_read_at) > VIEJA) return `No se está leyendo ${n}${p.last_read_at ? ' (última lectura ' + edad(p.last_read_at, ahora) + ')' : ''}. Abrí ${DONDE[p.portal] || 'su portal'} en Chrome para recibir los pedidos.`;
       return '';
     }).filter(Boolean);
   }
@@ -211,7 +228,7 @@
   function celda(k, p) {
     const d = p.data || {}, desde = sitio(d.origen, d.origen_localidad), hasta = sitio(d.destino, d.destino_localidad), iso = llegada(p);
     if (k === 'when' || k === 'datetime') return `<b>${esc(dia(iso))}</b><small class="os-scheduled-time">${esc(hora(iso))}</small>`;
-    if (k === 'company' || k === 'provider') return `<b>${esc(p.portal)}</b>`;
+    if (k === 'company' || k === 'provider') return `<b>${esc(nombrePortal(p.portal))}</b>`;
     if (k === 'type') return d.diagnostico ? `<small class="pe-diag"><span class="pe-sr">Diagnóstico: </span>${esc(d.diagnostico)}</small>` : nada;
     if (k === 'code') return `<b class="os-service-code">${esc(p.order_number)}</b>${viaHtml(p.portal)}`;
     if (k === 'route') return desde.texto || hasta.texto ? `<div class="os-hist-route">${lugar(desde, 'Origen')}${lugar(hasta, 'Destino')}</div>` : '<span class="os-muted-value">Sin datos todavía</span>';
@@ -247,7 +264,7 @@
   function avisarNuevos() {
     const ids = E.pedidos.filter(p => !p.gone).map(p => p.order_id), nuevos = E.vistos ? E.pedidos.filter(p => !p.gone && !E.vistos.has(p.order_id)) : [];
     E.vistos = new Set([...(E.vistos || []), ...ids]);
-    if (nuevos.length) avisar(nuevos.length === 1 ? `Nuevo pedido de ${nuevos[0].portal}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos`, 'info');
+    if (nuevos.length) avisar(nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos`, 'info');
   }
 
   /* Arriba de la tabla queda sólo la alerta de que el portal dejó de leerse. */
@@ -293,7 +310,7 @@
     if (!p) return;
     const pedir = global.OperatorServiceLifecycleV2 && global.OperatorServiceLifecycleV2.confirmAction;
     if (!pedir) return avisar('No se pudo abrir la confirmación.', 'error');
-    if (!await pedir({ title: 'Descartar pedido', subtitle: `${p.portal} · ${p.order_number}`, message: 'Sale de la lista para todos. No cambia nada en el portal de la prestadora.', confirmLabel: 'Descartar', tone: 'danger' })) return;
+    if (!await pedir({ title: 'Descartar pedido', subtitle: `${nombrePortal(p.portal)} · ${p.order_number}`, message: 'Sale de la lista para todos. No cambia nada en el portal de la prestadora.', confirmLabel: 'Descartar', tone: 'danger' })) return;
     const { error } = await _db.rpc('discard_inbound_order_v1', { p_order_id: p.order_id, p_discard: true });
     if (error) return avisar('No se pudo descartar el pedido. Volvé a intentarlo.', 'error');
     await cargar();

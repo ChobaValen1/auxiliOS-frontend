@@ -20,7 +20,7 @@
     if (e.data.tipo === 'listo') { lista = true; mandar().catch(() => {}); }
     if (e.data.tipo === 'guardados' && Array.isArray(e.data.guardados)) {
       const o = {};
-      for (const g of e.data.guardados) if (g && /^pedido:[A-Z]+:\d+$/.test(g.clave)) o['enviado:' + g.clave] = String(g.firma);
+      for (const g of e.data.guardados) if (g && /^pedido:[A-Z]+:[\dA-Za-z-]+$/.test(g.clave)) o['enviado:' + g.clave] = String(g.firma);
       chrome.storage.local.set(o).catch(() => {});
     }
   });

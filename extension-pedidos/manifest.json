@@ -1,16 +1,38 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.2.0",
-  "description": "Lee los pedidos del portal de la prestadora que ya tenés abierto y los deja en Pedidos entrantes de AuxiliOS. No acepta, asigna ni modifica nada en el portal.",
-  "permissions": ["storage"],
-  "icons": { "192": "icon-192.png" },
+  "version": "0.3.0",
+  "description": "Lee los pedidos de los portales de las prestadoras que ya tenés abiertos (SOS y Cardinal) y los pasa a AuxiliOS. No acepta, asigna ni modifica nada en los portales.",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "192": "icon-192.png"
+  },
   "content_scripts": [
     {
-      "matches": ["https://traficoweb.redsos.com.ar/*"],
-      "js": ["sos-parser.js", "sos-portal.js"],
+      "matches": [
+        "https://traficoweb.redsos.com.ar/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "sos-parser.js",
+        "sos-portal.js"
+      ],
       "all_frames": true,
       "match_about_blank": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://portal.dosalinfinito.com.ar/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "asistmanager-parser.js",
+        "asistmanager-portal.js"
+      ],
+      "all_frames": true,
       "run_at": "document_idle"
     },
     {
@@ -18,7 +40,9 @@
         "https://auxilios-arg.vercel.app/*",
         "https://auxilios-frontend-git-pedidos-entrantes-sos-auxili-os.vercel.app/*"
       ],
-      "js": ["auxilios-puente.js"],
+      "js": [
+        "auxilios-puente.js"
+      ],
       "run_at": "document_idle"
     }
   ]
