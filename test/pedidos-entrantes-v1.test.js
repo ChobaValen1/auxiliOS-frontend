@@ -316,3 +316,20 @@ test('SQL: permisos y descarte',async()=>{
   await assert.rejects(guardar([ped({},"1' or")]),/check/);
   const priv=(await db.query(`select has_table_privilege('authenticated','public.inbound_service_orders','select') t,has_function_privilege('anon','public.list_inbound_orders_v1()','execute') f`)).rows[0];assert.deepEqual(priv,{t:false,f:false});
 });
+
+test('la guía dice qué falta y en qué orden',()=>{
+  const w=(x={},m='create')=>({mode:m,portalAuto:{donde:'SOS',movil:'Móvil 581'},items:[{concept_id:'l',name:'Liviano'},{concept_id:'u',name:'UML',single_address:true}],context:{bases:[{base_id:'b',name:'Base La Plata'}]},data:{origin:'Calle 1 20, La Plata',origin_lat:-34.9,destination:'Calle 2 30, La Plata',destination_lat:-34.8,primary_concept_id:'l',billing_base_id:'b',estimated_distance_km:23.4,vehicle_plate:'AB123CD',...x}}),P1={peajes:'mixed_manual'};
+  const g=P.guia(w(),P1);
+  assert.equal(g.titulo,'Sólo falta elegir el chofer y el móvil');assert.match(g.detalle,/SOS · En el portal: Móvil 581 · También podés crearlo sin asignar/);
+  assert.deepEqual(g.pasos.filter(p=>p.estado==='ok').map(p=>p.texto),['Calle 1 20','Calle 2 30','Liviano','Base La Plata','23,4 km','Peajes: uno y uno']);
+  assert.equal(P.guia(w({assigned_driver_id:1,assigned_truck_id:2}),P1).titulo,'Listo para crear');
+  assert.equal(P.guia(w({origin_lat:'',billing_base_id:''}),{demora:true}).titulo,'Falta completar el origen, la base, la demora, el formato de peajes, el chofer y el móvil');
+  assert.equal(P.guia(w({vehicle_plate:'KKX3XXX'}),P1).pasos.find(p=>p.key==='patente').estado,'revisar');
+  assert.equal(P.guia(w({primary_concept_id:'u',destination_lat:''}),P1).pasos.some(p=>p.key==='destino'),false);
+  assert.equal(P.guia(w({logistics_type:'third_party'}),P1).listo,true);
+  assert.equal(P.guia({...w(),portalAuto:null},P1),null,'una carga manual no cambia');assert.equal(P.guia(w({},'edit'),P1),null);
+});
+test('en «Todos» los pedidos se separan de los servicios',()=>{
+  const [a,b]=P.separar([1,2],7,9);assert.match(a,/colspan="9".*para cargar <b>2</);assert.match(b,/Servicios <b>7</);
+  assert.deepEqual([P.separar([],7,9),P.separar([1],0,9)],[['',''],['','']]);
+});

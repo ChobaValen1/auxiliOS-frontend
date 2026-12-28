@@ -246,6 +246,34 @@
     return base || tipo ? `${base && tipo ? 'Base y tipo sugeridos' : base ? 'Base sugerida' : 'Tipo sugerido'} por AuxiliOS.${tipo ? ' ' + a.tipoTexto + '.' : ''}` : '';
   }
 
+  /* ── Guía del formulario: qué está listo y qué falta, en el orden en que se resuelve ── */
+
+  /* c: { peajes: formato elegido, demora: falta elegirla, chofer, movil: nombres }. estado: 'ok', 'falta' o 'revisar' (conviene, pero no frena). */
+  function guia(w, c) {
+    const a = w && w.portalAuto, d = (w && w.data) || {}, x = c || {};
+    if (!a || w.mode !== 'create') return null;
+    const hay = k => d[k] !== '' && d[k] != null, item = (w.items || []).find(i => String(i.concept_id) === String(d.primary_concept_id)), uno = !!(item && item.single_address);
+    const base = ((w.context && w.context.bases) || []).find(b => String(b.base_id) === String(d.billing_base_id)), km = Number(d.estimated_distance_km), calle = v => String(v || '').split(',')[0];
+    const pasos = [], paso = (key, foco, ok, listo, falta, frase) => pasos.push({ key, foco, estado: ok ? 'ok' : 'falta', texto: ok ? listo : falta, frase });
+    paso('origen', 'osv4-origin', hay('origin_lat'), calle(d.origin), 'Origen sin validar', 'el origen');
+    if (!uno) paso('destino', 'osv4-destination', hay('destination_lat'), calle(d.destination), 'Destino sin validar', 'el destino');
+    paso('tipo', 'osv4-primary', !!item, item && item.name, 'Tipo de servicio', 'el tipo de servicio');
+    paso('base', 'osv4-base', !!base, base && 'Base ' + String(base.name || base.base_code || '').replace(/^base\s+/i, ''), 'Base', 'la base');
+    if (base && hay('origin_lat')) paso('km', 'osv4-asphalt', km > 0, km.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' km', 'Kilómetros', 'los kilómetros');
+    if (x.demora) paso('demora', 'osv4-delay', false, '', 'Demora', 'la demora');
+    paso('peajes', 'peajes', !!x.peajes, PEAJES_CORTO[x.peajes], 'Formato de peajes', 'el formato de peajes');
+    if (!hay('vehicle_plate') || patenteTapada(d.vehicle_plate)) pasos.push({ key: 'patente', foco: 'osv4-plate', estado: 'revisar', texto: hay('vehicle_plate') ? 'Patente incompleta' : 'Sin patente' });
+    if (d.logistics_type !== 'third_party') {
+      paso('chofer', 'osv4-driver', hay('assigned_driver_id'), x.chofer || 'Chofer', 'Chofer', 'el chofer');
+      paso('movil', 'osv4-truck', hay('assigned_truck_id'), x.movil || 'Móvil', 'Móvil', 'el móvil');
+    }
+    const faltan = pasos.filter(p => p.estado === 'falta').map(p => p.frase);
+    const lista = faltan.length > 1 ? faltan.slice(0, -1).join(', ') + ' y ' + faltan[faltan.length - 1] : faltan[0];
+    const soloEquipo = faltan.length > 0 && pasos.every(p => p.estado !== 'falta' || /^(chofer|movil)$/.test(p.key));
+    return { pasos, listo: !faltan.length, titulo: !faltan.length ? 'Listo para crear' : `${soloEquipo ? 'Sólo falta elegir' : 'Falta completar'} ${lista}`, detalle: [`Pedido de ${a.donde}`, a.movil && `En el portal: ${a.movil}`, soloEquipo && 'También podés crearlo sin asignar'].filter(Boolean).join(' · ') };
+  }
+  const PEAJES_CORTO = { customer_roundtrip: 'Peajes: cliente', provider_roundtrip: 'Peajes: prestadora', mixed_manual: 'Peajes: uno y uno' };
+
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
   function estado(p) {
     const quien = E.tomados[p.order_id];
@@ -264,7 +292,9 @@
     if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: E.ahora - Date.parse(p.first_seen_at) < 3 * 60000 ? 'Trayendo la dirección de AsistManager' : 'Falta la dirección: abrí el Asignador de AsistManager' };
     // El destino y el titular sólo están en «Servicio Completo».
     if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: trayendo ? 'Trayendo el destino de SOS' : 'Falta destino: abrí «Servicio Completo» en SOS' };
-    return { key: 'listo', label: 'Listo para cargar', nota: falta.length ? 'Falta ' + falta.join(', ') : '' };
+    // SOS tapa siempre la patente: decirlo en cada fila no distingue nada, se avisa en el formulario.
+    const dicho = falta.filter(f => f !== 'patente completa');
+    return { key: 'listo', label: 'Listo para cargar', nota: dicho.length ? 'Falta ' + dicho.join(', ') : '' };
   }
   function espera(p, ahora) {
     const min = Math.floor((ahora - Date.parse(p.derived_at || p.first_seen_at)) / 60000);
@@ -420,6 +450,11 @@
     const sinLugar = !cols.includes('crew') && !cols.includes('driver');
     return `<tr class="pe-pedido is-${estado(p).key}${p.gone || E.tomados[p.order_id] || oferta(p) === 'esperando' ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() && !oferta(p) ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
   }
+  /* En «Todos», un título separa lo que falta cargar de los servicios. */
+  function separar(pedidos, servicios, columnas) {
+    const titulo = (texto, n, clase) => `<tr class="pe-separador ${clase}"><th scope="colgroup" colspan="${columnas}"><span>${texto} <b>${n}</b></span></th></tr>`;
+    return pedidos.length && servicios ? [titulo('Pedidos de los portales para cargar', pedidos.length, 'is-pedidos'), titulo('Servicios', servicios, 'is-servicios')] : ['', ''];
+  }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
   const lista = () => (E.activo && puedeVer() ? E.pedidos.filter(p => { const of = oferta(p); return of !== 'cerrada' && !(p.gone && of); }) : []);
   /* Opciones del filtro Vía: sólo las que hay. */
@@ -501,6 +536,37 @@
     return f;
   }
 
+  const elegido = id => { const el = document.getElementById(id); return el && el.value ? (el.options[el.selectedIndex] || {}).text : ''; };
+  const campoDe = foco => (foco === 'peajes' ? document.querySelector('.osv4-reactive .osca-format') : document.getElementById(foco));
+  const cajaDe = foco => { const el = campoDe(foco); return el && (foco === 'peajes' ? el : el.closest('label') || el.closest('.osv4-address-input') || el); };
+  function guiar() {
+    const caja = document.getElementById('osv4-guia'), w = O() && O().S && O().S.wizard;
+    if (!caja) return;
+    const demora = document.querySelector('#osv4-delay [data-delay-pending]');
+    const g = guia(w, { peajes: ((O().commercialState && O().commercialState()) || {}).toll_coverage_mode, demora: !!demora && !demora.hidden, chofer: elegido('osv4-driver'), movil: elegido('osv4-truck') });
+    caja.hidden = !g;
+    document.querySelectorAll('.pe-falta').forEach(x => x.classList.remove('pe-falta'));
+    if (!g) return;
+    g.pasos.filter(p => p.estado === 'falta').forEach(p => { const c = cajaDe(p.foco); if (c) c.classList.add('pe-falta'); });
+    const html = `<div class="pe-guia-que" role="status">${ico(g.listo ? 'circle-check' : 'list-checks')}<div><b>${esc(g.titulo)}</b><small>${esc(g.detalle)}</small></div></div><ul>${g.pasos.map(p => `<li><button type="button" class="is-${p.estado}" data-pe-ir="${p.foco}">${ico(p.estado === 'ok' ? 'check' : 'pencil')}<span>${esc(p.texto)}</span>${p.estado === 'ok' ? '<i class="pe-sr">, listo</i>' : ''}</button></li>`).join('')}</ul>`;
+    caja.classList.toggle('is-listo', g.listo);
+    if (caja.__html !== html) {
+      const foco = caja.contains(document.activeElement) ? document.activeElement.dataset.peIr : '';
+      caja.innerHTML = html; caja.__html = html;
+      if (foco) { const b = caja.querySelector(`[data-pe-ir="${foco}"]`); if (b) b.focus(); }
+    }
+    return g;
+  }
+  /* Lleva al campo y lo deja con el foco puesto. */
+  function irA(foco) {
+    const caja = cajaDe(foco), el = campoDe(foco);
+    if (!caja) return;
+    caja.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const visible = x => x && x.offsetParent !== null && !x.disabled;
+    const destino = [el, ...caja.querySelectorAll('button, input, select')].find(x => x && x.matches('button, input, select, textarea') && visible(x));
+    if (destino) destino.focus({ preventScroll: true });
+  }
+
   let abriendo = false;
   async function abrir(id) {
     if (abriendo) return;
@@ -528,9 +594,12 @@
       if (carga.cancelado) { await tomar(p.order_id, false); return; }
       const w = await completarFormulario(p, o, carga);
       if (!w || carga.cancelado || o.S.wizard !== w) return;
-      const falta = sinValidar(w);
+      const falta = sinValidar(w), g = guiar();
       carga.cerrar();
-      avisar(falta.length ? `Falta revisar ${falta.join(', ')}.` : 'Servicio validado. Elegí chofer y móvil.', falta.length ? 'info' : 'success');
+      // La guía ya dice qué falta: el foco va al primer dato pendiente.
+      const primero = g && g.pasos.find(x => x.estado === 'falta');
+      if (primero) setTimeout(() => { if (o.S.wizard === w) irA(primero.foco); }, 60);
+      if (!g) avisar(falta.length ? `Falta revisar ${falta.join(', ')}.` : 'Servicio validado. Elegí chofer y móvil.', falta.length ? 'info' : 'success');
     } finally { carga.cerrar(); }
   }
   async function completarFormulario(p, o, carga) {
@@ -553,7 +622,7 @@
     const d = p.data || {}, desde = lugarDe(d, 'origen'), hasta = lugarDe(d, 'destino');
     if (desde.calle) global.osSetServicio('origin', desde.texto);
     if (hasta.calle) global.osSetServicio('destination', hasta.texto);
-    w.portalAuto = { donde: nombrePortal(p.portal), pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
+    w.portalAuto = { donde: nombrePortal(p.portal), movil: d.movil_asignado && enPortal(d) !== 'libre' ? movilTexto(d.movil_asignado) : '', pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
     const peajes = formatoPeajes(d.peaje);
     if (peajes) o.setCommercialCoverage?.(peajes);
     const tipo = tipoSugerido(d, w.items);
@@ -596,6 +665,8 @@
 
   function iniciar() {
     document.addEventListener('click', ev => {
+      const ir = ev.target.closest && ev.target.closest('[data-pe-ir]');
+      if (ir) return irA(ir.dataset.peIr);
       const tr = ev.target.closest && ev.target.closest('#os-table-body tr[data-inbound-id]');
       if (!tr || !puedeCargar()) return;
       const b = ev.target.closest('[data-pe]');
@@ -620,7 +691,7 @@
     }, 15000);
   }
 
-  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, separar, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
