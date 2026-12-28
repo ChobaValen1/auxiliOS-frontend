@@ -1,0 +1,150 @@
+/* AuxiliOS · Carga de combustible del chofer en tres momentos: escanear el ticket, un dato por vez y el resumen.
+   Sin cajas ni bordes: la jerarquía la dan el tamaño y el espacio. El ámbar queda para la próxima acción. */
+#modal-combustible.modal-backdrop { padding: 0; }
+#modal-combustible.modal-backdrop .modal-box { display: flex; flex-direction: column; width: 100%; max-width: 440px; height: min(820px, 94dvh); max-height: none !important; overflow: hidden; border: 0; border-radius: 28px; background: var(--ax-bg); font-family: var(--ax-font); font-variant-numeric: tabular-nums; }
+
+/* Encabezado */
+#modal-combustible.modal-backdrop .modal-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; flex: none; padding: 12px 14px 4px; border: 0; background: none; }
+#modal-combustible.modal-backdrop .modal-head-title { grid-column: 2; justify-content: center; min-width: 0; }
+#modal-combustible.modal-backdrop .modal-head-title strong { overflow: hidden; color: var(--ax-text); font: 600 16px/1.2 var(--ax-font); letter-spacing: .01em; text-overflow: ellipsis; white-space: nowrap; }
+#modal-combustible.modal-backdrop .modal-close, #modal-combustible.modal-backdrop .cc-atras { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--ax-surface-2); color: var(--ax-text-2); font-size: 20px; line-height: 1; cursor: pointer; }
+#modal-combustible.modal-backdrop .modal-close { grid-column: 3; }
+#modal-combustible.modal-backdrop .cc-atras { grid-column: 1; grid-row: 1; visibility: hidden; }
+#modal-combustible.modal-backdrop .cc-atras svg { width: 20px; height: 20px; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"]:has(.cc-avance i:nth-child(2).on) .cc-atras { visibility: visible; }
+#modal-combustible.modal-backdrop .cc-avance { display: flex; justify-content: center; gap: 5px; flex: none; height: 4px; margin: 8px 0 0; }
+#modal-combustible.modal-backdrop .cc-avance i { width: 34px; border-radius: 2px; background: var(--ax-surface-3); }
+#modal-combustible.modal-backdrop .cc-avance i.on { background: var(--ax-accent); }
+
+/* Cuerpo: cada paso muestra lo suyo */
+#modal-combustible.modal-backdrop .modal-body { display: flex; flex-direction: column; flex: 1; gap: 0; min-height: 0; padding: 20px 20px 12px !important; overflow-y: auto; background: none; }
+#modal-combustible.modal-backdrop .modal-body > * { flex: none; }
+#modal-combustible.modal-backdrop .cc-pregunta h2 { margin: 0; color: var(--ax-text); font: 600 29px/1.14 var(--ax-font); letter-spacing: -.03em; text-wrap: balance; }
+#modal-combustible.modal-backdrop .cc-pregunta p { margin: 10px 0 0; color: var(--ax-text-2); font-size: 16px; line-height: 1.4; }
+#modal-combustible.modal-backdrop .cc-pregunta p:empty { display: none; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .cc-pregunta { display: none; }
+#modal-combustible.modal-backdrop:is([data-paso="escanear"], [data-paso="leyendo"]) :is(.fuel-ficha, .fuel-pay, #cb-app-select, .fuel-total, .modal-footer) { display: none !important; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] :is(#cb-scan-btn, .fuel-galeria) { display: none; }
+#modal-combustible.modal-backdrop:is([data-paso="resumen"], [data-paso="leyendo"]) .fuel-galeria { display: none; }
+#modal-combustible.modal-backdrop .fuel-status { order: 9; margin: 18px 0 0; padding: 0; border: 0 !important; background: none !important; color: var(--ax-text-2) !important; font-size: 14.5px; line-height: 1.45; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] #cb-scan-btn { order: 2; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] .fuel-galeria { order: 3; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] .fuel-status { order: 1; margin: 12px 0 0; color: var(--ax-text) !important; }
+#modal-combustible.modal-backdrop[data-paso="leyendo"] .fuel-status, #modal-combustible.modal-backdrop.cc-leido[data-paso^="cb-"] .fuel-status { display: none !important; }
+
+/* 1 · Escanear: la pantalla entera es el botón */
+#modal-combustible.modal-backdrop #cb-scan-btn { position: relative; font-family: var(--ax-font); cursor: pointer; }
+#modal-combustible.modal-backdrop #cb-scan-btn::after { content: none; }
+#modal-combustible.modal-backdrop:is([data-paso="escanear"], [data-paso="leyendo"]) #cb-scan-btn { display: flex; flex-direction: column; align-items: stretch; flex: 1 1 auto; gap: 18px; min-height: 300px; margin: 22px 0 0; padding: 0; border: 0; border-radius: 28px; background: none; box-shadow: none; opacity: 1 !important; }
+#modal-combustible.modal-backdrop:is([data-paso="escanear"], [data-paso="leyendo"]) #cb-scan-btn > span:first-child { position: relative; display: grid; place-items: center; flex: 1; width: 100%; height: auto; min-height: 210px; overflow: hidden; border-radius: 28px; background-color: var(--ax-surface-2); background-position: center; background-size: cover; }
+#modal-combustible.modal-backdrop:is([data-paso="escanear"], [data-paso="leyendo"]) #cb-scan-btn > span:last-child { display: block; }
+#modal-combustible.modal-backdrop #cb-scan-btn small { display: none; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] #cb-scan-btn strong { display: flex; align-items: center; justify-content: center; height: 60px; border-radius: 20px; background: var(--ax-accent); color: var(--ax-accent-fg); font: 650 18px/1 var(--ax-font); }
+#modal-combustible.modal-backdrop[data-paso="leyendo"] #cb-scan-btn strong { display: none; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] #cb-scan-btn:active { transform: scale(.985); }
+#modal-combustible.modal-backdrop #cb-scan-btn .fuel-icon { display: none; }
+/* Esquinas del visor */
+#modal-combustible.modal-backdrop[data-paso="escanear"] #cb-scan-btn > span:first-child::before { content: ""; position: absolute; inset: 24px; border-radius: 18px; --c: var(--ax-accent); padding: 3px; background: conic-gradient(var(--c) 0 0) top left / 44px 44px no-repeat, conic-gradient(var(--c) 0 0) top right / 44px 44px no-repeat, conic-gradient(var(--c) 0 0) bottom left / 44px 44px no-repeat, conic-gradient(var(--c) 0 0) bottom right / 44px 44px no-repeat; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* El ticket dibujado */
+#modal-combustible.modal-backdrop .cc-papel { display: none; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] .cc-papel { position: relative; display: flex; flex-direction: column; gap: 11px; width: 132px; padding: 22px 18px 30px; background: linear-gradient(#fbf9f4, #ebe6da); box-shadow: 0 22px 44px rgba(0, 0, 0, .38); transform: rotate(-4deg); -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, radial-gradient(circle at 6px 0, #000 5.5px, #0000 6px) bottom left / 12px 7px repeat-x; mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6px) no-repeat, radial-gradient(circle at 6px 0, #000 5.5px, #0000 6px) bottom left / 12px 7px repeat-x; }
+#modal-combustible.modal-backdrop .cc-papel i { height: 6px; border-radius: 3px; background: #c9c2b2; }
+#modal-combustible.modal-backdrop .cc-papel i:nth-child(1) { width: 62%; height: 10px; margin-bottom: 6px; background: #3a362e; }
+#modal-combustible.modal-backdrop .cc-papel i:nth-child(3) { width: 78%; }
+#modal-combustible.modal-backdrop .cc-papel i:nth-child(5) { width: 46%; height: 12px; margin: 8px 0 0 auto; background: #3a362e; }
+#modal-combustible.modal-backdrop[data-paso="escanear"] #cb-scan-btn > span:first-child::after { content: ""; position: absolute; left: 34px; right: 34px; top: 50%; height: 2px; border-radius: 2px; background: var(--ax-accent); box-shadow: 0 0 22px 5px color-mix(in srgb, var(--ax-accent) 45%, transparent); }
+#modal-combustible.modal-backdrop .fuel-galeria { align-self: center; min-height: 48px; margin: 6px 0 0; padding: 0 16px; border: 0; background: none; color: var(--ax-text-2); font: 500 15.5px/1 var(--ax-font); text-decoration: none; }
+
+/* 2 · Un dato por vez */
+#modal-combustible.modal-backdrop .fuel-ficha .fuel-grid { display: contents; }
+#modal-combustible.modal-backdrop .fuel-valor i { flex: none; color: var(--ax-text-3); font-style: normal; font-weight: 500; }
+#modal-combustible.modal-backdrop .fuel-valor input { min-width: 0; min-height: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0; outline: 0; background: none !important; box-shadow: none !important; color: var(--ax-text); font-family: var(--ax-font); caret-color: var(--ax-accent); }
+#modal-combustible.modal-backdrop .fuel-valor input::placeholder { color: var(--ax-text-3); opacity: .55; }
+#modal-combustible.modal-backdrop :is(#cb-litros, #cb-precio, #cb-km) { width: calc(var(--n, 4) * 1ch + .12em); max-width: 100%; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-ficha .fuel-field, #modal-combustible.modal-backdrop[data-paso="cb-pay"] .fuel-ficha { display: none; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-ficha .fuel-field > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#modal-combustible.modal-backdrop[data-paso="cb-litros"] .fuel-field[for="cb-litros"], #modal-combustible.modal-backdrop[data-paso="cb-precio"] .fuel-field[for="cb-precio"], #modal-combustible.modal-backdrop[data-paso="cb-km"] .fuel-field[for="cb-km"], #modal-combustible.modal-backdrop[data-paso="cb-fecha"] .fuel-field[for="cb-fecha"] { display: block; margin-top: 30px; padding: 0; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-valor { display: flex; align-items: baseline; gap: 10px; min-height: 76px; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-valor i { font-size: 26px; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-valor input { height: 76px; font-size: 62px; font-weight: 600; letter-spacing: -.03em; }
+#modal-combustible.modal-backdrop[data-paso="cb-km"] .fuel-valor input { font-size: 54px; }
+#modal-combustible.modal-backdrop[data-paso="cb-fecha"] .fuel-valor input { width: 100%; font-size: 34px; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"] .fuel-total { display: none; }
+#modal-combustible.modal-backdrop[data-paso="cb-precio"]:not(.cc-sin-total) .fuel-total { display: flex; justify-content: flex-start; align-items: baseline; gap: 8px; order: 5; padding: 0; margin-top: 8px; border: 0; background: none; }
+#modal-combustible.modal-backdrop[data-paso="cb-precio"] .fuel-total :is(span, strong, small) { color: var(--ax-text-2); font: 500 16px/1.4 var(--ax-font); letter-spacing: 0; }
+
+@supports (field-sizing: content) { #modal-combustible.modal-backdrop :is(#cb-litros, #cb-precio, #cb-km) { width: auto; field-sizing: content; } }
+
+/* Forma de pago */
+#modal-combustible.modal-backdrop .fuel-pay { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; background: none; }
+#modal-combustible.modal-backdrop .fuel-pay button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 78px; padding: 8px 4px; border: 0 !important; border-radius: 20px; background: var(--ax-surface-2) !important; box-shadow: none; color: var(--ax-text-2); font: 500 14px/1.1 var(--ax-font); transition: background-color var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
+#modal-combustible.modal-backdrop .fuel-pay button b { font-weight: inherit; }
+#modal-combustible.modal-backdrop .fuel-pay button .fuel-icon { width: 24px; height: 24px; color: inherit; }
+#modal-combustible.modal-backdrop .fuel-pay button > span { display: block; line-height: 0; }
+#modal-combustible.modal-backdrop :is(.fuel-pay button, .app-btn2)[aria-pressed="true"] { background: var(--ax-text) !important; color: var(--ax-bg); font-weight: 600; }
+#modal-combustible.modal-backdrop[data-paso^="cb-"]:not([data-paso="cb-pay"]) :is(.fuel-pay, #cb-app-select), #modal-combustible.modal-backdrop[data-paso="resumen"] #cb-app-select { display: none !important; }
+#modal-combustible.modal-backdrop[data-paso="cb-pay"] .fuel-pay { margin-top: 28px; }
+#modal-combustible.modal-backdrop[data-paso="cb-pay"] .fuel-pay button { min-height: 104px; font-size: 15px; }
+#modal-combustible.modal-backdrop #cb-app-select { background: none !important; }
+#modal-combustible.modal-backdrop #cb-app-select .fuel-section { margin: 26px 0 12px; color: var(--ax-text); font: 600 18px/1.2 var(--ax-font); letter-spacing: -.015em; }
+#modal-combustible.modal-backdrop .fuel-apps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#modal-combustible.modal-backdrop .app-btn2 { justify-content: center; min-height: 58px; border: 0 !important; border-radius: 18px; background: var(--ax-surface-2) !important; color: var(--ax-text); font: 500 16px/1 var(--ax-font); }
+
+/* 3 · Resumen: el total manda */
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-total { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; margin: 4px 0 0; padding: 0; border: 0; background: none; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-total span { color: var(--ax-text-2); font: 400 15px/1.3 var(--ax-font); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-total strong { color: var(--ax-text); font: 600 clamp(40px, 13.4vw, 54px)/1.12 var(--ax-font); letter-spacing: -.03em; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-total small { color: var(--ax-text-3); font: inherit; font-size: .5em; font-weight: 500; letter-spacing: 0; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] #cb-scan-btn { display: flex; align-items: center; align-self: center; gap: 10px; width: auto; min-height: 44px; margin: 14px 0 20px; padding: 6px 16px 6px 6px; border: 0; border-radius: 22px; background: var(--ax-surface-2); box-shadow: none; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] #cb-scan-btn > span:first-child { display: block; flex: none; width: 32px; height: 32px; border-radius: 16px; background-color: var(--ax-surface-3); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] #cb-scan-btn strong { color: var(--ax-text); font: 500 14.5px/1 var(--ax-font); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-ficha { margin: 0 0 12px; overflow: hidden; border: 0; border-radius: 24px; background: var(--ax-surface-2); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-field { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; margin: 0 0 0 18px; padding: 0 18px 0 0; border: 0; border-bottom: 1px solid var(--ax-border); cursor: text; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-field.fuel-fecha { border-bottom: 0; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-field > span { flex: none; color: var(--ax-text-2); font: 400 16px/1.2 var(--ax-font); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-valor { display: flex; align-items: baseline; justify-content: flex-end; flex: 1; gap: 4px; min-width: 0; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-valor i { font-size: 15px; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-valor input { height: 44px; font-size: 18px; font-weight: 600; text-align: right; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] #cb-estacion { width: 100%; font-size: 16px; text-overflow: ellipsis; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .aux-date-proxy { font-size: 16px; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-field:focus-within { box-shadow: inset 0 -2px var(--ax-accent); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-field.is-missing { box-shadow: inset 0 -2px var(--ax-danger); }
+
+/* La fecha usa el campo común de la app (auxilios-date-inputs-v1.js): texto y calendario al lado */
+#modal-combustible.modal-backdrop .aux-date-wrap { display: flex; align-items: center; gap: 2px; width: auto; }
+#modal-combustible.modal-backdrop .aux-date-wrap .aux-date-proxy { width: 100%; padding: 0 !important; }
+#modal-combustible.modal-backdrop[data-paso="resumen"] .aux-date-proxy { width: 8.5ch; }
+#modal-combustible.modal-backdrop .aux-date-wrap button { position: static !important; display: grid; place-items: center; flex: none; align-self: center; width: 40px; height: 40px; margin: 0 -10px 0 0; padding: 0; place-content: center; transform: none !important; font-size: 0; line-height: 0; color: var(--ax-text-2); }
+#modal-combustible.modal-backdrop .aux-date-wrap button::before { content: ""; width: 20px; height: 20px; background: currentColor; --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='3'/%3E%3Cpath d='M4 10h16M8.5 3v4M15.500 3v4'/%3E%3C/svg%3E") center / contain no-repeat; -webkit-mask: var(--i); mask: var(--i); }
+
+/* Pie */
+#modal-combustible.modal-backdrop .modal-error { flex: none; margin: 0 20px 10px; padding: 14px 16px; border: 0; border-radius: 18px; font-size: 15px; line-height: 1.4; }
+#modal-combustible.modal-backdrop .modal-footer { display: block; flex: none; padding: 8px 20px calc(20px + env(safe-area-inset-bottom)); border: 0; background: none; }
+#modal-combustible.modal-backdrop .modal-footer .btn-primary { width: 100%; height: 58px; border: 0; border-radius: 20px; font: 650 17px/1 var(--ax-font); }
+#modal-combustible.modal-backdrop[data-paso="resumen"] #cb-siguiente, #modal-combustible.modal-backdrop[data-paso^="cb-"] #btn-guardar-combustible { display: none; }
+#modal-combustible.modal-backdrop button:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 3px; }
+
+@media (max-width: 720px) {
+  #modal-combustible.modal-backdrop { align-items: flex-start; }
+  #modal-combustible.modal-backdrop .modal-box { position: absolute; top: var(--cc-arriba, 0); left: 0; max-width: none; height: var(--cc-alto, 100dvh); border-radius: 0; padding-top: env(safe-area-inset-top); }
+}
+@media (min-height: 760px) {
+  #modal-combustible.modal-backdrop[data-paso="escanear"] .cc-papel { zoom: 1.35; }
+}
+@media (max-height: 700px) {
+  #modal-combustible.modal-backdrop .modal-body { padding-top: 12px !important; }
+  #modal-combustible.modal-backdrop .cc-pregunta h2 { font-size: 25px; }
+  #modal-combustible.modal-backdrop:is([data-paso="escanear"], [data-paso="leyendo"]) #cb-scan-btn { margin-top: 14px; }
+  #modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-field { min-height: 45px; }
+  #modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-total { margin: -6px 0 0; gap: 0; }
+  #modal-combustible.modal-backdrop[data-paso="resumen"] #cb-scan-btn { margin: 8px 0 12px; }
+  #modal-combustible.modal-backdrop[data-paso="resumen"] .fuel-pay button { min-height: 62px; gap: 5px; }
+  #modal-combustible.modal-backdrop .modal-footer { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 350px) {
+  #modal-combustible.modal-backdrop .fuel-pay button { font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #modal-combustible.modal-backdrop[data-paso="escanear"] #cb-scan-btn > span:first-child::after { animation: cc-luz 3.2s cubic-bezier(.45, 0, .55, 1) infinite alternate; }
+  @keyframes cc-luz { from { top: 22%; } to { top: 78%; } }
+}

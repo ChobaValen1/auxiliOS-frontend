@@ -22,17 +22,22 @@ const abrir=async(km,hora)=>{const cx=await b.newContext({viewport:{width:390,he
   window.leer=async d=>{window.fetch=async()=>({ok:true,json:async()=>({success:true,confianza:90,...d})});await leerTicketCombustible({files:[await foto()],value:''})};
   openFuelModal()},km);return pg};
 const st=pg=>pg.evaluate(()=>st()),cap=(pg,n)=>pg.screenshot({path:out+'/'+n+'.png'});
+const paso=pg=>pg.evaluate(()=>AuxCargaCampos.paso());
 await Promise.all([
  (async()=>{const pg=await abrir(212377);await pg.evaluate(()=>leer({tipo:'ypf_ruta',app_pago:'YPF Ruta',litros:'63.620',km:'2525',fecha:_fuelHoy(),estacion:'YPF · APASCO SA'}));
   assert.equal(await pg.inputValue('#cb-litros'),'63,62');assert.equal(await pg.inputValue('#cb-precio'),'');assert.equal(await pg.inputValue('#cb-km'),'');
   assert.deepEqual(await pg.evaluate(()=>[selectedPayMethod,selectedApp]),['app','YPF Ruta']);
-  assert.match(await pg.textContent('#cb-scan-status'),/no trae el precio/);await cap(pg,'7-ypf-en-ruta');console.log('ok ypf en ruta sin precio ni km')})(),
+  assert.match(await pg.textContent('#cb-scan-status'),/no trae el precio/);assert.equal(await paso(pg),'cb-precio');await cap(pg,'7-ypf-en-ruta');
+  await pg.fill('#cb-precio','2.569');await pg.press('#cb-precio','Enter');assert.equal(await paso(pg),'cb-km');await pg.click('#cb-atras');assert.equal(await paso(pg),'cb-precio');await pg.click('#cb-siguiente');
+  await pg.fill('#cb-km','212800');await pg.click('#cb-siguiente');assert.equal(await paso(pg),'resumen');assert.equal(await pg.textContent('#cb-total'),'$163.439,78');
+  await pg.click('#cb-app');assert.equal(await paso(pg),'cb-pay');await pg.click('#cb-app-select .app-btn2:nth-child(1)');await pg.waitForFunction(()=>AuxCargaCampos.paso()==='resumen');assert.equal(await pg.textContent('#cb-nombre-app'),'Shell Flota');console.log('ok ypf en ruta sin precio ni km')})(),
  (async()=>{const pg=await abrir(29856,'2026-12-18T01:30:00Z');assert.equal((await st(pg)).fecha,'2026-12-17');await cap(pg,'1-formulario');console.log('ok fecha argentina')})(),
  (async()=>{const pg=await abrir(29856);await pg.evaluate(()=>leer({litros:'57,16',precio_por_litro:'2.719',total:'155.418,04',km:'806.936',fecha:_fuelHoy(),estacion:'SHELL'}));
-  assert.equal(await pg.inputValue('#cb-km'),'');await pg.fill('#cb-km','806936');await pg.click('#cb-efectivo');await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(4000);
+  assert.equal(await pg.inputValue('#cb-km'),'');assert.equal(await paso(pg),'cb-km','pregunta sólo lo que falta');await pg.fill('#cb-km','806936');await pg.click('#cb-siguiente');await pg.waitForTimeout(500);
   let e=await st(pg);assert.match(e.err,/mismo odómetro/);assert.equal(e.reg,0);assert.ok(e.kb<2000);await cap(pg,'2-odometro-de-otra-escala');
-  await pg.fill('#cb-km','29000');assert.equal((await st(pg)).err,'');await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(3500);await cap(pg,'3-confirmar-km');
-  await pg.click('#cb-km-confirmar');await pg.waitForTimeout(300);e=await st(pg);assert.equal(e.reg,1);assert.equal(e.open,false);console.log('ok odómetro')})(),
+  await pg.fill('#cb-km','29000');assert.equal((await st(pg)).err,'');await pg.click('#cb-siguiente');await pg.waitForTimeout(500);assert.equal(await paso(pg),'cb-km');await cap(pg,'3-confirmar-km');
+  await pg.click('#cb-siguiente');assert.equal(await paso(pg),'cb-pay');await pg.click('#cb-efectivo');await pg.waitForFunction(()=>AuxCargaCampos.paso()==='resumen');await pg.waitForTimeout(600);await cap(pg,'3b-resumen');
+  await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(300);e=await st(pg);assert.equal(e.reg,1);assert.equal(e.open,false);console.log('ok odómetro')})(),
  (async()=>{const pg=await abrir(29856);await pg.evaluate(async()=>{const f=await foto();window.fetch=()=>new Promise(()=>{});window.__p=leerTicketCombustible({files:[f],value:''})});
   await pg.waitForTimeout(1500);assert.equal((await st(pg)).busy,'scan');await pg.click('#modal-combustible .modal-close');await pg.evaluate(()=>openFuelModal());let e=await st(pg);assert.ok(e.open);assert.equal(e.busy,'');
   await pg.evaluate(async()=>{const f=await foto();window.__p=leerTicketCombustible({files:[f],value:''})});await pg.waitForTimeout(16500);e=await st(pg);assert.equal(e.busy,'');assert.match(e.estado,/a mano/);assert.equal(e.fecha,'');await cap(pg,'4-lectura-cortada');console.log('ok corte a los 15 s')})(),
@@ -53,13 +58,13 @@ await Promise.all([
    await pg.waitForTimeout(900);return pg.evaluate(()=>({open:document.getElementById('modal-combustible').classList.contains('open'),km:document.getElementById('cb-km').value,litros:document.getElementById('cb-litros').value,pago:selectedPayMethod,app:selectedApp,clave:_fuelCreatedAtDevice,kb:window._fuelTicketFile?.size||0,msg:document.getElementById('cb-scan-status').textContent}))};
   await sesion();const clave=await pg.evaluate(()=>_fuelCreatedAtDevice);
   await pg.mouse.click(195,10);assert.ok(await pg.evaluate(()=>document.getElementById('modal-combustible').classList.contains('open')),'un toque afuera no lo cierra');
-  await pg.fill('#cb-km','29900');await pg.click('#cb-app');await pg.click('#cb-app-select .app-btn2:nth-child(2)');
+  await pg.evaluate(()=>{const k=document.getElementById('cb-km');k.value='29.900';k.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('cb-app').click();document.querySelector('#cb-app-select .app-btn2:nth-child(2)').click()});
   await pg.evaluate(()=>{AuxCamara.disponible=()=>false});let [fc]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#cb-scan-btn')]);assert.ok(fc,'sin cámara en la app se abre la del teléfono');
-  let r=await reiniciar();assert.ok(r.open);assert.equal(r.km,'29900');assert.equal(r.pago,'app');assert.equal(r.app,'YPF Ruta');assert.equal(r.clave,clave,'misma clave: no duplica');assert.equal(r.kb,0);assert.match(r.msg,/galería/);await cap(pg,'7-retomada-sin-foto');
+  let r=await reiniciar();assert.ok(r.open);assert.equal(r.km.replace('.',''),'29900');assert.equal(r.pago,'app');assert.equal(r.app,'YPF Ruta');assert.equal(r.clave,clave,'misma clave: no duplica');assert.equal(r.kb,0);assert.match(r.msg,/galería/);await cap(pg,'7-retomada-sin-foto');
   await pg.evaluate(async()=>{const c=document.createElement('canvas');c.width=c.height=1000;c.getContext('2d').fillRect(0,0,500,500);const bl=await new Promise(f=>c.toBlob(f,'image/jpeg'));window.obtenerAccessToken=async()=>'x';window.fetch=async()=>({ok:true,json:async()=>({success:true,litros:'57,16',precio_por_litro:'2.719',fecha:_fuelHoy()})});await leerTicketCombustible({files:[new File([bl],'t.jpg',{type:'image/jpeg'})],value:''})});
   await pg.waitForTimeout(300);r=await reiniciar();assert.ok(r.open);assert.equal(r.litros,'57,16');assert.ok(r.kb>0,'la foto también vuelve');assert.match(r.msg,/recuperamos la foto/);await cap(pg,'8-retomada-con-foto');
   await pg.click('#modal-combustible .modal-close');r=await reiniciar();assert.equal(r.open,false,'cerrada con la X no vuelve');
-  await pg.evaluate(async()=>{_truckActual={truck_id:2,plate:'HSF392',current_km:29856};window.registrarCombustible=async()=>({ok:true,data:{fuel_id:1}});AuxFuelTickets.attach=async()=>{};openFuelModal();window._fuelTicketFile=new File(['x'],'t.jpg',{type:'image/jpeg'});for(const [k,v] of Object.entries({litros:'57,16',precio:'2.719',km:'29.900'}))document.getElementById('cb-'+k).value=v;selectPayBtn('cb','efectivo')});
+  await pg.evaluate(async()=>{_truckActual={truck_id:2,plate:'HSF392',current_km:29856};window.registrarCombustible=async()=>({ok:true,data:{fuel_id:1}});AuxFuelTickets.attach=async()=>{};openFuelModal();window._fuelTicketFile=new File(['x'],'t.jpg',{type:'image/jpeg'});for(const [k,v] of Object.entries({litros:'57,16',precio:'2.719',km:'29.900'}))document.getElementById('cb-'+k).value=v;selectPayBtn('cb','efectivo');calcCombTotal()});
   await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(500);r=await reiniciar();assert.equal(r.open,false,'guardada no vuelve');console.log('ok reinicio con la cámara')})(),
 ]);
 await b.close();srv.close();console.log('PASS fuel-ticket-fallas')})().catch(e=>{console.error(e);process.exit(1)});
