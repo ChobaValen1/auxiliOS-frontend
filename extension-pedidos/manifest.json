@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "AuxiliOS · Pedidos entrantes",
+  "version": "0.1.0",
+  "description": "Lee los pedidos del portal de la prestadora que ya tenés abierto y los deja en Pedidos entrantes de AuxiliOS. No acepta, asigna ni modifica nada en el portal.",
+  "permissions": ["storage"],
+  "icons": { "192": "icon-192.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://traficoweb.redsos.com.ar/*"],
+      "js": ["sos-parser.js", "sos-portal.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://auxilios-arg.vercel.app/*",
+        "https://auxilios-frontend-git-pedidos-entrantes-sos-auxili-os.vercel.app/*"
+      ],
+      "js": ["auxilios-puente.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
