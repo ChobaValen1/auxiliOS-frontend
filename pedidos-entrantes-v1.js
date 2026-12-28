@@ -150,7 +150,7 @@
       const e = estado(p), t = espera(p, E.ahora);
       return `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>${p.gone ? '' : `<small class="os-alert-time is-${t.nivel}" data-alert="inbound">${ico('clock')}<span>${esc(t.texto)}</span></small>`}${e.nota ? `<small class="pe-nota">${esc(e.nota)}</small>` : ''}`;
     }
-    if ((k === 'crew' || k === 'driver') && puedeCargar()) return `<button type="button" class="btn btn-primary pe-cargar" data-pe="cargar" data-id="${esc(p.order_id)}" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>`;
+    if ((k === 'crew' || k === 'driver') && puedeCargar()) return `<button type="button" class="btn pe-cargar" data-pe="cargar" data-id="${esc(p.order_id)}" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>`;
     if (k === 'actions') return puedeCargar() ? `<button type="button" class="pe-descartar" data-pe="descartar" data-id="${esc(p.order_id)}" aria-label="Descartar el pedido ${esc(p.order_number)}" data-ax-tip="Descartar">${ico('x')}</button>` : '';
     return nada;
   }
@@ -159,7 +159,7 @@
     const cols = columnas.slice();
     // Si ocultaron Chofer, «Cargar» va debajo del estado: el pedido siempre se puede cargar.
     const sinLugar = !cols.includes('crew') && !cols.includes('driver');
-    return `<tr class="pe-pedido is-${estado(p).key}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
+    return `<tr class="pe-pedido is-${estado(p).key}${p.gone ? '' : espera(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
   }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
   const lista = () => (E.activo && puedeVer() ? E.pedidos : []);
