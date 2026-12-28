@@ -2,8 +2,8 @@
    La extensión lee los pedidos en el portal de la prestadora y se los pasa a esta página, que los guarda
    con la sesión del operador. Se ven en la misma tabla de Servicios, primeros, como un paso previo a «Sin asignar»:
    Nuevo → Listo para cargar → (servicio) Sin asignar → Asignado → Arribado → Finalizado.
-   «Cargar» abre Nuevo servicio con los datos puestos. Nunca crea un servicio sola: el operador completa, elige
-   base y guarda; por eso un pedido no es un servicio todavía y no cuenta en Facturación ni en el mapa.
+   «Cargar» abre Nuevo servicio con los datos puestos y sugiere direcciones, tipo y base. Nunca crea un servicio
+   sola: el operador revisa, elige chofer y móvil y guarda; por eso un pedido no es un servicio todavía y no cuenta en Facturación ni en el mapa.
    La fila del pedido se va cuando ya existe el servicio con ese número, que conserva la vía por la que entró. */
 (function (global) {
   'use strict';
@@ -41,9 +41,9 @@
   function observaciones(d) {
     const destino = sitio(d.destino, d.destino_localidad);
     return [
-      d.diagnostico && 'Diagnóstico: ' + d.diagnostico, d.movil && 'Móvil necesario: ' + d.movil, d.color && 'Color: ' + d.color,
+      d.diagnostico && 'Diagnóstico: ' + d.diagnostico, d.movil && 'Móvil necesario: ' + d.movil, d.color && 'Color: ' + d.color, d.anio && 'Modelo: ' + d.anio,
       !destino.calle && destino.localidad && 'Destino informado: ' + destino.localidad,
-      d.peaje && 'Peaje: ' + d.peaje, d.importe && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.observaciones
+      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.referencia_servicio && 'Referencia de servicio: ' + d.referencia_servicio, d.observaciones
     ].filter(Boolean).join('\n');
   }
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
@@ -58,11 +58,71 @@
     poner('operator_notes', observaciones(d));
     return c;
   }
+  /* ── Lo que sugiere el sistema ── */
+
+  const plano = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  /* Localidades del partido de La Plata: Google las nombra a veces por su nombre y a veces «La Plata». */
+  const LA_PLATA = ['la plata', 'villa elvira', 'tolosa', 'los hornos', 'city bell', 'gonnet', 'manuel b gonnet', 'ringuelet', 'san carlos', 'altos de san lorenzo', 'melchor romero', 'lisandro olmos', 'olmos', 'abasto', 'angel etcheverry', 'etcheverry', 'villa elisa', 'jose hernandez', 'gorina', 'joaquin gorina', 'arturo segui'];
+  const calleClave = v => plano(v).replace(/\bdiag(onal)?\b\.?/g, 'diag').split(/[^a-z0-9]+/).filter(x => x && !/^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|presidente|cnel|coronel|bv|blvd|boulevard)$/.test(x));
+  /* Posición de la sugerencia de Google que es, sin duda, la dirección del pedido: misma calle, misma altura y misma
+     localidad, y una sola que cumpla. Si no, -1 y la elige el operador: la dirección define los km y el precio. */
+  function direccionSegura(sit, sugerencias) {
+    const quiero = calleClave(sit.calle), loc = plano(sit.localidad).replace(/[^a-z0-9]+/g, ' ').trim();
+    if (quiero.length < 2 || !/^\d+$/.test(quiero[quiero.length - 1]) || !loc) return -1;
+    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc];
+    const sirven = (sugerencias || []).map((s, i) => {
+      const hay = calleClave(s.mainText || String(s.text || '').split(',')[0]);
+      const igual = quiero.every(x => hay.includes(x)) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x)) && hay[hay.length - 1] === quiero[quiero.length - 1];
+      const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(x => plano(x).replace(/[^a-z0-9]+/g, ' ').trim());
+      return igual && partes.some(x => nombres.includes(x)) ? i : -1;
+    }).filter(i => i >= 0);
+    return sirven.length === 1 ? sirven[0] : -1;
+  }
+  /* Tipo de servicio: SOS no lo nombra. Se deduce de dos datos del pedido y sólo entre los tipos con precio:
+     mismo origen y destino → se resuelve en el lugar; con traslado → según el vehículo. Sin destino no se sugiere. */
+  const SEMIPESADO = /\b(ranger|amarok|hilux|s-?10|frontier|alaskan|l-?200|ram(?! rampage)|f-? ?(100|150|250|350|4000)|sprinter|transit|ducato|jumper|master|daily)\b/i;
+  function tipoSugerido(d, items) {
+    const libres = (items || []).filter(x => x.can_be_primary && x.available && x.has_price), por = re => libres.find(x => re.test(x.name));
+    if (!d.origen || !d.destino || /viajero/i.test(d.diagnostico || '')) return null;
+    const igual = (a, b) => calleClave(a).join(' ') === calleClave(b).join(' ');
+    const mismo = igual(d.origen, d.destino) && igual(sitio('', d.origen_localidad).localidad, sitio('', d.destino_localidad).localidad);
+    const v = String(d.vehiculo || ''), pesado = SEMIPESADO.test(v) || /\bpeugeot\b.*\bboxer\b/i.test(v);
+    const item = mismo ? libres.find(x => x.single_address && /^uml\b/i.test(x.name)) : !v ? null : pesado ? por(/^semipesado\b/i) : por(/^liviano\b/i);
+    return item ? { id: item.concept_id, porque: `${item.name}: ${mismo ? 'el origen y el destino son el mismo lugar' : pesado ? 'es camioneta o utilitario grande' : 'por el vehículo'}` } : null;
+  }
+  const numero = v => (v === '' || v == null ? NaN : Number(v));
+  function baseCercana(bases, lat, lng) {
+    const r = Math.PI / 180, la = numero(lat), lo = numero(lng);
+    const dist = b => { const bl = numero(b.latitude), bo = numero(b.longitude), h = Math.sin((bl - la) * r / 2) ** 2 + Math.cos(la * r) * Math.cos(bl * r) * Math.sin((bo - lo) * r / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
+    const todas = (bases || []).map(b => ({ id: b.base_id, nombre: b.name || b.base_code || 'Base', km: dist(b) }));
+    // Si a una base le falta la ubicación no se puede saber cuál es la más cercana.
+    if (!todas.length || todas.some(b => !Number.isFinite(b.km))) return null;
+    return todas.sort((a, b) => a.km - b.km)[0];
+  }
+  /* Al validarse el origen de un pedido del portal. No pisa una base que haya elegido el operador. */
+  async function origenListo(w) {
+    const a = w && w.portalAuto, d = w && w.data;
+    if (!a || (d.billing_base_id && d.billing_base_id !== a.base)) return;
+    const b = baseCercana(w.context && w.context.bases, d.origin_lat, d.origin_lng);
+    if (!b) return;
+    a.base = b.id; a.baseTexto = `${b.nombre}: la más cercana al origen, a ${Math.round(b.km)} km en línea recta`;
+    if (d.billing_base_id !== b.id) await global.cambiarBaseServicio(b.id);
+  }
+  /* Qué puso el sistema, mientras siga puesto: si el operador lo cambia, deja de decirlo. */
+  function notaAuto(w) {
+    const a = w && w.portalAuto;
+    if (!a) return '';
+    const t = [a.base && a.base === w.data.billing_base_id && a.baseTexto, a.tipo && a.tipo === w.data.primary_concept_id && a.tipoTexto].filter(Boolean);
+    return t.length ? 'Sugerido por AuxiliOS. ' + t.join('. ') + '.' : '';
+  }
+
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
   function estado(p) {
     if (p.gone) return { key: 'fuera', label: `Fuera de ${p.portal}`, nota: 'Puede estar anulado o cerrado' };
     const falta = faltantes(p.data || {});
-    if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: `Abrilo en ${p.portal} para traer los datos` };
+    if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: `Abrí «Servicio Completo» en ${p.portal}` };
+    // El destino y el titular sólo están en «Servicio Completo».
+    if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: 'Falta destino: abrí «Servicio Completo» en SOS' };
     return { key: 'listo', label: 'Listo para cargar', nota: falta.length ? 'Falta ' + falta.join(', ') : '' };
   }
   function espera(p, ahora) {
@@ -202,12 +262,20 @@
     const d = p.data || {}, desde = sitio(d.origen, d.origen_localidad), hasta = sitio(d.destino, d.destino_localidad);
     if (desde.calle) global.osSetServicio('origin', desde.texto);
     if (hasta.calle) global.osSetServicio('destination', hasta.texto);
+    w.portalAuto = {};
+    const tipo = tipoSugerido(d, w.items);
+    if (tipo && !w.data.primary_concept_id) { w.portalAuto.tipo = tipo.id; w.portalAuto.tipoTexto = tipo.porque; await global.seleccionarPrincipalServicio(tipo.id); }
+    if (o.S.wizard !== w) return;
     global.OperatorServiceWorkspaceV2?.hydrate?.();
     global.validarCodigoPrestadoraServicio?.();
-    // Deja abiertas las sugerencias de Google del origen: la dirección la elige el operador, porque define los km y el precio.
-    const campo = document.getElementById('osv4-origin');
-    if (desde.calle && campo) { campo.focus(); campo.dispatchEvent(new Event('input', { bubbles: true })); }
+    const R = global.OperatorServiceWorkspaceReactiveV1;
+    if (!R || !R.autoAddress) return;
+    // El destino va primero: al validar el origen se elige la base y el recorrido se calcula una sola vez.
+    const uno = !!(w.items || []).find(x => x.concept_id === w.data.primary_concept_id && x.single_address);
+    if (hasta.calle && !uno) await R.autoAddress('destination', consulta(hasta, d.destino_provincia), l => direccionSegura(hasta, l), false);
+    if (o.S.wizard === w && desde.calle) await R.autoAddress('origin', consulta(desde, d.origen_provincia), l => direccionSegura(desde, l), true);
   }
+  const consulta = (sit, provincia) => [sit.texto, provincia].filter(Boolean).join(', ').slice(0, 180);
 
   async function descartar(id) {
     const p = E.pedidos.find(x => String(x.order_id) === String(id));
@@ -238,7 +306,7 @@
     setInterval(vuelta, 60000);
   }
 
-  const api = { render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { direccionSegura, tipoSugerido, baseCercana, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

@@ -66,6 +66,54 @@
     return numero ? { numero, datos } : null;
   }
 
+  /* Pantalla «Servicio Completo»: trae titular, destino exacto y referencias. Se lee por el orden de los textos y no
+     por la forma de la tabla. Provincia, Localidad y Calle aparecen dos veces: primero el origen y después el destino;
+     si no son exactamente dos, no se sabe cuál es cuál y no se usan. */
+  const UNICOS = {
+    'titular': 'cliente', 'patente': 'patente', 'marca': 'vehiculo', 'modelo': 'anio', 'color': 'color', 'telefono del cliente': 'telefono',
+    'referencia de localizacion': 'referencia', 'referencia de servicio': 'referencia_servicio', 'diagnostico': 'diagnostico',
+    'movil necesario': 'movil', 'monto a cobrar': 'importe', 'peaje': 'peaje', 'codigo de diagnostico': '', 'kms del traslado': '', 'pais': ''
+  };
+  const DOBLES = { 'provincia': 'provincia', 'localidad': 'localidad', 'calle / altura': '' };
+  const TITULOS = /^(datos del cliente|origen|destino|datos adicionales del servicio|cerrar)$/;
+  function leerCompleto(doc) {
+    const textos = [], cursor = doc.createTreeWalker(doc.body || doc.documentElement, 4);
+    for (let n = cursor.nextNode(); n; n = cursor.nextNode()) {
+      const t = limpio(n.nodeValue), padre = n.parentElement;
+      if (t && padre && !padre.closest('script,style')) textos.push({ t, celda: padre.closest('td,th,div,p,li') });
+    }
+    return completoDeTextos(textos);
+  }
+  /* textos: [{ t, celda }] en el orden de la página. */
+  function completoDeTextos(textos) {
+    const todo = textos.map(x => x.t).join(' ');
+    const numero = (todo.match(/Servicio\s*:\s*(\d{12,16})\s*-\s*Fecha\s*:/i) || [])[1];
+    if (!numero) return null;
+    const etiqueta = t => (/:$/.test(t) && (clave(t) in UNICOS || clave(t) in DOBLES) ? clave(t) : null);
+    const vistos = {};
+    textos.forEach((x, i) => {
+      const k = etiqueta(x.t);
+      if (!k) return;
+      const partes = [];
+      let celda;
+      for (let j = i + 1; j < textos.length; j++) {
+        if (etiqueta(textos[j].t) || TITULOS.test(clave(textos[j].t))) break;
+        if (partes.length && textos[j].celda !== celda) break;
+        celda = textos[j].celda; partes.push(textos[j].t);
+      }
+      (vistos[k] = vistos[k] || []).push(partes.join(' ').slice(0, 500));
+    });
+    if (!vistos.titular || !vistos['calle / altura']) return null;
+    const datos = {};
+    for (const [k, campo] of Object.entries(UNICOS)) if (campo && vistos[k] && vistos[k][0]) datos[campo] = vistos[k][0];
+    for (const [k, campo] of Object.entries(DOBLES)) {
+      if (!vistos[k] || vistos[k].length !== 2) continue;
+      ['origen', 'destino'].forEach((lado, i) => { if (vistos[k][i]) datos[campo ? lado + '_' + campo : lado] = vistos[k][i]; });
+    }
+    datos.completo = 'si';
+    return { numero, datos };
+  }
+
   /* El número de SOS empieza con la fecha (AAAAMMDD) y la grilla trae la hora. */
   function derivadoISO(numero, hora) {
     const f = String(numero).match(/^(\d{4})(\d{2})(\d{2})/), h = String(hora || '').match(/^(\d{1,2}):(\d{2})$/);
@@ -81,7 +129,7 @@
     return r;
   }
 
-  const api = { leerGrilla, leerDetalle, derivadoISO, unir };
+  const api = { leerGrilla, leerDetalle, leerCompleto, completoDeTextos, derivadoISO, unir };
   global.AuxSosParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

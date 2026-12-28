@@ -24,7 +24,7 @@
   }
 
   async function leerPagina() {
-    const d = P.leerDetalle(document);
+    const d = P.leerCompleto(document) || P.leerDetalle(document);
     if (d) await anotar([d]);
   }
 
@@ -50,11 +50,14 @@
   /* De a una: la lista y el detalle escriben el mismo pedido y no tienen que pisarse. */
   let cola = Promise.resolve();
   const tarea = fn => { cola = cola.then(() => viva() ? fn() : null).catch(() => {}); };
-  tarea(leerPagina); tarea(leerLista); tarea(limpiar);
+  tarea(leerPagina);
+  /* «Servicio Completo» se abre aparte: ahí sólo se lee lo que muestra. La lista la pide una sola ventana. */
+  const principal = window.top === window && !P.leerCompleto(document);
+  if (principal) { tarea(leerLista); tarea(limpiar); }
 
   /* El portal cambia el detalle sin recargar la página. */
   let espera = 0;
   const ojo = new MutationObserver(() => { clearTimeout(espera); espera = setTimeout(() => tarea(leerPagina), 500); });
   ojo.observe(document.body, { childList: true, subtree: true, characterData: true });
-  const reloj = setInterval(() => { if (!viva()) { ojo.disconnect(); return clearInterval(reloj); } tarea(leerLista); }, CADA);
+  const reloj = setInterval(() => { if (!viva()) { ojo.disconnect(); return clearInterval(reloj); } if (principal) tarea(leerLista); }, CADA);
 })();

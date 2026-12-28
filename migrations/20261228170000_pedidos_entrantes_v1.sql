@@ -43,9 +43,9 @@ begin
 
   for o in select value from jsonb_array_elements(coalesce(p_orders,'[]'::jsonb)) loop
     -- Sólo los datos conocidos, como texto corto y sin vacíos.
-    select coalesce(jsonb_object_agg(e.key,left(btrim(e.value),300)),'{}'::jsonb) into v_data
+    select coalesce(jsonb_object_agg(e.key,left(btrim(e.value),500)),'{}'::jsonb) into v_data
       from jsonb_each_text(case when jsonb_typeof(o->'datos')='object' then o->'datos' else '{}'::jsonb end) e
-     where btrim(coalesce(e.value,''))<>'' and e.key in ('patente','vehiculo','color','origen','origen_localidad','destino','destino_localidad','telefono','cliente','diagnostico','movil','importe','peaje','observaciones','zona','prioridad','programado');
+     where btrim(coalesce(e.value,''))<>'' and e.key in ('patente','vehiculo','color','origen','origen_localidad','destino','destino_localidad','telefono','cliente','diagnostico','movil','importe','peaje','observaciones','zona','prioridad','programado','origen_provincia','destino_provincia','anio','referencia','referencia_servicio','completo');
     insert into public.inbound_service_orders as t(portal,order_number,derived_at,data,created_by)
     values(o->>'portal',o->>'numero',(o->>'derivado')::timestamptz,v_data,auth.uid())
     on conflict(portal,order_number) do update set data=t.data||excluded.data,derived_at=coalesce(excluded.derived_at,t.derived_at),updated_at=now();

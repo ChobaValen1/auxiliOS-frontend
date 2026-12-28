@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lee los pedidos del portal de la prestadora que ya tenés abierto y los deja en Pedidos entrantes de AuxiliOS. No acepta, asigna ni modifica nada en el portal.",
   "permissions": ["storage"],
   "icons": { "192": "icon-192.png" },
@@ -9,6 +9,8 @@
     {
       "matches": ["https://traficoweb.redsos.com.ar/*"],
       "js": ["sos-parser.js", "sos-portal.js"],
+      "all_frames": true,
+      "match_about_blank": true,
       "run_at": "document_idle"
     },
     {

@@ -42,6 +42,32 @@ test('la extensión sólo entra a SOS y a AuxiliOS, y no hace clics ni envía fo
   assert.doesNotMatch(read('extension-pedidos/sos-portal.js')+read('extension-pedidos/sos-parser.js'),/\.click\(|\.submit\(|__doPostBack|method:/);
 });
 
+const COMPLETO=[['SERVICIO: 20261227301381','h'],['- FECHA: 27/12/2026','h'],['Datos del cliente','t1'],['Titular:','a'],['PRUEBA ANA','b'],['Patente:','c'],['ABC1XXX','d'],['Marca:','e'],['PEUGEOT 207 COMPACT','f'],['Modelo:','g'],['2013','g2'],['Color:','i'],['Teléfono del cliente:','k'],['2215550101','l'],
+ ['Origen','m'],['Destino','n'],['Provincia:','o'],['BUENOS AIRES','p'],['Provincia:','q'],['BUENOS AIRES','r'],['Localidad:','s'],['LA PAZ','t'],['Localidad:','u'],['VILLA ELVIRA','v'],['Calle / Altura:','w'],['ÁREA DE SERVICIOS 10','x'],['Calle / Altura:','y'],['CALLE 10 2330','z'],
+ ['Referencia de Localización:','a1'],['Referencia de Origen REFERENCIA: en la estación','a2'],['Referencia de Destino REFERENCIA: entre 79 y 80','a2'],['Referencia de Servicio:','a3'],['Datos adicionales del servicio','a4'],['Diagnóstico:','a5'],['GRUA','a6'],['Peaje:','a7'],['Sin cargo.','a8'],['Otro texto','a9']].map(([t,celda])=>({t,celda}));
+test('«Servicio Completo»: titular, destino exacto y referencias, sin mezclar origen y destino',()=>{
+  const r=Sos.completoDeTextos(COMPLETO),d=r.datos;assert.equal(r.numero,'20261227301381');
+  assert.deepEqual([d.cliente,d.origen,d.origen_localidad,d.destino,d.destino_localidad,d.destino_provincia,d.anio,d.peaje],['PRUEBA ANA','ÁREA DE SERVICIOS 10','LA PAZ','CALLE 10 2330','VILLA ELVIRA','BUENOS AIRES','2013','Sin cargo.']);
+  assert.match(d.referencia,/estación.*entre 79 y 80$/);assert.equal('color' in d,false);assert.equal('referencia_servicio' in d,false);
+  const uno=Sos.completoDeTextos(COMPLETO.filter(x=>!['y','z'].includes(x.celda))).datos;assert.equal('origen' in uno||'destino' in uno,false,'con una sola calle no se adivina de quién es');
+  assert.equal(Sos.completoDeTextos([{t:'Servicio: 20261227301381',celda:'a'}]),null);
+});
+test('la dirección se pone sola únicamente si es la misma y hay una sola',()=>{
+  const s=(mainText,secondaryText)=>({mainText,secondaryText}),d={calle:'CALLE 10 2330',localidad:'VILLA ELVIRA'},LP='La Plata, Provincia de Buenos Aires, Argentina';
+  assert.equal(P.direccionSegura(d,[s('C. 10 2330','Berisso, Provincia de Buenos Aires'),s('C. 10 2330',LP)]),1);
+  for(const l of [[s('C. 10 233',LP)],[s('Diag. 10 2330',LP)],[s('C. 10 bis 2330',LP)],[s('C. 110 2330',LP)],[s('C. 10',LP)],[s('C. 10 2330',LP),s('Calle 10 2330','Villa Elvira')],[]])assert.equal(P.direccionSegura(d,l),-1,JSON.stringify(l));
+  assert.equal(P.direccionSegura({calle:'ÁREA DE SERVICIOS 10',localidad:'LA PAZ'},[s('Área de Servicio','La Paz, Entre Ríos')]),-1);
+  assert.equal(P.direccionSegura({calle:'AV SAN MARTIN 632',localidad:'BERNAL'},[s('Av. Gral. San Martín 632','Bernal, Provincia de Buenos Aires')]),0);
+});
+test('tipo de servicio y base sugeridos',()=>{
+  const it=(name,x={})=>({concept_id:name,name,can_be_primary:true,available:true,has_price:true,...x}),I=[it('Liviano'),it('Semipesado'),it('UML',{single_address:true})];
+  const d={vehiculo:'FORD RANGER 3.2',origen:'CALLE 1 20',origen_localidad:'LA PLATA · PC1',destino:'CALLE 2 30',destino_localidad:'LA PLATA'},t=x=>P.tipoSugerido({...d,...x},I)?.id;
+  assert.deepEqual([t({}),t({vehiculo:'FIAT CRONOS'}),t({destino:'Calle 1 20'}),t({vehiculo:'BAJAJ BOXER 150'}),t({vehiculo:'PEUGEOT BOXER 1.9'})],['Semipesado','Liviano','UML','Liviano','Semipesado']);
+  assert.deepEqual([t({destino:''}),t({diagnostico:'ASISTENCIA AL VIAJERO'}),t({vehiculo:''}),P.tipoSugerido(d,[it('Semipesado',{has_price:false})])],[undefined,undefined,undefined,null]);
+  const B=[{base_id:'e',name:'Etcheverry',latitude:'-35.0745',longitude:'-58.0816'},{base_id:'l',name:'La Plata',latitude:'-34.9383',longitude:'-57.973'}];
+  assert.equal(P.baseCercana(B,-34.92,-57.95).id,'l');assert.equal(P.baseCercana(B,'',''),null);assert.equal(P.baseCercana([...B,{base_id:'x',latitude:null,longitude:null}],-34.92,-57.95),null);
+});
+
 const SETUP=`create role anon;create role authenticated;create schema auth;create schema app_private;
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('t.uid',true),'')::uuid$$;
 create function app_private.current_auxilios_role() returns text language sql as $$select current_setting('t.role',true)$$;
@@ -85,7 +111,7 @@ test('SQL: la vía de cada servicio sale del pedido o del ingreso del chofer',as
 test('estado y espera del pedido dicen qué hacer',()=>{
   const ahora=Date.parse('2026-12-28T16:00:00Z'),a=min=>({portal:'SOS',derived_at:new Date(ahora-min*60000).toISOString(),data:{}});
   assert.equal(P.estado(a(1)).label,'Nuevo');
-  assert.deepEqual([P.estado({...a(1),data:SOS}).label,P.estado({...a(1),data:SOS}).nota],['Listo para cargar','Falta patente completa, dirección de destino']);
+  assert.deepEqual([P.estado({...a(1),data:SOS}).label,P.estado({...a(1),data:SOS}).nota],['Listo para cargar','Falta destino: abrí «Servicio Completo» en SOS']);
   assert.equal(P.estado({...a(1),data:SOS,gone:true}).label,'Fuera de SOS');
   assert.deepEqual([0,14,15,30].map(m=>P.espera(a(m),ahora).nivel),['info','info','warn','danger']);
   assert.equal(P.espera(a(42),ahora).texto,'Espera 42 min');
