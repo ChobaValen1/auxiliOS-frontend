@@ -968,8 +968,9 @@ async function cargarRemitos(opts = {}) {
       query = query.range(start, end);
       const { data, error, count } = await query;
       if (error) throw new Error(error.message || 'Error Supabase remitos');
-      const remitos=await _rmxEnriquecerServicios((data||[]).map(_mapRemitoRow));
-      await window.AuxiliosHistoryTolls?.enrichRemitos?.(remitos,_db);
+      const remitos=(data||[]).map(_mapRemitoRow);
+      // Completan datos distintos de la misma fila: se piden a la vez.
+      await Promise.all([_rmxEnriquecerServicios(remitos),window.AuxiliosHistoryTolls?.enrichRemitos?.(remitos,_db)]);
       return {remitos,total:count??0};
     };
 

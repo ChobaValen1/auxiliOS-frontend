@@ -1,6 +1,10 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v791-mas-rapido';
+const CACHE_NAME='auxilios-v792-mas-rapido';
+// Tiene que ser igual a AUXILIOS_BUILD_ID (config.js): es la versión con la que la app pide sus archivos.
+const BUILD_ID='mas-rapido-v792-20261228';
+const REVISAR_CADA_MS=10*60*1000;
+const conVersion=ruta=>/\.(js|css)$/.test(ruta)?ruta+'?v='+BUILD_ID:ruta;
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -43,7 +47,7 @@ const PRECACHE_ASSETS=[
 
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE_NAME)
-    .then(cache=>cache.addAll(PRECACHE_ASSETS))
+    .then(cache=>cache.addAll(PRECACHE_ASSETS.map(conVersion)))
     .then(()=>self.skipWaiting())
 ));
 
@@ -84,10 +88,28 @@ self.addEventListener('fetch',event=>{
     return;
   }
 
-  // Config y módulos visuales usan red primero para reflejar el commit actual.
+  const esModulo=url.pathname.endsWith('.js')||url.pathname.endsWith('.css');
+
+  // Un archivo pedido con su versión no cambia hasta la próxima: sale de lo guardado, sin esperar a la red.
+  // Si la copia tiene más de 10 minutos se revisa por detrás, así una corrección sin cambio de versión llega en la carga siguiente.
+  if(esModulo&&url.searchParams.has('v')){
+    event.respondWith(caches.open(CACHE_NAME).then(async cache=>{
+      const guardado=await cache.match(event.request);
+      const traer=()=>fetch(event.request).then(response=>{
+        if(response?.status===200)return cache.put(event.request,response.clone()).then(()=>response,()=>response);
+        return response;
+      });
+      if(!guardado)return traer().catch(async()=>await caches.match(event.request,{ignoreSearch:true})||Response.error());
+      if(!(Date.now()-Date.parse(guardado.headers.get('date'))<REVISAR_CADA_MS))event.waitUntil(traer().catch(()=>{}));
+      return guardado;
+    }));
+    return;
+  }
+
+  // Config y los módulos sin versión usan red primero para reflejar el commit actual.
   if(
     url.pathname==='/config.js'||
-    ((url.pathname.endsWith('.js')||url.pathname.endsWith('.css'))&&url.origin===self.location.origin)
+    esModulo
   ){
     event.respondWith(
       fetch(event.request)
@@ -98,7 +120,7 @@ self.addEventListener('fetch',event=>{
           }
           return response;
         })
-        .catch(()=>caches.match(event.request))
+        .catch(()=>caches.match(event.request,{ignoreSearch:true}))
     );
     return;
   }

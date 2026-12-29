@@ -86,7 +86,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'mas-rapido-v791-20261228';
+window.AUXILIOS_BUILD_ID = 'mas-rapido-v792-20261228';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -296,7 +296,22 @@ async function loadSecondaryAuxiliosModules() {
   ]);
 }
 
+// Los módulos del arranque se ejecutan en orden, uno detrás de otro. Sin esto también se bajaban de a uno
+// (unos 40 viajes seguidos). Se piden todos juntos apenas se lee este archivo y después se ejecutan en el mismo orden.
+// La lista sale de la propia función para que nunca quede desactualizada.
+function preloadCriticalAuxiliosModules() {
+  for (const [, tipo, id, ruta] of String(loadCriticalAuxiliosModules).matchAll(/loadAuxilios(Module|Style)\('([^']+)', '([^']+)'\)/g)) {
+    if (document.getElementById(id)) continue;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = tipo === 'Module' ? 'script' : 'style';
+    link.href = versionedAuxiliosAsset(ruta);
+    document.head.appendChild(link);
+  }
+}
+
 setNavigationBooting(true);
+preloadCriticalAuxiliosModules();
 
 window.addEventListener('DOMContentLoaded', async () => {
   try {
