@@ -1,4 +1,4 @@
-/* AuxiliOS · Mesa de Servicios activos: pestañas, tabla de siete columnas y panel de remitos sin servicio.
+/* AuxiliOS · Mesa de Servicios activos: pestañas, tabla de ocho columnas y panel de remitos sin servicio.
    La tabla activa usa .sv-table y no .os-table: así no arrastra los anchos y desplazamientos del Historial.
    Colores: ámbar = le toca al operador, rojo = urgente, azul = en curso, gris = informa. */
 
@@ -59,8 +59,10 @@
 #screen-operaciones .sv-lugar > i { flex: 0 0 7px; width: 7px; height: 7px; margin-right: 9px; border: 1.5px solid var(--ax-text-3); border-radius: 50%; box-sizing: border-box; }
 #screen-operaciones .sv-lugar.is-destino > i { border-color: var(--ax-text-2); background: var(--ax-text-2); }
 #screen-operaciones .sv-lugar.is-origen + .sv-lugar.is-destino::before { content: ""; position: absolute; left: 3px; top: -5px; width: 1px; height: 10px; background: var(--ax-border-strong); }
-#screen-operaciones :is(.sv-fecha, td.col-type) .sv-l { font-variant-numeric: tabular-nums; }
+#screen-operaciones :is(.sv-fecha, .sv-vence, td.col-type) .sv-l { font-variant-numeric: tabular-nums; }
 #screen-operaciones .sv-lugar + .sv-l { padding-left: 16px; }
+#screen-operaciones .sv-vence.is-warn b { color: var(--ax-warn); }
+#screen-operaciones .sv-vence.is-danger b { color: var(--ax-danger); }
 #screen-operaciones .sv-calle { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #screen-operaciones .sv-calle.sv-nada { font-weight: var(--ax-fw-regular); }
 #screen-operaciones .sv-localidad { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 6px; overflow: hidden; color: var(--ax-text-3); text-overflow: ellipsis; white-space: nowrap; }
@@ -104,13 +106,14 @@
   #screen-operaciones .sv-table { table-layout: fixed; }
   #screen-operaciones .os-table-wrap:has(> .sv-table) { overflow-x: hidden; }
   #screen-operaciones .sv-table th { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 40px; padding: 0 10px; border-bottom: 1px solid var(--ax-border-strong); background: var(--ax-surface); color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); text-align: left; white-space: nowrap; }
-  #screen-operaciones .sv-table th.col-code { width: 13.5%; }
-  #screen-operaciones .sv-table th.col-when { width: 8.5%; }
-  #screen-operaciones .sv-table th.col-type { width: 9.5%; }
-  #screen-operaciones .sv-table th.col-route { width: 23%; }
-  #screen-operaciones .sv-table th.col-client { width: 12.5%; }
-  #screen-operaciones .sv-table th.col-crew { width: 14.5%; }
-  #screen-operaciones .sv-table th.col-status { width: 18.5%; }
+  #screen-operaciones .sv-table th.col-code { width: 12.5%; }
+  #screen-operaciones .sv-table th.col-when { width: 7.5%; }
+  #screen-operaciones .sv-table th.col-due { width: 9.5%; }
+  #screen-operaciones .sv-table th.col-type { width: 9%; }
+  #screen-operaciones .sv-table th.col-route { width: 19%; }
+  #screen-operaciones .sv-table th.col-client { width: 11.5%; }
+  #screen-operaciones .sv-table th.col-crew { width: 13%; }
+  #screen-operaciones .sv-table th.col-status { width: 18%; }
   #screen-operaciones .sv-table td { box-sizing: border-box; height: 64px; padding: 0 10px; border-bottom: 1px solid var(--ax-border); vertical-align: middle; }
   #screen-operaciones .sv-table :is(th, td):first-child { padding-left: 16px; }
   #screen-operaciones .sv-table td:last-child { padding-right: 12px; }
@@ -140,6 +143,8 @@
   #screen-operaciones .sv-table td { min-width: 0; padding: 0; border: 0; }
   #screen-operaciones .sv-table td.col-route, #screen-operaciones .sv-table .pe-pedido td.col-status { grid-column: 1 / -1; }
   #screen-operaciones .sv-table tr:not(.pe-pedido) td.col-status { order: -1; }
+  #screen-operaciones .sv-table td.col-type { grid-column: 1 / -1; }
+  #screen-operaciones .sv-table td.col-type .sv-celda { display: flex; gap: 8px; min-height: 0; }
   #screen-operaciones .sv-table td.col-code { order: -2; }
   #screen-operaciones .sv-table .sv-asignar { height: var(--ax-h-lg); }
   #screen-operaciones .sv-cargar { flex: 1; height: 44px; }

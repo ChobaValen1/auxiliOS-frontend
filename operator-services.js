@@ -333,6 +333,7 @@ const sortCrew=(s,kind)=>{if(s.logistics_type==='third_party')return s.outsource
 const SORT_FIELDS={
   priority:{label:'Prioridad',type:'number',words:{asc:'lo urgente primero',desc:'lo urgente al final'},get:s=>window.AuxServiciosVista?.prioridad(s)},
   date:{label:'Fecha',type:'date',get:s=>s.scheduled_for},
+  due:{label:'Vencimiento',type:'number',words:{asc:'lo que vence antes primero',desc:'lo que vence después primero'},get:s=>window.AuxServiciosVista?.relojDe(s)||null},
   code:{label:'Código',type:'text',get:s=>s.service_order_number||s.service_number},
   arrival:{label:'Arribo',type:'date',get:s=>s.arrived_at||s.estimated_arrival_at},
   finish:{label:'Fin',type:'date',get:s=>s.completed_at||s.estimated_finish_at},
@@ -515,7 +516,7 @@ function paintBody(body,html){if(body.__html===html&&body.firstElementChild&&bod
 function renderServices(){
   if(!canRead())return;
   renderFilterBar();window.AuxPedidosEntrantes?.render();window.AuxCargaAutomatica?.render();window.AuxRemitosSinServicio?.boton();pickInitialTab();renderTabs();renderTableHeader();void window.AuxEngancheClip?.warm?.(S.services.map(x=>x.service_id));
-  const all=sortServices(filtered()),inbound=inboundOrders(),mesa=view()?.mezclar(all,inbound,sorter()?.state.key==='priority')||null,body=document.getElementById('os-table-body'),empty=document.getElementById('os-empty');if(!body||!empty)return;
+  const all=sortServices(filtered()),inbound=inboundOrders(),mesa=view()?.mezclar(all,inbound,sorter()?.state.key==='priority',sorter()?.state.key==='due'?sorter().state.dir:'')||null,body=document.getElementById('os-table-body'),empty=document.getElementById('os-empty');if(!body||!empty)return;
   let rows=all;if(S.view==='history'){const key=historyPageKey();if(S.historyPageKey!==key){S.historyPageKey=key;S.historyPage=1;}const pages=Math.max(1,Math.ceil(all.length/HISTORY_PAGE_SIZE));S.historyPage=Math.min(Math.max(1,S.historyPage||1),pages);rows=all.slice((S.historyPage-1)*HISTORY_PAGE_SIZE,S.historyPage*HISTORY_PAGE_SIZE);}
   S.visibleRows=rows;S.historyIds=S.view==='history'?all.map(x=>String(x.service_id)):[];S.detailIds=(mesa||[]).map(x=>x.pedido?'pedido:'+x.pedido.order_id:String(x.servicio.service_id));
   renderPager(all.length);closeRowMenu();paintBody(body,mesa?view().filas(mesa):rows.map(row).join(''));empty.hidden=all.length+inbound.length>0;renderServiceResults(all.length+inbound.length,rows.length+inbound.length);renderSortMobile();renderHistoryStats(all);document.getElementById('screen-operaciones')?.classList.toggle('os-is-history',S.view==='history');if(S.view==='history')void loadPageTolls(rows);window.AuxiliosHistoryDetail?.refresh();

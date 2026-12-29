@@ -1,5 +1,5 @@
 /* Servicios activos · qué se ve en la mesa del operador: cinco pestañas por intención, orden por prioridad
-   operativa y una tabla de siete columnas que entra sin desplazarse de costado desde 1280 px.
+   operativa y una tabla de ocho columnas que entra sin desplazarse de costado desde 1280 px.
    Servicios y pedidos de los portales comparten tabla. Los datos y las reglas de negocio vienen de
    operator-services.js y pedidos-entrantes-v1.js; acá sólo se decide qué mostrar y en qué orden. */
 (function (global) {
@@ -56,27 +56,48 @@
     return contar(servicios, pedidos).map(({ key, label, n }) => `<button type="button" data-os-tab="${key}" class="${activa === key ? 'active' : ''}${n && key === 'attention' ? ' warning' : ''}"${activa === key ? ' aria-current="true"' : ''} onclick="filtrarEstadoServicios('${key}')"><span>${label}</span><b>${n}</b></button>`).join('');
   }
 
+  /* ── Vencimiento ── */
+
+  const MIN = 60000, POR_VENCER = 15; // minutos: desde acá va en ámbar
+  /* Hasta cuándo hay para llegar, en milisegundos. NaN = no se sabe. Servicio: la hora en que lo asignaron más la demora otorgada.
+     Pedido: la hora prometida que informa el portal. */
+  function venceEn(s) {
+    const demora = O().num(s.granted_delay_minutes);
+    return Date.parse(s.estimated_arrival_at) || (demora > 0 ? Date.parse(s.scheduled_for) + demora * MIN : NaN);
+  }
+  /* Sólo mientras el reloj corre: sin arribar y sin nada para revisar. */
+  const relojDe = s => (['pending', 'assigned'].includes(clave(s)) && !porRevisar(s) ? venceEn(s) : NaN);
+  const vencePedido = p => Date.parse((p.data || {}).prometida);
+  const tramo = m => (m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} días`);
+  /* Lo que falta, o cuánto se pasó. Se cuenta en minutos enteros: «0 min» es el último minuto. */
+  function restante(t) {
+    const m = Math.floor((t - Date.now()) / MIN);
+    return m < 0 ? { nivel: 'danger', texto: `${tramo(Math.max(1, Math.floor((Date.now() - t) / MIN)))} tarde`, pie: 'Venció ' } : { nivel: m <= POR_VENCER ? 'warn' : 'info', texto: tramo(m), pie: 'Vence ' };
+  }
+
   /* ── Orden por prioridad ── */
 
   const PASO = 1e13; // más grande que cualquier fecha en milisegundos: primero manda el grupo, después la antigüedad
   const cuando = v => { const t = Date.parse(v); return Number.isFinite(t) ? t : PASO - 1; };
   function prioridad(s) {
     const g = porRevisar(s) ? 6 : O().isProgrammedService(s) ? 7 : sinEquipo(s) ? 1 : atrasado(s) || falta(s).length ? 2 : clave(s) === 'at_origin' ? 4 : 5;
-    return g * PASO + cuando(g === 4 ? s.arrived_at || s.scheduled_for : s.scheduled_for);
+    return g * PASO + (g === 4 ? cuando(s.arrived_at || s.scheduled_for) : venceEn(s) || cuando(s.scheduled_for));
   }
   function prioridadPedido(p) {
-    return (!enMarcha(p) ? 8 : pedidoUrgente(p) ? 0 : 3) * PASO + cuando(p.derived_at || p.first_seen_at);
+    return (!enMarcha(p) ? 8 : pedidoUrgente(p) ? 0 : 3) * PASO + (vencePedido(p) || cuando(p.derived_at || p.first_seen_at));
   }
   /* Por defecto se mezclan por prioridad; si se ordena por una columna, los pedidos van primero. */
-  function mezclar(servicios, pedidos, porPrioridad) {
+  function mezclar(servicios, pedidos, porPrioridad, porVence) {
     const s = servicios.map(x => ({ servicio: x })), p = pedidos.map(x => ({ pedido: x, orden: prioridadPedido(x) })).sort((a, b) => a.orden - b.orden);
+    // Por vencimiento también se mezclan: el que vence antes va primero, sea pedido o servicio. Los que no tienen reloj, al final.
+    if (porVence) { const signo = porVence === 'desc' ? -1 : 1, t = x => (x.pedido ? (enMarcha(x.pedido) && P().enPortal(x.pedido.data || {}) !== 'llegada' ? vencePedido(x.pedido) : NaN) : relojDe(x.servicio)); return [...p, ...s].map((x, i) => ({ x, i, t: t(x) })).sort((a, b) => (Number.isFinite(b.t) - Number.isFinite(a.t)) || (Number.isFinite(a.t) ? signo * (a.t - b.t) : 0) || a.i - b.i).map(e => e.x); }
     if (!porPrioridad) return [...p, ...s];
     return [...p, ...s.map(x => ({ ...x, orden: prioridad(x.servicio) }))].sort((a, b) => a.orden - b.orden);
   }
 
   /* ── Tabla ── */
 
-  const COLUMNAS = [['code', 'Servicio', 'code'], ['when', 'Fecha', 'date'], ['type', 'Tipo', 'type'], ['route', 'Recorrido', 'km'], ['client', 'Vehículo', 'client'], ['crew', 'Asignación', 'driver'], ['status', 'Estado', 'status']];
+  const COLUMNAS = [['code', 'Servicio', 'code'], ['when', 'Fecha', 'date'], ['due', 'Vence', 'due'], ['type', 'Tipo', 'type'], ['route', 'Recorrido', 'km'], ['client', 'Vehículo', 'client'], ['crew', 'Asignación', 'driver'], ['status', 'Estado', 'status']];
   const encabezado = orden => COLUMNAS.map(([k, label, campo]) => (campo && orden ? orden.th(campo, label, { className: 'col-' + k }) : `<th class="col-${k}">${label}</th>`)).join('');
   const camposOrden = () => ['priority', ...COLUMNAS.map(c => c[2]).filter(Boolean)];
 
@@ -103,6 +124,15 @@
     const o = O(), dia = o.fmtDay(v), de = d => o.fmtDay(new Date(Date.now() + d * 864e5).toISOString()), cerca = dia === de(0) ? 'Hoy' : dia === de(-1) ? 'Ayer' : dia === de(1) ? 'Mañana' : '';
     return `<div class="sv-celda sv-fecha" title="${esc(`${dia} ${o.fmtTime(v)}`)}"><b class="sv-l">${esc(o.fmtTime(v))}</b><span class="sv-l is-2">${esc([cerca, dia.slice(0, 5)].filter(Boolean).join(' '))}</span></div>`;
   }
+  // Cerca de ahora alcanza con la hora, aunque haya pasado la medianoche.
+  const deHoy = t => { const iso = new Date(t).toISOString(); return Math.abs(t - Date.now()) < 12 * 60 * MIN ? O().fmtTime(iso) : momento(iso); };
+  /* Cuenta regresiva arriba y la hora exacta abajo. Cuando el móvil llegó, el reloj se detiene y queda a qué hora llegó. */
+  function celdaVence(t, llego) {
+    if (llego) return `<div class="sv-celda sv-vence"><span class="sv-l is-2">${esc('Llegó ' + llego)}</span>${t ? `<span class="sv-l is-3">${esc('Vencía ' + deHoy(t))}</span>` : ''}</div>`;
+    if (!Number.isFinite(t)) return '<span class="sv-nada" title="No tiene demora cargada: no se sabe cuándo vence">Sin definir</span>';
+    const x = restante(t), hora = x.pie + deHoy(t);
+    return `<div class="sv-celda sv-vence is-${x.nivel}" title="${esc(hora)}"><b class="sv-l">${esc(x.texto)}</b><span class="sv-l is-2">${esc(hora)}</span></div>`;
+  }
   const vehiculo = (patente, modelo) => `<div class="sv-celda"><b class="sv-patente">${esc(String(patente || 'Sin patente').toUpperCase() === 'SIN PATENTE' ? 'Sin patente' : String(patente).toUpperCase())}</b>${linea(titulo(modelo) || 'Sin marca ni modelo', 'is-2')}</div>`;
   const tiempo = (nivel, icono, texto, title) => (texto ? `<small class="os-alert-time is-${nivel}" title="${esc(title || texto)}">${ico(icono)}<span>${esc(texto)}</span></small>` : '');
   const fila = (atributo, clases, celdas) => `<tr ${atributo} class="${clases.filter(Boolean).join(' ')}" tabindex="0">${COLUMNAS.map(([k, label]) => `<td class="col-${k}" data-label="${label}">${celdas[k]}</td>`).join('')}</tr>`;
@@ -117,9 +147,10 @@
     const meta = o.statusMeta[clave(s)] || o.statusMeta.pending;
     if (porRevisar(s)) return { tono: meta.tone, texto: meta.label, pie: tiempo('warn', 'file-check', o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Remito para revisar' : 'Documento observado') };
     const a = o.serviceAlert(s), cola = o.queueInfo(s);
-    if (a && a.text !== 'Arribado') return { tono: meta.tone, texto: meta.label, pie: tiempo(a.level, a.kind === 'arrived' ? 'clock' : 'triangle-alert', a.kind === 'late' ? a.text.replace(/^Atrasado (.*)$/, '$1 tarde') : a.text, a.title) };
+    // Lo que ya dice «Vence» no se repite en Estado.
+    if (a && a.text !== 'Arribado' && !(a.kind !== 'arrived' && Number.isFinite(venceEn(s)))) return { tono: meta.tone, texto: meta.label, pie: tiempo(a.level, a.kind === 'arrived' ? 'clock' : 'triangle-alert', a.kind === 'late' ? a.text.replace(/^Atrasado (.*)$/, '$1 tarde') : a.text, a.title) };
     if (cola && !cola.started) return { tono: meta.tone, texto: meta.label, pie: tiempo('info', 'list-checks', `En cola, ${cola.pos}.º${cola.next ? ' y sigue' : ''}`) };
-    return { tono: meta.tone, texto: meta.label, pie: clave(s) === 'assigned' && s.estimated_arrival_at ? tiempo('info', 'clock', 'Llega ' + momento(s.estimated_arrival_at), 'Llegada estimada al origen') : '' };
+    return { tono: meta.tone, texto: meta.label, pie: '' };
   }
   function asignacion(s) {
     const o = O(), base = titulo(s.billing_base_name), dudosa = falta(s).includes('base'), marca = dudosa ? ' class="is-falta" title="Base sugerida: confirmala"' : '';
@@ -149,12 +180,14 @@
     return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span>${O().isDriverActivated(s) || O().isProgrammedService(s) ? '' : O().remitoChip(s)}${O().serviceActionsCell(s)}</span>${pie || plata ? `<div class="sv-pie">${pie}${plata}</div>` : ''}`;
   }
   function filaServicio(s) {
-    const o = O(), alerta = porRevisar(s) ? null : o.serviceAlert(s), e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
+    const o = O(), aviso = porRevisar(s) ? null : o.serviceAlert(s), vence = venceEn(s), llego = clave(s) === 'at_origin' && s.arrived_at, e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
+    const corre = Number.isFinite(relojDe(s)), alerta = corre ? { level: restante(vence).nivel } : aviso;
     const km = o.serviceKm(s), tipo = s.concept_name || (o.concept(s.primary_concept_id) || {}).name || '', via = P() && P().viaDe && P().viaDe(s);
     const empresa = s.company_name || (o.company(s.company_id) || {}).trade_name || '';
     return fila(`data-service-id="${esc(s.service_id)}"`, [porRevisar(s) && 'is-revisar', alerta && `is-${alerta.level}`], {
       code: `<div class="sv-celda"><b class="os-service-code" title="${esc(numero(s))}">${esc(numero(s))}</b>${linea(via && via !== 'MANUAL' ? P().viaTexto(via) : empresa, 'is-2', junto(empresa, via && P().viaTexto(via)))}</div>`,
       when: celdaFecha(s.scheduled_for),
+      due: corre || llego ? celdaVence(vence, llego && deHoy(Date.parse(llego))) : porRevisar(s) || !['pending', 'assigned'].includes(clave(s)) ? NADA : celdaVence(NaN),
       type: celdaTipo(tipo, km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : '', dudas),
       route: recorrido(lugar('origen', limpio(desde.address), limpio(desde.locality), limpio(desde.raw), dudas.includes('origen')), (!limpio(hasta.raw) || hasta.raw === desde.raw) && /^uml\b/i.test(tipo) ? SIN_TRASLADO : lugar('destino', limpio(hasta.address), limpio(hasta.locality), limpio(hasta.raw), dudas.includes('destino'))),
       client: vehiculo(o.svcFirst(s.vehicle_plate, s.remito_vehicle_plate), o.svcFirst(s.vehicle_make_model, s.remito_vehicle_make_model)),
@@ -177,7 +210,7 @@
   }
   /* Pedido del portal: misma fila, con lo que el portal dice. */
   function filaPedido(p) {
-    const A = P(), o = O(), d = p.data || {}, e = A.estado(p), t = A.reloj(p, A.E.ahora), urgente = pedidoUrgente(p), llego = p.derived_at || p.first_seen_at;
+    const A = P(), o = O(), d = p.data || {}, e = A.estado(p), fase = A.enPortal(d), vence = vencePedido(p), corre = Number.isFinite(vence) && fase !== 'llegada', r0 = A.reloj(p, A.E.ahora), t = corre && fase === 'asignado' ? { nivel: 'info', texto: `Asignado en ${A.nombrePortal(p.portal)}` } : r0, urgente = pedidoUrgente(p), llego = p.derived_at || p.first_seen_at;
     const desde = A.sitio(d.origen, d.origen_localidad), hasta = A.sitio(d.destino, d.destino_localidad), tipo = A.tipoSegunPortal(d);
     const enLugar = tipo.nombre === 'UML', pide = d.movil ? titulo(d.movil) : '';
     // Un solo renglón debajo del estado: lo urgente gana; si no, lo que hay que hacer. Todo junto está en el detalle.
@@ -186,6 +219,8 @@
     return fila(`data-inbound-id="${esc(p.order_id)}"`, ['pe-pedido', paraCargar && 'is-cargar', enMarcha(p) && (urgente ? 'is-danger' : 'is-warn')], {
       code: `<div class="sv-celda"><b class="os-service-code" title="${esc(p.order_number)}">${esc(p.order_number)}</b>${linea(A.viaTexto(p.portal), 'is-2')}</div>`,
       when: celdaFecha(llego),
+      // En SOS la hora prometida se corre después de llegar: ahí sólo vale la llegada.
+      due: !enMarcha(p) ? NADA : fase === 'llegada' ? celdaVence(p.portal === 'SOS' ? 0 : vence || 0, d.llegada || 'al origen') : celdaVence(vence),
       type: celdaTipo(tipo.nombre, pide && 'Pide ' + pide, [], tipo.porque),
       route: desde.texto || hasta.texto ? recorrido(lugar('origen', desde.calle, desde.localidad, desde.texto), enLugar ? SIN_TRASLADO : lugar('destino', hasta.calle, hasta.localidad, hasta.texto)) : '<span class="sv-nada">Sin datos todavía</span>',
       client: d.patente || d.vehiculo ? vehiculo(d.patente, d.vehiculo) : NADA,
@@ -230,7 +265,12 @@
       if (a.peAccion === 'ver') global.AuxServiciosDetalle.abrir('pedido:' + id); else P().descartar(id);
     };
   }
+  /* La cuenta regresiva avanza sola aunque no llegue nada nuevo. Sólo se redibujan las filas que cambiaron. */
+  function avanzar() {
+    if (document.visibilityState !== 'hidden' && document.querySelector('.sv-table .sv-vence') && O() && O().S.view === 'active') O().renderServices();
+  }
   function iniciar() {
+    setInterval(avanzar, 30000);
     document.addEventListener('click', alTocar);
     document.addEventListener('keydown', ev => {
       const tr = ev.key === 'Enter' && ev.target.matches && ev.target.matches('.sv-table tbody tr') && ev.target;
@@ -238,7 +278,7 @@
     });
   }
 
-  const api = { PESTANAS, NOMBRES, esPestana, enPestana, porRevisar, sinEquipo, pedidosDe, pedidoUrgente, contar, pestanaInicial, pestanas, prioridad, prioridadPedido, mezclar, encabezado, camposOrden, filas, filaServicio, filaPedido, primeroDelMenu, estadoDe, vacio };
+  const api = { PESTANAS, NOMBRES, esPestana, enPestana, porRevisar, sinEquipo, pedidosDe, pedidoUrgente, contar, pestanaInicial, pestanas, venceEn, relojDe, restante, prioridad, prioridadPedido, mezclar, encabezado, camposOrden, filas, filaServicio, filaPedido, primeroDelMenu, estadoDe, vacio };
   global.AuxServiciosVista = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
