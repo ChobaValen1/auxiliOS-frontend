@@ -66,3 +66,15 @@ test('los km de SOS confirman o contradicen el recorrido', () => {
   assert.equal(D.kmCoinciden('0', 10), null);
   assert.equal(D.kmCoinciden('', 10), null);
 });
+test('una calle sin altura se ubica en la esquina que nombra la referencia, y queda para confirmar', async () => {
+  const m = mapa({ 'CALLE 99 & frias': [s('Calle 99 & Frias', 'Pinamar, Provincia de Buenos Aires', 'e')] }, { e: [-37.1, -56.9] });
+  const r = await D.reconocer(sit('CALLE 99', 'PINAMAR'), PB, 'entre mitre y frias', '', m);
+  assert.equal(r && r.nivel, 'probable'); assert.equal(r.lat, -37.1);
+  assert.equal(await D.reconocer(sit('CALLE 99', 'PINAMAR'), PB, 'porton verde', '', m), null);
+  assert.deepEqual(D.crucesDe('e/ 12 Y 13'), ['Calle 12', 'Calle 13']);
+});
+test('la localidad no se confunde con una calle que se llama igual', () => {
+  const l = [s('General Madariaga', 'Lanús, Provincia de Buenos Aires', 'x'), s('General Juan Madariaga', 'Provincia de Buenos Aires, Argentina', 'ok')];
+  assert.equal(D.localidadDe('GENERAL MADARIAGA', l).placeId, 'ok');
+  assert.equal(D.localidadDe('Pinamar', []), null);
+});
