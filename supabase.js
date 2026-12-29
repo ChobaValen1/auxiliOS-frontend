@@ -265,6 +265,7 @@ async function adminApiFetch(url, options = {}) {
 
 async function cerrarSesion() {
   _salidaVoluntaria = true;
+  if (window.AuxAvisosPush) await window.AuxAvisosPush.salir(); // que el teléfono no siga avisando de esta cuenta
   try {
     await _db.auth.signOut();
   } catch (e) {
@@ -281,6 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function logoutUsuario() {
   _salidaVoluntaria = true;
+  if (window.AuxAvisosPush) await window.AuxAvisosPush.salir(); // que el teléfono no siga avisando de esta cuenta
   await _db.auth.signOut();
   USUARIO_ACTUAL = null;
   PERFIL_USUARIO = null;

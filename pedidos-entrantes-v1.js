@@ -372,6 +372,7 @@
   function avisarNuevos() {
     const ids = lista().filter(p => !p.gone).map(p => p.order_id), nuevos = E.vistos ? lista().filter(p => !p.gone && !E.vistos.has(p.order_id)) : [];
     E.vistos = new Set([...(E.vistos || []), ...ids]);
+    if (nuevos.length) global.dispatchEvent(new CustomEvent('auxilios:pedidos-nuevos', { detail: { id: nuevos.map(p => p.order_id).sort().join(','), texto: nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos` } }));
     if (nuevos.length && !(auto() && auto().A.prendida)) avisar(nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos`, 'info');
   }
 
