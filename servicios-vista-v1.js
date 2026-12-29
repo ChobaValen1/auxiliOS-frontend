@@ -74,7 +74,7 @@
   function restante(t, total) {
     const m = Math.floor((t - Date.now()) / MIN), pasado = Math.max(1, Math.floor((Date.now() - t) / MIN));
     if (m >= 0) return { nivel: m <= POR_VENCER ? 'warn' : 'info', texto: tramo(m), pie: 'Vence ' };
-    return { nivel: pasado <= RECIEN ? 'warn' : total > 0 && pasado > total / 2 ? 'grave' : 'danger', texto: `${tramo(pasado)} tarde`, pie: 'Venció ' };
+    return { nivel: pasado <= RECIEN ? 'warn' : total > 0 && pasado > total / 2 ? 'grave' : 'danger', texto: `-${tramo(pasado)}`, pie: 'Venció ' };
   }
   const demorado = (t, total) => Number.isFinite(t) && restante(t, total).nivel !== 'info';
 
@@ -166,7 +166,7 @@
     }
     const a = o.serviceAlert(s), cola = o.queueInfo(s);
     // Lo que ya dice «Vence» no se repite en Estado.
-    if (a && a.text !== 'Arribado' && !(a.kind !== 'arrived' && Number.isFinite(venceEn(s)))) return { tono: meta.tone, texto: meta.label, pie: tiempo(a.level, a.kind === 'arrived' ? 'clock' : 'triangle-alert', a.kind === 'late' ? a.text.replace(/^Atrasado (.*)$/, '$1 tarde') : a.text.replace(/^Arribó hace/, 'Hace'), a.title || a.text) };
+    if (a && a.text !== 'Arribado' && !(a.kind !== 'arrived' && Number.isFinite(venceEn(s)))) return { tono: meta.tone, texto: meta.label, pie: tiempo(a.level, a.kind === 'arrived' ? 'clock' : 'triangle-alert', a.kind === 'late' ? a.text.replace(/^Atrasado (.*)$/, '-$1') : a.text.replace(/^Arribó hace/, 'Hace'), a.title || a.text) };
     if (cola && !cola.started) return { tono: meta.tone, texto: meta.label, pie: tiempo('info', 'list-checks', `En cola, ${cola.pos}.º${cola.next ? ' y sigue' : ''}`) };
     return { tono: meta.tone, texto: meta.label, pie: '' };
   }
@@ -220,7 +220,7 @@
   }
 
   /* En la tabla el portal ya figura en Cliente: el renglón va sin repetirlo. El texto completo queda en el título. */
-  const corto = t => String(t || '').replace(/^Demora vencida hace (.+)$/, '$1 tarde').replace(/^Arribado en \S+( \d[\d:]*)?, sin cargar$/, 'Arribó$1').replace(/^No se cargó solo: .+$/, 'No se cargó solo').replace(/^Trayendo (.+) de \S+$/, 'Trayendo $1');
+  const corto = t => String(t || '').replace(/^Demora vencida hace (.+)$/, '-$1').replace(/^Arribado en \S+( \d[\d:]*)?, sin cargar$/, 'Arribó$1').replace(/^No se cargó solo: .+$/, 'No se cargó solo').replace(/^Trayendo (.+) de \S+$/, 'Trayendo $1');
 
   /* Quién lo tiene según el portal, con nuestros nombres. Si el portal no usa nuestra numeración (SOS) o pone un usuario suyo
      («Operaciones» en Cardinal), no se muestra eso: para AuxiliOS sigue sin asignar. */

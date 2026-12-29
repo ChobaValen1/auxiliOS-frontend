@@ -73,7 +73,7 @@ test('la fila tiene once celdas y no muestra teléfono, documento, diagnóstico 
   assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.equal((h.match(/os-more/g) || []).length, 1); assert.doesNotMatch(h, /sv-accion/);
   const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
   assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /<button[^>]*data-sv="remito"[^>]*>.*Revisar remito/); assert.doesNotMatch(r + h, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
-  assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), /35 min tarde/);
+  assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), / -35 min/);
 });
 
 test('cada dato en su columna: código solo, fecha y hora, prestadora y base, chofer y móvil, demora', () => {
@@ -144,9 +144,9 @@ test('vence: cuenta desde la asignación más la demora, avisa cerca del límite
   const fila = (o, id = '1') => V.filaServicio(S(id, { status: 'assigned', ...con, ...o }));
   const verde = fila({ scheduled_for: hace(10), granted_delay_minutes: 100 }); assert.match(texto(verde), /1 h (29|30) min/); assert.doesNotMatch(texto(verde), /Vence/, 'la hora va sólo en amarillo'); assert.match(verde, /title="Vence /);
   assert.match(fila({ scheduled_for: hace(50), granted_delay_minutes: 60 }), /sv-vence is-warn/); assert.match(texto(fila({ scheduled_for: hace(50), granted_delay_minutes: 60 })), / min Vence \d\d:\d\d/);
-  const tarde = fila({ scheduled_for: hace(72), granted_delay_minutes: 60 }); assert.match(tarde, /sv-vence is-danger/); assert.match(tarde, /<tr [^>]*is-danger/); assert.match(texto(tarde), /12 min tarde/); assert.doesNotMatch(texto(tarde), /Venció/); assert.equal((texto(tarde).match(/tarde/g) || []).length, 1, 'no se repite en Estado');
+  const tarde = fila({ scheduled_for: hace(72), granted_delay_minutes: 60 }); assert.match(tarde, /sv-vence is-danger/); assert.match(tarde, /<tr [^>]*is-danger/); assert.match(texto(tarde), / -12 min/); assert.doesNotMatch(texto(tarde), /Venció/); assert.equal((texto(tarde).match(/-12 min/g) || []).length, 1, 'no se repite en Estado');
   assert.match(texto(fila({ scheduled_for: hace(5) })), /Sin definir/);
-  const llego = fila({ status: 'at_origin', scheduled_for: hace(90), arrived_at: hace(40), granted_delay_minutes: 60 }); assert.match(texto(llego), /Llegó \d\d:\d\d Vencía \d\d:\d\d/); assert.doesNotMatch(texto(llego), /tarde/);
+  const llego = fila({ status: 'at_origin', scheduled_for: hace(90), arrived_at: hace(40), granted_delay_minutes: 60 }); assert.match(texto(llego), /Llegó \d\d:\d\d Vencía \d\d:\d\d/); assert.doesNotMatch(texto(llego), /-\d+ (min|h)/);
   const p = V.filaPedido({ ...pedido('2', 5, { estado: 'ASIGNADO', prometida: hace(-46), completo: 'si' }), portal: 'CARDINAL' }); assert.match(texto(p), /4[56] min /); assert.match(texto(p), /Asignado en Cardinal/);
   assert.match(texto(V.filaPedido(pedido('3', 5, { estado: 'LLEGADA', llegada: '10:20', prometida: hace(-46) }))), /Llegó 10:20 (?!Vencía)/, 'en SOS la hora prometida no vale después de llegar');
 });
