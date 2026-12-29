@@ -45,6 +45,8 @@
   function sumarDias(s, n) { var d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); }
   function fecha(s) { var p = String(s || '').slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0].slice(2) : '—'; }
   function n0(v) { return Math.round(num(v)).toLocaleString('es-AR'); }
+  /* Litros de una carga: dos decimales, o tres si el ticket los trae. */
+  function lts(v) { return num(v).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }); }
   function n2(v) { return num(v).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function money(v) { return '$ ' + n0(v); }
   function precio(v) { return num(v) > 0 && num(v) < 100 ? '$ ' + n2(v) : money(v); }
@@ -650,7 +652,7 @@
     var celdas = {
       camion: '<td data-label="Camión" class="cbf-c-who"><div class="cbf-who"><span class="cbf-l"><b>' + esc(placa(f.truck_id)) + '</b><small>' + esc(nombre || 'Sin chofer') + '</small></span></div></td>',
       fecha: '<td data-label="Fecha" class="cbf-c-fecha"><span class="cbf-l" title="' + esc(f.gas_station || '') + '"><b class="cbf-fecha">' + diaCorto(f.fuel_date) + '</b><small>' + esc(titulo(f.gas_station) || 'Sin estación') + '</small></span></td>',
-      litros: '<td data-label="Litros" class="ax-num cbf-c-litros"><span class="cbf-l"><b>' + n2(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + precio(f.price_per_liter) + '/L</small></span></td>',
+      litros: '<td data-label="Litros" class="ax-num cbf-c-litros"><span class="cbf-l"><b>' + lts(f.liters) + ' L</b><small' + (m.indexOf('dudosa') >= 0 ? ' class="cbf-bad"' : '') + '>' + precio(f.price_per_liter) + '/L</small></span></td>',
       importe: '<td data-label="Importe" class="ax-num cbf-c-importe"><span class="cbf-l"><b>' + money(f.total_cost) + '</b><small>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' ') || '—') + '</small></span></td>',
       odometro: '<td data-label="Odómetro" class="ax-num cbf-c-km"><span class="cbf-l">' + (f.km_at_load != null ? '<b>' + n0(f.km_at_load) + ' km</b>' : '<span class="cbf-muted">—</span>') + '<small>' + (r.km ? '+' + n0(r.km) + ' km' : '—') + '</small></span></td>',
       rinde: '<td data-label="Rinde" class="ax-num cbf-c-rinde">' + rinde + '</td>',
@@ -765,7 +767,7 @@
       '<div class="cbf-det-body"><div class="cbf-det-estado">' + estado + '</div>' + (explica ? '<ul class="cbf-det-explica">' + explica + '</ul>' : '') +
       '<div class="cbf-det-importe"><small>Importe</small><b>' + money(f.total_cost) + '</b><span>' + esc([PAGO[f.payment_method] || f.payment_method, f.payment_app].filter(Boolean).join(' · ') || 'Sin medio de pago') + '</span></div>' +
       '<div class="cbf-det-grid">' +
-        dato('Litros', n2(f.liters) + ' L') +
+        dato('Litros', lts(f.liters) + ' L') +
         dato('Precio por litro', precio(f.price_per_liter), p.indexOf('dudosa') >= 0 && mediana() ? 'Lo habitual: ' + money(mediana()) : '') +
         dato('Odómetro', f.km_at_load != null ? n0(f.km_at_load) + ' km' : '—', r.km ? '+' + n0(r.km) + ' km desde la carga anterior' : '') +
         dato('Rinde', r.kml != null ? f1(r.kml) + ' km/l' : '—', r.kml != null ? (prom ? 'Lo normal de este camión: ' + f1(prom) + ' km/l' : '') : esc(E && E.MENSAJES[r.razon] || '')) +
