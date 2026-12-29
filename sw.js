@@ -1,6 +1,6 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v802-cuenta-chofer';
+const CACHE_NAME='auxilios-v806-avisos-operador';
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -115,27 +115,39 @@ self.addEventListener('fetch',event=>{
   );
 });
 
-/* Aviso al chofer con la app cerrada (avisos-push-v1.js). Con AuxiliOS a la vista suena la Campana de la app
-   y la notificación va muda, para que no suenen las dos. */
+/* Avisos con la app cerrada (avisos-push-v1.js).
+   Chofer: con AuxiliOS a la vista suena la Campana de la app y la notificación va muda, para que no suenen las dos.
+   Operador: si alguna pestaña contesta que ya avisa ella, el cartel va mudo, o no va si la pestaña está a la vista. */
+const ventanasApp=()=>self.clients.matchAll({type:'window',includeUncontrolled:true}).then(l=>l.filter(v=>!v.url||/^\/(index\.html)?$/i.test(new URL(v.url).pathname)));
+const yaAvisa=v=>new Promise(listo=>{
+  const c=new MessageChannel(),t=setTimeout(()=>listo(false),700);
+  c.port1.onmessage=e=>{clearTimeout(t);listo(e.data===true);};
+  try{v.postMessage({tipo:'ya-avisas'},[c.port2]);}catch(_){clearTimeout(t);listo(false);}
+});
 self.addEventListener('push',event=>{
   let d={};
   try{d=event.data.json()||{};}catch(_){/* sin datos: aviso genérico */}
-  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(ventanas=>{
+  event.waitUntil(ventanasApp().then(async ventanas=>{
+    const operador=d.para==='operador';
+    const avisan=operador?(await Promise.all(ventanas.map(yaAvisa))).some(Boolean):false;
     const aLaVista=ventanas.some(v=>v.visibilityState==='visible');
+    if(avisan&&aLaVista)return;
     return self.registration.showNotification(d.titulo||'AuxiliOS',{
       body:d.texto||'Tenés novedades en tus servicios.',
       icon:'/assets/icons/icon-192.png',
       tag:d.id||'auxilios',renotify:true,
-      ...(aLaVista?{silent:true}:{vibrate:[250,120,250]})
+      ...(operador?{data:{servicio:d.servicio||''}}:{}),
+      ...((operador?avisan:aLaVista)?{silent:true}:{vibrate:[250,120,250]})
     });
   }));
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
-  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async ventanas=>{
+  const servicio=event.notification.data?.servicio||'';
+  event.waitUntil(ventanasApp().then(async ventanas=>{
     const v=ventanas[0];
-    if(!v)return self.clients.openWindow('/');
-    v.postMessage({tipo:'abrir-servicios'});
+    if(!v)return self.clients.openWindow(servicio?'/?servicio='+encodeURIComponent(servicio):'/');
+    v.postMessage({tipo:'abrir-servicios',servicio});
     return v.focus();
   }));
 });

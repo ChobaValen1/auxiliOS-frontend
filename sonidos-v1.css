@@ -11,4 +11,5 @@
 .ax-snd :disabled { opacity: .5; cursor: default; }
 .ax-snd p { margin: 6px 0 0; color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.45; }
 .ax-push:not(:empty) { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--ax-border); }
+.ax-push .ax-snd-probar { width: 100%; margin-top: 10px; }
 @media (max-width: 767px) { #tb-sonido { display: none !important; } }

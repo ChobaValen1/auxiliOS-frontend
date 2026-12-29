@@ -1,4 +1,4 @@
-/* Modal de entrada del chofer: activar los avisos (avisos-push-v1.js).
+/* Modal de entrada: activar los avisos (avisos-push-v1.js). El chofer ve un teléfono; el operador, la pantalla de la computadora.
    La escena es siempre de noche: un teléfono apagado que se despierta con la baliza de la grúa. El texto sigue el tema.
    Un ciclo dura 5 s: llega el aviso, el teléfono vibra y la baliza barre; después descansa. */
 .axp { --axp-noche: #0b0e14; --axp-luz: 245, 166, 35; --axp-ciclo: 5s; position: fixed; inset: 0; z-index: 10000040; display: grid; place-items: center; background: rgba(5, 7, 11, .78); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); font-family: var(--ax-font); animation: axp-entra .3s ease both; }
@@ -24,6 +24,20 @@
 .axp-ok { position: absolute; left: 50%; top: 58%; z-index: 1; display: grid; place-items: center; width: 96px; height: 96px; margin: -48px; border-radius: 50%; background: var(--ax-ok); color: #06210f; opacity: 0; transform: scale(.3); }
 .axp-ok svg { width: 52px; height: 52px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 26; stroke-dashoffset: 26; }
 
+/* Operador: el mismo ciclo, en un monitor y sin vibrar. El aviso entra desde la derecha, como en Windows. */
+.axp-operador .axp-caja { width: min(520px, 100%); }
+.axp-operador .axp-escena { flex-basis: 290px; }
+.axp-operador .axp-escena::after { display: none; }
+.axp-operador .axp-baliza, .axp-operador .axp-onda, .axp-operador .axp-ok { top: 52%; }
+.axp-pc { position: absolute; left: 50%; top: 40px; width: 396px; height: 238px; margin-left: -198px; padding: 7px; border-radius: 16px; background: linear-gradient(145deg, #4a5163, #1b1f29 30%, #2b303d 70%, #0f1218); box-shadow: 0 0 0 1px #05070b, 0 24px 60px rgba(0, 0, 0, .7); animation: axp-tel-sube .9s cubic-bezier(.16, 1, .3, 1) both; }
+.axp-pc .axp-pantalla { padding: 0; border-radius: 10px; }
+.axp-pc .axp-pantalla::before { display: none; }
+.axp-pc .axp-aviso { position: absolute; right: 10px; bottom: 36px; width: 262px; margin: 0; border-radius: 10px; animation-name: axp-llega-pc; }
+.axp-barra { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: center; gap: 7px; height: 26px; background: rgba(255, 255, 255, .08); }
+.axp-barra i { width: 12px; height: 12px; border-radius: 4px; background: rgba(255, 255, 255, .28); }
+.axp-barra i:first-child { background: rgb(var(--axp-luz)); }
+.axp-pantalla .axp-barra time { position: absolute; right: 10px; font-size: 11px; font-weight: 500; letter-spacing: 0; }
+
 /* Texto */
 .axp-texto { flex: none; display: flex; flex-direction: column; padding: 24px 24px calc(14px + env(safe-area-inset-bottom)); }
 .axp-texto > * { animation: axp-texto .5s cubic-bezier(.2, .9, .25, 1) both; }
@@ -47,7 +61,7 @@
 .axp[data-paso="bloqueado"] .axp-pantalla { animation: none; filter: brightness(.45); }
 .axp[data-paso="listo"] { --axp-luz: 39, 196, 122; }
 .axp[data-paso="listo"] .axp-texto { padding-bottom: calc(34px + env(safe-area-inset-bottom)); text-align: center; }
-.axp[data-paso="listo"] .axp-tel { animation: axp-baja .5s cubic-bezier(.5, 0, .8, .4) forwards; }
+.axp[data-paso="listo"] .axp-tel, .axp[data-paso="listo"] .axp-pc { animation: axp-baja .5s cubic-bezier(.5, 0, .8, .4) forwards; }
 .axp[data-paso="listo"] .axp-ok { animation: axp-ok .6s .25s cubic-bezier(.2, 1.5, .4, 1) forwards; }
 .axp[data-paso="listo"] .axp-ok svg { animation: axp-traza .35s .55s ease-out forwards; }
 .axp[data-paso="listo"] .axp-onda { animation: axp-onda-ok 1.1s .4s ease-out both; }
@@ -64,6 +78,7 @@
 @keyframes axp-vibra { 0%, 4% { transform: none; } 5%, 9%, 13%, 22%, 26%, 30% { transform: translateX(-3px) rotate(-1.4deg); } 7%, 11%, 15%, 24%, 28% { transform: translateX(3px) rotate(1.4deg); } 17%, 20%, 32%, 100% { transform: none; } }
 @keyframes axp-despierta { 0% { filter: brightness(.35); } 6%, 82% { filter: brightness(1); } 96%, 100% { filter: brightness(.35); } }
 @keyframes axp-llega { 0% { opacity: 0; transform: translateY(-46px) scale(.86); animation-timing-function: cubic-bezier(.2, 1.4, .4, 1); } 10%, 86% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: translateY(-14px) scale(.96); } }
+@keyframes axp-llega-pc { 0% { opacity: 0; transform: translateX(120%); animation-timing-function: cubic-bezier(.2, 1, .3, 1); } 10%, 86% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; transform: translateX(30%); } }
 @keyframes axp-baja { to { transform: translateY(760px); } }
 @keyframes axp-ok { to { opacity: 1; transform: scale(1); } }
 @keyframes axp-traza { to { stroke-dashoffset: 0; } }
@@ -79,6 +94,6 @@
 @media (max-height: 520px) { .axp-escena { display: none; } .axp-caja { height: auto; overflow: auto; } }
 @media (prefers-reduced-motion: reduce) {
   .axp *, .axp, .axp-caja { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-  .axp-baliza, .axp-onda, .axp-aviso, .axp-pantalla, .axp-tel { animation: none !important; }
+  .axp-baliza, .axp-onda, .axp-aviso, .axp-pantalla, .axp-tel, .axp-pc { animation: none !important; }
   .axp-baliza { transform: rotate(-30deg); }
 }
