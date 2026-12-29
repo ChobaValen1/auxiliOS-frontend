@@ -1,4 +1,4 @@
-/* Mesa de Servicios: cinco pestañas, orden por prioridad, tabla de seis columnas y paneles laterales.
+/* Mesa de Servicios: cinco pestañas, orden por prioridad, tabla de siete columnas y paneles laterales.
    Corre el código real en un documento mínimo; los datos son inventados. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,23 +55,23 @@ test('orden por defecto: entrante vencido, sin asignar, atrasado, resto', () => 
   assert.equal(lista.map(x => (x.servicio ? x.servicio.service_id : x.pedido.order_id)).join(), 'vencido,sin-viejo,sin-nuevo,tarde,nuevo,arribado,asignado,revisar,programado');
 });
 
-test('la fila tiene cinco celdas y no muestra teléfono, documento, diagnóstico ni importes en cero', () => {
+test('la fila tiene siete celdas y no muestra teléfono, documento, diagnóstico ni importes en cero', () => {
   const { V } = mesa();
   const h = V.filaServicio(S('4463673-1', { vehicle_plate: 'ab123cd', vehicle_make_model: 'peugeot PARTNER', customer_phone: '1155550100', customer_document: '20111111113', diagnosis: 'No arranca', customer_amount_due: 0, planned_total: 0 })), t = texto(h);
-  assert.equal((h.match(/<td /g) || []).length, 5); assert.match(t, /AB123CD Peugeot Partner/); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
+  assert.equal((h.match(/<td /g) || []).length, 7); assert.match(t, /AB123CD Peugeot Partner/); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
   assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.equal((h.match(/os-more/g) || []).length, 1); assert.doesNotMatch(h, /sv-accion/);
   const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
   assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500, 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
   assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), /35 min tarde/);
 });
 
-test('cada celda son dos renglones: hora y vía, móvil y base, llegada estimada', () => {
+test('cada celda son dos renglones: número y vía, hora y día, móvil y base, llegada estimada', () => {
   const { V, P, O } = mesa(); P.E.ahora = Date.now(); P.E.leido = true; P.E.vias = { 1: 'SOS' };
   const base = { company_name: 'SOS', billing_base_name: 'LA PLATA', scheduled_for: hace(0) };
   const portal = texto(V.filaServicio(S('1', base))), manual = texto(V.filaServicio(S('2', { ...base, status: 'assigned', ...con, estimated_arrival_at: hace(-1) })));
-  assert.match(portal, / 1 \d\d:\d\d · Portal SOS /); assert.match(portal, /Asignar Base La Plata/);
-  assert.match(manual, / 2 \d\d:\d\d · SOS /); assert.match(manual, /Móvil 12 · La Plata/); assert.match(manual, /Llega (\d\d\/\d\d )?\d\d:\d\d/);
-  const ayer = hace(60 * 30); assert.ok(texto(V.filaServicio(S('3', { ...base, scheduled_for: ayer }))).includes(O.fmtDay(ayer).slice(0, 5)), 'si no es de hoy, lleva la fecha');
+  assert.match(portal, / 1 Portal SOS \d\d:\d\d Hoy \d\d\/\d\d /); assert.match(portal, /Asignar Base La Plata/);
+  assert.match(manual, / 2 SOS \d\d:\d\d Hoy /); assert.match(manual, /Móvil 12 · La Plata/); assert.match(manual, /Llega (\d\d\/\d\d )?\d\d:\d\d/);
+  const ayer = hace(60 * 30); assert.ok(texto(V.filaServicio(S('3', { ...base, scheduled_for: ayer }))).includes(O.fmtDay(ayer).slice(0, 5)), 'lleva la fecha');
   assert.doesNotMatch(V.filaServicio(S('4', base)), /sv-chip/);
 });
 
@@ -83,7 +83,7 @@ test('quien sólo mira no ve botones para asignar ni cargar', () => {
 test('el pedido del portal usa la misma fila y no deja pasar HTML', () => {
   const { V, P, D } = mesa(); P.E.ahora = Date.now();
   const p = pedido('9', 5, { origen: '<img src=x onerror=1>', patente: '<b>x', vehiculo: '<i>y', diagnostico: '<script>', telefono: '1155550101"><img src=x>' }), h = V.filaPedido(p);
-  assert.equal((h.match(/<td /g) || []).length, 5); assert.match(h, /data-inbound-id="9"/); assert.doesNotMatch(h, /data-service-id|<img|<script|<b>x/i); assert.match(h, /data-pe="cargar"/);
+  assert.equal((h.match(/<td /g) || []).length, 7); assert.match(h, /data-inbound-id="9"/); assert.doesNotMatch(h, /data-service-id|<img|<script|<b>x/i); assert.match(h, /data-pe="cargar"/);
   P.E.pedidos = [p]; const det = JSON.stringify(D.modelo('pedido:9')); assert.match(det, /Diagnóstico/); assert.doesNotMatch(det, /<img|<script/i);
   P.E.tomados = { 9: 'Ana <b>' }; const t = V.filaPedido(p); assert.match(t, /Lo está cargando Ana &lt;b&gt;/); assert.doesNotMatch(t, /class="pe-pedido is-/);
 });
@@ -104,7 +104,7 @@ test('remitos sin servicio: tarjeta con lo necesario para crear o asociar', () =
 test('la tabla entra sin desplazarse y la mesa se carga con sus módulos', () => {
   const css = read('servicios-vista-v1.css'), cfg = read('config.js'), sw = read('sw.js');
   assert.match(css, /#screen-operaciones \.sv-table \{ table-layout: fixed; \}/);
-  const anchos = [...css.matchAll(/\.sv-table th\.col-\w+ \{ width: (\d+)%; \}/g)].map(m => Number(m[1])); assert.equal(anchos.length, 5); assert.equal(anchos.reduce((a, b) => a + b), 100);
+  const anchos = [...css.matchAll(/\.sv-table th\.col-\w+ \{ width: ([\d.]+)%; \}/g)].map(m => Number(m[1])); assert.equal(anchos.length, 7); assert.equal(anchos.reduce((a, b) => a + b), 100);
   assert.deepEqual([...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/#[0-9a-f]{3,8}\b(?![\w-])/gi)].map(m => m[0]), [], 'sólo tokens de color');
   for (const f of ['servicios-texto-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js', 'servicios-vista-v1.css']) { assert.ok(cfg.includes('/' + f), f); assert.ok(sw.includes('/' + f), f); }
   assert.doesNotMatch(read('operator-services.js'), /os-driver-intakes|Servicios creados por el chofer/);
@@ -116,4 +116,14 @@ test('el móvil del portal se reconoce sólo donde usa nuestra numeración', () 
   const { P } = mesa(), m = [{ truck_id: 1, numero_interno: 'MOVIL 116' }, { truck_id: 2, numero_interno: 'Movil 120' }, { truck_id: 3, numero_interno: 'VITO' }], id = (portal, v) => (P.movilNuestro(portal, v, m) || {}).truck_id;
   assert.deepEqual(['M116', 'Movil 120', 'Móvil 120', 'Operaciones', 'M999', ''].map(v => id('CARDINAL', v)), [1, 2, 2, undefined, undefined, undefined]);
   assert.equal(id('SOS', '116'), undefined, 'SOS usa códigos propios');
+});
+test('pedido: tipo deducido, sin traslado y sin mostrar el usuario del portal como si fuera un móvil', () => {
+  const { V, P, O } = mesa(); P.E.ahora = Date.now(); O.S.trucks = [{ truck_id: 't', numero_interno: 'Movil 12', active_driver_id: 'd' }];
+  const de = (id, d) => texto(V.filaPedido({ ...pedido(id, 5, d), portal: 'CARDINAL' }));
+  const local = de('1', { estado: 'ASIGNADO', tipo: 'Vehículos / MECANICA LIGERA', movil_asignado: 'Operaciones', origen: 'Mitre 100', vehiculo: 'FIAT UNO' });
+  assert.match(local, / UML /); assert.match(local, /Sin traslado/); assert.match(local, /Sin asignar/); assert.doesNotMatch(local, /Operaciones|En el lugar|Según el portal/i);
+  assert.equal(P.movilTexto('Operaciones'), '');
+  const con = de('2', { estado: 'ASIGNADO', movil_asignado: 'Movil 12', origen: 'Mitre 100', destino: 'Frias 200', vehiculo: 'FIAT UNO' });
+  assert.match(con, /Liviano/); assert.match(con, /José Prueba Móvil 12, según/);
+  assert.match(texto(V.filaPedido(pedido('3', 5, { estado: 'ASIGNADO', movil_asignado: '9999' }))), /Sin asignar/);
 });

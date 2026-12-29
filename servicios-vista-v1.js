@@ -1,5 +1,5 @@
 /* Servicios activos · qué se ve en la mesa del operador: cinco pestañas por intención, orden por prioridad
-   operativa y una tabla de cinco columnas que entra sin desplazarse de costado desde 1280 px.
+   operativa y una tabla de siete columnas que entra sin desplazarse de costado desde 1280 px.
    Servicios y pedidos de los portales comparten tabla. Los datos y las reglas de negocio vienen de
    operator-services.js y pedidos-entrantes-v1.js; acá sólo se decide qué mostrar y en qué orden. */
 (function (global) {
@@ -76,7 +76,7 @@
 
   /* ── Tabla ── */
 
-  const COLUMNAS = [['code', 'Servicio', 'date'], ['route', 'Recorrido', 'km'], ['client', 'Vehículo', 'client'], ['crew', 'Asignación', 'driver'], ['status', 'Estado', 'status']];
+  const COLUMNAS = [['code', 'Servicio', 'code'], ['when', 'Fecha', 'date'], ['type', 'Tipo', 'type'], ['route', 'Recorrido', 'km'], ['client', 'Vehículo', 'client'], ['crew', 'Asignación', 'driver'], ['status', 'Estado', 'status']];
   const encabezado = orden => COLUMNAS.map(([k, label, campo]) => (campo && orden ? orden.th(campo, label, { className: 'col-' + k }) : `<th class="col-${k}">${label}</th>`)).join('');
   const camposOrden = () => ['priority', ...COLUMNAS.map(c => c[2]).filter(Boolean)];
 
@@ -88,10 +88,21 @@
     const c = titulo(calle), l = titulo(localidad), texto = junto(c, l) || (tipo === 'origen' ? 'Origen sin informar' : 'Destino sin informar');
     return `<span class="sv-lugar is-${tipo}${revisar ? ' is-revisar-dato' : ''}" title="${esc((revisar ? 'Sin validar en el mapa. ' : '') + (tipo === 'origen' ? 'Origen: ' : 'Destino: ') + (titulo(completa) || texto))}"><i aria-hidden="true"></i>${c && l ? `<span class="sv-calle">${esc(c)}</span><span class="sv-localidad">${esc(l)}</span>` : `<span class="sv-calle${c || l ? '' : ' sv-nada'}">${esc(texto)}</span>`}</span>`;
   }
-  /* Origen y destino a la izquierda; km y tipo, siempre en el mismo lugar a la derecha. */
-  const recorrido = (desde, hasta, km, tipo, tipoTitulo, revisar = []) => `<div class="sv-ruta"><div class="sv-celda">${desde}${hasta}</div><div class="sv-celda sv-medida"><span class="sv-l is-2${revisar.includes('km') || revisar.includes('recorrido') ? ' is-revisar-dato' : ''}">${esc(km || (revisar.includes('km') ? 'Sin km' : ''))}</span><span class="sv-l is-3${revisar.includes('tipo') ? ' is-revisar-dato' : ''}" title="${esc(tipoTitulo || (revisar.includes('tipo') ? `${tipo}, sugerido: confirmalo` : tipo))}">${esc(tipo)}</span></div></div>`;
-  /* De hoy alcanza con la hora; de otro día va también la fecha. */
+  const recorrido = (desde, hasta) => `<div class="sv-celda">${desde}${hasta}</div>`;
+  /* UML y mecánica ligera: se repara donde está, no hay a dónde llevarlo. */
+  const SIN_TRASLADO = '<span class="sv-l is-2" title="Se repara donde está el vehículo: no hay traslado">Sin traslado</span>';
+  /* Tipo de servicio y, debajo, los km. En ámbar lo que falta validar. */
+  function celdaTipo(tipo, pie, revisar = [], title = '') {
+    const duda = revisar.includes('tipo'), km = revisar.includes('km') || revisar.includes('recorrido');
+    return `<div class="sv-celda"><b class="sv-l${duda ? ' is-revisar-dato' : tipo ? '' : ' sv-nada'}" title="${esc(title || (duda ? `${tipo}, sugerido: confirmalo` : tipo || 'Sin tipo de servicio'))}">${esc(tipo || 'Sin definir')}</b><span class="sv-l is-2${km ? ' is-revisar-dato' : ''}">${esc(pie || (revisar.includes('km') ? 'Sin km' : ''))}</span></div>`;
+  }
   const momento = v => (O().fmtDay(v) === O().fmtDay(new Date().toISOString()) ? O().fmtTime(v) : `${O().fmtDay(v).slice(0, 5)} ${O().fmtTime(v)}`);
+  /* La hora arriba y el día abajo. */
+  function celdaFecha(v) {
+    if (!Number.isFinite(Date.parse(v))) return NADA;
+    const o = O(), dia = o.fmtDay(v), de = d => o.fmtDay(new Date(Date.now() + d * 864e5).toISOString()), cerca = dia === de(0) ? 'Hoy' : dia === de(-1) ? 'Ayer' : dia === de(1) ? 'Mañana' : '';
+    return `<div class="sv-celda sv-fecha" title="${esc(`${dia} ${o.fmtTime(v)}`)}"><b class="sv-l">${esc(o.fmtTime(v))}</b><span class="sv-l is-2">${esc([cerca, dia.slice(0, 5)].filter(Boolean).join(' '))}</span></div>`;
+  }
   const vehiculo = (patente, modelo) => `<div class="sv-celda"><b class="sv-patente">${esc(String(patente || 'Sin patente').toUpperCase() === 'SIN PATENTE' ? 'Sin patente' : String(patente).toUpperCase())}</b>${linea(titulo(modelo) || 'Sin marca ni modelo', 'is-2')}</div>`;
   const tiempo = (nivel, icono, texto, title) => (texto ? `<small class="os-alert-time is-${nivel}" title="${esc(title || texto)}">${ico(icono)}<span>${esc(texto)}</span></small>` : '');
   const fila = (atributo, clases, celdas) => `<tr ${atributo} class="${clases.filter(Boolean).join(' ')}" tabindex="0">${COLUMNAS.map(([k, label]) => `<td class="col-${k}" data-label="${label}">${celdas[k]}</td>`).join('')}</tr>`;
@@ -142,8 +153,10 @@
     const km = o.serviceKm(s), tipo = s.concept_name || (o.concept(s.primary_concept_id) || {}).name || '', via = P() && P().viaDe && P().viaDe(s);
     const empresa = s.company_name || (o.company(s.company_id) || {}).trade_name || '';
     return fila(`data-service-id="${esc(s.service_id)}"`, [porRevisar(s) && 'is-revisar', alerta && `is-${alerta.level}`], {
-      code: `<div class="sv-celda"><b class="os-service-code" title="${esc(numero(s))}">${esc(numero(s))}</b>${linea(junto(momento(s.scheduled_for), via && via !== 'MANUAL' ? P().viaTexto(via) : empresa), 'is-2', junto(`${o.fmtDay(s.scheduled_for)} ${o.fmtTime(s.scheduled_for)}`, empresa, via && P().viaTexto(via)))}</div>`,
-      route: recorrido(lugar('origen', limpio(desde.address), limpio(desde.locality), limpio(desde.raw), dudas.includes('origen')), lugar('destino', limpio(hasta.address), limpio(hasta.locality), limpio(hasta.raw), dudas.includes('destino')), km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : '', tipo, '', dudas),
+      code: `<div class="sv-celda"><b class="os-service-code" title="${esc(numero(s))}">${esc(numero(s))}</b>${linea(via && via !== 'MANUAL' ? P().viaTexto(via) : empresa, 'is-2', junto(empresa, via && P().viaTexto(via)))}</div>`,
+      when: celdaFecha(s.scheduled_for),
+      type: celdaTipo(tipo, km > 0 ? `${km.toLocaleString('es-AR', { maximumFractionDigits: 1 })} km` : '', dudas),
+      route: recorrido(lugar('origen', limpio(desde.address), limpio(desde.locality), limpio(desde.raw), dudas.includes('origen')), (!limpio(hasta.raw) || hasta.raw === desde.raw) && /^uml\b/i.test(tipo) ? SIN_TRASLADO : lugar('destino', limpio(hasta.address), limpio(hasta.locality), limpio(hasta.raw), dudas.includes('destino'))),
       client: vehiculo(o.svcFirst(s.vehicle_plate, s.remito_vehicle_plate), o.svcFirst(s.vehicle_make_model, s.remito_vehicle_make_model)),
       crew: asignacion(s),
       status: celdaEstado(s, e)
@@ -153,20 +166,31 @@
   /* En la tabla el portal ya figura en la primera columna: el renglón va sin repetirlo. El texto completo queda en el título. */
   const corto = t => String(t || '').replace(/^Demora vencida hace (.+)$/, '$1 tarde').replace(/^Arribado en \S+( \d[\d:]*)?, sin cargar$/, 'Arribó$1, sin cargar').replace(/^Trayendo (.+) de \S+$/, 'Trayendo $1');
 
+  /* Quién lo tiene según el portal, con nuestros nombres. Si el portal no usa nuestra numeración (SOS) o pone un usuario suyo
+     («Operaciones» en Cardinal), no se muestra eso: para AuxiliOS sigue sin asignar. */
+  function equipoPedido(p, dicho) {
+    const A = P(), o = O(), d = p.data || {}, donde = A.nombrePortal(p.portal), ocupado = !!d.movil_asignado && A.enPortal(d) !== 'libre';
+    const t = ocupado && A.movilNuestro(p.portal, d.movil_asignado, o.S.trucks), chofer = t && t.active_driver_id && o.driver(t.active_driver_id);
+    if (!t) return `<div class="sv-celda"><span class="sv-l sv-nada">Sin asignar</span>${ocupado && !dicho ? linea(`Asignado en ${donde}`, 'is-2', `En ${donde} ya figura asignado. Falta elegir chofer y móvil en AuxiliOS.`) : ''}</div>`;
+    const movil = 'Móvil ' + A.cifras(t.numero_interno), nota = `${movil} según ${donde}. Se confirma al cargar el pedido.`;
+    return `<div class="sv-celda">${chofer ? `<b class="sv-l" title="${esc(nota)}">${esc(titulo(chofer.full_name))}</b>${linea(`${movil}, según ${donde}`, 'is-2', nota)}` : `<b class="sv-l" title="${esc(nota)}">${esc(movil)}</b>${linea(`Según ${donde}`, 'is-2', nota)}`}</div>`;
+  }
   /* Pedido del portal: misma fila, con lo que el portal dice. */
   function filaPedido(p) {
     const A = P(), o = O(), d = p.data || {}, e = A.estado(p), t = A.reloj(p, A.E.ahora), urgente = pedidoUrgente(p), llego = p.derived_at || p.first_seen_at;
-    const desde = A.sitio(d.origen, d.origen_localidad), hasta = A.sitio(d.destino, d.destino_localidad), movil = d.movil_asignado && A.enPortal(d) !== 'libre' ? A.movilTexto(d.movil_asignado) : '';
-    const enLugar = !hasta.texto && A.enElLugar(d), pide = d.movil ? titulo(d.movil) : '';
+    const desde = A.sitio(d.origen, d.origen_localidad), hasta = A.sitio(d.destino, d.destino_localidad), tipo = A.tipoSegunPortal(d);
+    const enLugar = tipo.nombre === 'UML', pide = d.movil ? titulo(d.movil) : '';
     // Un solo renglón debajo del estado: lo urgente gana; si no, lo que hay que hacer. Todo junto está en el detalle.
     const pie = e.nota && (t.nivel === 'info' || !enMarcha(p)) ? tiempo('info', 'info', corto(e.nota), junto(e.nota, enMarcha(p) && t.texto)) : tiempo(t.nivel, 'clock', corto(t.texto), junto(t.texto, e.nota));
     const cargable = o.canManage() && !A.oferta(p) && !A.E.tomados[p.order_id], paraCargar = cargable && enMarcha(p);
     return fila(`data-inbound-id="${esc(p.order_id)}"`, ['pe-pedido', paraCargar && 'is-cargar', enMarcha(p) && (urgente ? 'is-danger' : 'is-warn')], {
-      code: `<div class="sv-celda"><b class="os-service-code" title="${esc(p.order_number)}">${esc(p.order_number)}</b>${linea(junto(momento(llego), A.viaTexto(p.portal)), 'is-2')}</div>`,
-      route: desde.texto || hasta.texto ? recorrido(lugar('origen', desde.calle, desde.localidad, desde.texto), enLugar ? '<span class="sv-l is-2">Se atiende en el lugar</span>' : lugar('destino', hasta.calle, hasta.localidad, hasta.texto), '', pide || (enLugar ? 'En el lugar' : ''), pide ? 'Pide ' + pide : '') : '<span class="sv-nada">Sin datos todavía</span>',
+      code: `<div class="sv-celda"><b class="os-service-code" title="${esc(p.order_number)}">${esc(p.order_number)}</b>${linea(A.viaTexto(p.portal), 'is-2')}</div>`,
+      when: celdaFecha(llego),
+      type: celdaTipo(tipo.nombre, pide && 'Pide ' + pide, [], tipo.porque),
+      route: desde.texto || hasta.texto ? recorrido(lugar('origen', desde.calle, desde.localidad, desde.texto), enLugar ? SIN_TRASLADO : lugar('destino', hasta.calle, hasta.localidad, hasta.texto)) : '<span class="sv-nada">Sin datos todavía</span>',
       client: d.patente || d.vehiculo ? vehiculo(d.patente, d.vehiculo) : NADA,
-      crew: movil ? `<div class="sv-celda"><b class="sv-l">${esc(movil)}</b><span class="sv-l is-2">Según el portal</span></div>` : NADA,
-      status: `<span class="os-status-line">${cargable ? `<button type="button" class="sv-cargar" data-pe="cargar" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>` : `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>`}${o.canManage() ? `<button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button>` : ''}</span>${pie}`
+      crew: equipoPedido(p, /Asignado en /.test(pie.replace(/title="[^"]*"/, ''))), // sin repetir lo que ya dice Estado
+      status: `<span class="os-status-line">${cargable ? `<button type="button" class="sv-cargar" data-pe="cargar" aria-label="Cargar el pedido ${esc(p.order_number)}">${ico('plus')}Cargar</button>` : `<span class="os-status pe-estado is-${e.key}">${esc(e.label)}</span>`}${o.canManage() ? `<button type="button" class="os-more" data-pe-menu="${esc(p.order_id)}" aria-label="Más opciones, pedido ${esc(p.order_number)}" aria-haspopup="menu" aria-expanded="false">${ico('ellipsis')}</button>` : ''}</span>${pie ? `<div class="sv-pie">${pie}</div>` : ''}`
     });
   }
   const filas = lista => lista.map(x => (x.pedido ? filaPedido(x.pedido) : filaServicio(x.servicio))).join('');

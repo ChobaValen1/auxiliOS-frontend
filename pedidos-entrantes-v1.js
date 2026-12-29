@@ -104,7 +104,8 @@
   }
   const PEAJES = { customer_roundtrip: 'Peajes a cargo del cliente', provider_roundtrip: 'Peajes a cargo de la prestadora', mixed_manual: 'Peajes: uno y uno' };
   const textoPeajes = v => PEAJES[formatoPeajes(v)] || '';
-  const movilTexto = v => (/^\d+$/.test(v) ? 'Móvil ' + v : v);
+  /* «Operaciones» es el usuario de la oficina en el portal, no un móvil. */
+  const movilTexto = v => (/^\s*operaciones\s*$/i.test(v || '') ? '' : /^\d+$/.test(v) ? 'Móvil ' + v : v);
 
   /* Nuestro móvil, según el portal. Cardinal usa la misma numeración que AuxiliOS («M116», «Movil 120»). SOS usa códigos propios
      que no siguen al móvil: ahí no se deduce nada. */
@@ -149,6 +150,12 @@
     const v = String(d.vehiculo || ''), pesado = SEMIPESADO.test(v) || /\bpeugeot\b.*\bboxer\b/i.test(v);
     const item = mismo ? libres.find(x => x.single_address && /^uml\b/i.test(x.name)) : !v ? null : pesado ? por(/^semipesado\b/i) : por(/^liviano\b/i);
     return item ? { id: item.concept_id, porque: `${item.name}: ${local ? 'el portal lo informa como mecánica ligera' : mismo ? 'el origen y el destino son el mismo lugar' : pesado ? 'es camioneta o utilitario grande' : 'por el vehículo'}` } : null;
+  }
+  /* El tipo que se va a sugerir al cargar, para mostrarlo antes en la tabla. Los precios de la prestadora se miran recién ahí. */
+  const TIPOS = ['UML', 'Semipesado', 'Liviano'].map(name => ({ concept_id: name, name, can_be_primary: true, available: true, has_price: true, single_address: name === 'UML' }));
+  function tipoSegunPortal(d) {
+    const t = tipoSugerido(d, TIPOS);
+    return t ? { nombre: t.id, porque: `Sugerido. ${t.porque}` } : { nombre: '', porque: 'Con estos datos no se puede deducir el tipo: se elige al cargar' };
   }
   const numero = v => (v === '' || v == null ? NaN : Number(v));
   /* Bases habilitadas de la prestadora, de la más cercana al origen a la más lejana (en línea recta). */
@@ -618,7 +625,7 @@
     }, 15000);
   }
 
-  const api = { E, VENTANA, movilNuestro, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
+  const api = { E, VENTANA, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
