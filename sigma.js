@@ -8746,6 +8746,8 @@ function _renderPerfilAdminTab() {
     <div class="cfg-ch-section-label">TEMA</div>
     <div class="cfg-ch-card cfg-ch-theme"><div class="cfg-ch-hint" style="margin-bottom:8px">Oscuro, Claro o el que use tu dispositivo (Sistema).</div>${window.AuxTheme ? window.AuxTheme.pickerHtml() : ''}</div>
 
+    ${window.AuxSonidos?.panelHtml() ? `<div class="cfg-ch-section-label">SONIDOS</div><div class="cfg-ch-card">${window.AuxSonidos.panelHtml()}</div>` : ''}
+
     <div class="cfg-ch-section-label">SEGURIDAD</div>
     <div class="cfg-ch-card cfg-ch-card--action" onclick="_abrirCambioPasswordAdmin()">
       <span>🔑 Cambiar contraseña</span>
@@ -8819,6 +8821,10 @@ function _abrirPanelChofer() {
         <details class="aux-area cfg-ch-theme cfg-ch-theme-area">
           <summary><span class="aux-area-icon" aria-hidden="true">◐</span><h3>Tema</h3><p>Oscuro, Claro o el que use tu dispositivo.</p><span class="aux-area-open">Ver opciones <span aria-hidden="true">↓</span></span></summary>
           <div class="aux-area-links"><div class="aux-theme-area">${window.AuxTheme ? window.AuxTheme.pickerHtml() : ''}<p class="aux-area-note">Se guarda para vos en este dispositivo. Sistema sigue el modo del celular.</p></div></div>
+        </details>
+        <details class="aux-area cfg-ch-theme-area">
+          <summary><span class="aux-area-icon" aria-hidden="true">♪</span><h3>Sonidos y avisos</h3><p>Cuando te asignan un servicio.</p><span class="aux-area-open">Ver opciones <span aria-hidden="true">↓</span></span></summary>
+          <div class="aux-area-links"><div class="aux-theme-area">${window.AuxSonidos ? window.AuxSonidos.panelHtml() : ''}</div></div>
         </details>
 
         <div class="cfg-ch-section-label">SEGURIDAD</div>

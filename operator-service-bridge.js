@@ -127,7 +127,7 @@ async function loadQueue({silent=false,force=false}={}){
       /* Un servicio que aparece entre dos refrescos es una asignación nueva:
          se avisa para que el chofer no tenga que estar mirando la lista. */
       const ids=new Set(next.map(item=>String(item.service_id||item.id||'')).filter(Boolean));
-      if(known){const fresh=next.filter(item=>{const id=String(item.service_id||item.id||'');return id&&!known.has(id)});if(fresh.length)notify(fresh.length===1?`Nuevo servicio asignado: ${fresh[0].service_order_number||fresh[0].service_number||''}`.trim():`${fresh.length} servicios nuevos asignados`,'success')}
+      if(known){const fresh=next.filter(item=>{const id=String(item.service_id||item.id||'');return id&&!known.has(id)});if(fresh.length)notify(fresh.length===1?`Nuevo servicio asignado: ${fresh[0].service_order_number||fresh[0].service_number||''}`.trim():`${fresh.length} servicios nuevos asignados`,'success');if(fresh.length&&typeof window!=='undefined')window.dispatchEvent(new CustomEvent('auxilios:servicio-asignado',{detail:{id:fresh.map(x=>x.service_id||x.id).sort().join(',')}}))}
       P3.knownServiceIds=ids;
       render();
       return true;
