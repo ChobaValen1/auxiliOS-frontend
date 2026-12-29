@@ -76,7 +76,7 @@
       + seccion('Cliente', cliente({ nombre: d.cliente, telefono: d.telefono, documento: d.documento }) || '<p class="hd-muted">El portal todavía no informó los datos del cliente.</p>')
       + seccion('Vehículo', auto(d.patente, d.vehiculo, renglon('Color', titulo(d.color)), renglon('Modelo', d.anio)))
       + seccion('Diagnóstico y notas', nota('Diagnóstico', titulo(d.diagnostico)) + nota('Pide', titulo(d.movil)) + nota('Peajes', peajes ? peajes + (d.peaje ? ` («${d.peaje}»)` : '') : d.peaje) + nota('Indicaciones', libre))
-      + seccion('Recorrido', datos(renglon('Origen', titulo(desde.texto)), renglon('Destino', titulo(hasta.texto) || (A.enElLugar(d) ? 'Se atiende en el lugar' : ''))))
+      + seccion('Recorrido', datos(renglon('Origen', titulo(desde.texto)), renglon('Destino', titulo(hasta.texto) || (A.enElLugar(d) ? 'Sin traslado: se repara donde está' : ''))))
       + seccion('En el portal', datos(renglon('Estado', titulo(d.estado)), renglon('Móvil', d.movil_asignado ? A.movilTexto(d.movil_asignado) : '')))
       + seccion('Línea de tiempo', tiempos(linea));
     const gestiona = o.canManage();
