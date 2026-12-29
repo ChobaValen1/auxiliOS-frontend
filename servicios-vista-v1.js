@@ -131,12 +131,12 @@
   }
   // Cerca de ahora alcanza con la hora, aunque haya pasado la medianoche.
   const deHoy = t => { const iso = new Date(t).toISOString(); return Math.abs(t - Date.now()) < 12 * 60 * MIN ? O().fmtTime(iso) : momento(iso); };
-  /* Cuenta regresiva arriba y la hora exacta abajo. Cuando el móvil llegó, el reloj se detiene y queda a qué hora llegó. */
+  /* Cuenta regresiva; la hora exacta va debajo sólo en amarillo y, en el resto, al pasar el mouse. Cuando el móvil llegó, el reloj se detiene y queda a qué hora llegó. */
   function celdaVence(t, llego, total) {
     if (llego) return `<div class="sv-celda sv-vence"><span class="sv-l is-2">${esc('Llegó ' + llego)}</span>${t ? `<span class="sv-l is-3">${esc('Vencía ' + deHoy(t))}</span>` : ''}</div>`;
     if (!Number.isFinite(t)) return '<div class="sv-celda"><span class="sv-nada" title="No tiene demora cargada: no se sabe cuándo vence">Sin definir</span></div>';
     const x = restante(t, total), dia = deHoy(t), hora = (dia.includes(' ') ? '' : x.pie) + dia; // con la fecha delante ya se entiende
-    return `<div class="sv-celda sv-vence is-${x.nivel}" title="${esc(hora)}"><b class="sv-l">${esc(x.texto)}</b><span class="sv-l is-2">${esc(hora)}</span></div>`;
+    return `<div class="sv-celda sv-vence is-${x.nivel}" title="${esc(hora)}"><b class="sv-l">${esc(x.texto)}</b>${x.nivel === 'warn' ? `<span class="sv-l is-2">${esc(hora)}</span>` : ''}</div>`;
   }
   /* Marca y modelo arriba, tipo de servicio abajo. El tipo va en ámbar si falta confirmarlo. */
   function vehiculo(v, tipo, { duda = false, porque = '', pide = '' } = {}) {

@@ -142,12 +142,12 @@ test('pedido: tipo deducido, sin traslado y sin mostrar el usuario del portal co
 test('vence: cuenta desde la asignación más la demora, avisa cerca del límite y se detiene al llegar', () => {
   const { V, P } = mesa(); P.E.ahora = Date.now();
   const fila = (o, id = '1') => V.filaServicio(S(id, { status: 'assigned', ...con, ...o }));
-  assert.match(texto(fila({ scheduled_for: hace(10), granted_delay_minutes: 100 })), /1 h (29|30) min Vence \d\d:\d\d/);
-  assert.match(fila({ scheduled_for: hace(50), granted_delay_minutes: 60 }), /sv-vence is-warn/);
-  const tarde = fila({ scheduled_for: hace(72), granted_delay_minutes: 60 }); assert.match(tarde, /sv-vence is-danger/); assert.match(tarde, /<tr [^>]*is-danger/); assert.match(texto(tarde), /12 min tarde Venció/); assert.equal((texto(tarde).match(/tarde/g) || []).length, 1, 'no se repite en Estado');
+  const verde = fila({ scheduled_for: hace(10), granted_delay_minutes: 100 }); assert.match(texto(verde), /1 h (29|30) min/); assert.doesNotMatch(texto(verde), /Vence/, 'la hora va sólo en amarillo'); assert.match(verde, /title="Vence /);
+  assert.match(fila({ scheduled_for: hace(50), granted_delay_minutes: 60 }), /sv-vence is-warn/); assert.match(texto(fila({ scheduled_for: hace(50), granted_delay_minutes: 60 })), / min Vence \d\d:\d\d/);
+  const tarde = fila({ scheduled_for: hace(72), granted_delay_minutes: 60 }); assert.match(tarde, /sv-vence is-danger/); assert.match(tarde, /<tr [^>]*is-danger/); assert.match(texto(tarde), /12 min tarde/); assert.doesNotMatch(texto(tarde), /Venció/); assert.equal((texto(tarde).match(/tarde/g) || []).length, 1, 'no se repite en Estado');
   assert.match(texto(fila({ scheduled_for: hace(5) })), /Sin definir/);
   const llego = fila({ status: 'at_origin', scheduled_for: hace(90), arrived_at: hace(40), granted_delay_minutes: 60 }); assert.match(texto(llego), /Llegó \d\d:\d\d Vencía \d\d:\d\d/); assert.doesNotMatch(texto(llego), /tarde/);
-  const p = V.filaPedido({ ...pedido('2', 5, { estado: 'ASIGNADO', prometida: hace(-46), completo: 'si' }), portal: 'CARDINAL' }); assert.match(texto(p), /4[56] min Vence/); assert.match(texto(p), /Asignado en Cardinal/);
+  const p = V.filaPedido({ ...pedido('2', 5, { estado: 'ASIGNADO', prometida: hace(-46), completo: 'si' }), portal: 'CARDINAL' }); assert.match(texto(p), /4[56] min /); assert.match(texto(p), /Asignado en Cardinal/);
   assert.match(texto(V.filaPedido(pedido('3', 5, { estado: 'LLEGADA', llegada: '10:20', prometida: hace(-46) }))), /Llegó 10:20 (?!Vencía)/, 'en SOS la hora prometida no vale después de llegar');
 });
 test('dentro de cada grupo va primero lo que vence antes', () => {
