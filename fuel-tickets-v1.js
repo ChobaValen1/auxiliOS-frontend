@@ -80,6 +80,8 @@
   var MOTIVOS = ['El chofer no la cargó', 'Corrección de un ticket', 'Carga pagada por la empresa'];
   function money(v) { return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(v); }
   function round2(v) { return Math.round(v * 100) / 100; }
+  // El surtidor imprime los litros con tres decimales.
+  function litrosText(v) { return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 3 }).format(v); }
   function numText(v) { return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(v); }
   function fmtDate(iso) { var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : ''; }
   function segHtml(name, opts) {
@@ -250,7 +252,7 @@
         return;
       }
       var v = values();
-      var payload = { fuel_date: E.fuel_date.value || jornadaDate, liters: v.l, price_per_liter: round2(v.p), km_at_load: kmNum(v.km), payment_method: st.pay, payment_app: st.pay === 'app' ? v.app : null, gas_station: String(E.gas_station.value || '').trim() || null, reason: v.reason };
+      var payload = { fuel_date: E.fuel_date.value || jornadaDate, liters: Math.round(v.l * 1000) / 1000, price_per_liter: round2(v.p), km_at_load: kmNum(v.km), payment_method: st.pay, payment_app: st.pay === 'app' ? v.app : null, gas_station: String(E.gas_station.value || '').trim() || null, reason: v.reason };
       var file = st.file;
       btn.disabled = true; btn.textContent = 'Guardando…';
       try {
@@ -291,7 +293,7 @@
       + '<form novalidate><div class="modal-body fuelt-body">'
       + (prev ? '<p class="fuelt-prev">' + ico('info') + '<span>Ya se corrigió antes: <i>' + esc(prev) + '</i></span></p>' : '')
       + '<section class="fuelt-step"><h3 class="fuelt-step-title">Importe</h3><div class="fuelt-amounts">'
-      + '<label class="fuelt-field" data-f="liters"><span>Litros</span><span class="fuelt-affix"><input class="ax-input" name="liters" inputmode="decimal" autocomplete="off" value="' + esc(numText(orig.liters)) + '"><i>L</i></span><small class="fuelt-was"></small><small class="fuelt-msg"></small></label>'
+      + '<label class="fuelt-field" data-f="liters"><span>Litros</span><span class="fuelt-affix"><input class="ax-input" name="liters" inputmode="decimal" autocomplete="off" value="' + esc(litrosText(orig.liters)) + '"><i>L</i></span><small class="fuelt-was"></small><small class="fuelt-msg"></small></label>'
       + '<span class="fuelt-op" aria-hidden="true">×</span>'
       + '<label class="fuelt-field" data-f="price"><span>Precio por litro</span><span class="fuelt-affix is-prefix"><i>$</i><input class="ax-input" name="price_per_liter" inputmode="decimal" autocomplete="off" value="' + esc(numText(orig.price)) + '"></span><small class="fuelt-was"></small><small class="fuelt-msg"></small></label>'
       + '<span class="fuelt-op" aria-hidden="true">=</span>'
@@ -332,7 +334,7 @@
     function changes() {
       var v = cur(), out = [];
       if (v.fuel_date !== orig.fuel_date) out.push(['fuel_date', 'Fecha', fmtDate(orig.fuel_date), fmtDate(v.fuel_date)]);
-      if (!same(v.liters, orig.liters)) out.push(['liters', 'Litros', numText(orig.liters) + ' L', (v.liters > 0 ? numText(v.liters) : '—') + ' L']);
+      if (!(Math.abs(v.liters - orig.liters) < 0.0005)) out.push(['liters', 'Litros', litrosText(orig.liters) + ' L', (v.liters > 0 ? litrosText(v.liters) : '—') + ' L']);
       if (!same(v.price, orig.price)) out.push(['price', 'Precio', money(orig.price), v.price > 0 ? money(v.price) : '—']);
       if (v.pay !== orig.pay || (v.pay === 'app' && v.app !== orig.app)) out.push(['pay', 'Pago', (PAY_LABEL[orig.pay] || orig.pay) + (orig.pay === 'app' && orig.app ? ' · ' + orig.app : ''), (PAY_LABEL[v.pay] || v.pay) + (v.pay === 'app' && v.app ? ' · ' + v.app : '')]);
       if (v.km !== orig.km) out.push(['km', 'Km', orig.km ? numText(Number(orig.km)) : 'sin dato', v.km ? numText(Number(v.km)) : 'sin dato']);
@@ -349,7 +351,7 @@
       if (v.reason.length < 5) out.reason = 'Contá el motivo (al menos 5 letras).';
       return out;
     }
-    var WAS = { fuel_date: function () { return fmtDate(orig.fuel_date); }, liters: function () { return numText(orig.liters) + ' L'; }, price: function () { return money(orig.price); }, total: function () { return money(round2(orig.liters * orig.price)); }, km: function () { return orig.km ? numText(Number(orig.km)) + ' km' : 'sin dato'; }, station: function () { return orig.station || 'sin dato'; }, pay: function () { return (PAY_LABEL[orig.pay] || orig.pay) + (orig.pay === 'app' && orig.app ? ' · ' + orig.app : ''); } };
+    var WAS = { fuel_date: function () { return fmtDate(orig.fuel_date); }, liters: function () { return litrosText(orig.liters) + ' L'; }, price: function () { return money(orig.price); }, total: function () { return money(round2(orig.liters * orig.price)); }, km: function () { return orig.km ? numText(Number(orig.km)) + ' km' : 'sin dato'; }, station: function () { return orig.station || 'sin dato'; }, pay: function () { return (PAY_LABEL[orig.pay] || orig.pay) + (orig.pay === 'app' && orig.app ? ' · ' + orig.app : ''); } };
     function paint() {
       var ch = changes(), keys = ch.map(function (x) { return x[0]; }), pr = problems(), v = cur();
       var totalChanged = !same(round2(v.liters * v.price), round2(orig.liters * orig.price));
@@ -404,7 +406,7 @@
       var u = e.target.closest('[data-undo]'); if (!u) return;
       e.preventDefault();
       var k = u.getAttribute('data-undo');
-      if (k === 'liters') E.liters.value = numText(orig.liters);
+      if (k === 'liters') E.liters.value = litrosText(orig.liters);
       if (k === 'price') { E.price_per_liter.value = numText(orig.price); st.last = 'price'; }
       if (k === 'liters' || k === 'price') E.total.value = numText(round2(decimal(E.liters.value, 'litros') * decimal(E.price_per_liter.value)));
       if (k === 'fuel_date') E.fuel_date.value = orig.fuel_date;
