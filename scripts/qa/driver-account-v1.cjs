@@ -1,4 +1,4 @@
-// Recorre Mi cuenta del chofer (credencial, camión, pantalla, contraseña y salida) con un chofer inventado.
+// Recorre Mi cuenta del chofer (credencial, camión, notificaciones, pantalla, contraseña y salida) con un chofer inventado.
 // Uso: node scripts/qa/driver-account-v1.cjs [carpeta-capturas]
 const fs=require('fs'),path=require('path'),http=require('http'),assert=require('node:assert/strict'),{chromium}=require('playwright');
 const root=process.cwd(),out=process.argv[2]||require('node:os').tmpdir()+'/auxilios-cuenta-chofer';fs.mkdirSync(out,{recursive:true});
@@ -40,6 +40,19 @@ const entra=async(pg,n)=>{const d=await pg.evaluate(()=>{const v=document.queryS
 {const en=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
  const pg=await abrir({jornada:true,perfil:{full_name:'Juan Ignacio Fernández Echeverría',license_expiry:en(12),license_number:null}});await quietud(pg);await cap(pg,'11-con-jornada-y-licencia');await entra(pg,'con jornada');
  assert.equal(await pg.locator('[data-camion]').count(),0);assert.match(await pg.textContent('.cta-fila.es-fija'),/HSF392.*Cerrá la jornada/);assert.match(await pg.textContent('.cta-licencia'),/vence en 1[123] días/);console.log('ok jornada abierta')}
+const push=(pg,e)=>pg.evaluate(e=>{AuxAvisosPush.S.estado=e;document.querySelectorAll('[data-push-panel]').forEach(p=>{p.innerHTML='<p>'+e+'</p>'})},e);
+{const pg=await abrir();await pg.evaluate(()=>{AuxCuentaChofer.cerrar();AuxAvisosPush.S.estado='prendido'});await pg.waitForTimeout(400);await pg.evaluate(()=>{window.__avisos=[];Object.defineProperty(navigator.serviceWorker,'ready',{value:Promise.resolve({showNotification:async(t,o)=>{__avisos.push([t,o.body])}})});openSettingsHub()});await quietud(pg);
+ assert.match(await pg.textContent('[data-ir="avisos"]'),/Activadas, también con AuxiliOS cerrado/);await pg.click('[data-ir="avisos"]');await quietud(pg);await entra(pg,'notificaciones');await cap(pg,'15-notificaciones');
+ assert.equal(await pg.locator('.cta-ondas i.on').count(),4);await pg.evaluate(()=>{window.__notas=0;const o=OscillatorNode.prototype.start;OscillatorNode.prototype.start=function(...a){__notas++;return o.apply(this,a)}});
+ await pg.click('.cta-campana');await pg.waitForTimeout(230);await cap(pg,'16-campana-sonando');assert.ok(await pg.evaluate(()=>__notas)>0,'la campana suena');
+ await pg.focus('[data-snd="volumen"]');await pg.keyboard.press('Home');await pg.waitForTimeout(300);assert.equal(await pg.locator('.cta-ondas i.on').count(),1);assert.equal(await pg.evaluate(()=>AuxSonidos.leer().volumen),5);await pg.keyboard.press('End');await pg.waitForTimeout(300);assert.equal(await pg.locator('.cta-ondas i.on').count(),5);assert.equal(await pg.textContent('.cta-volumen output'),'100%');
+ await pg.click('.cta-llave');await pg.waitForTimeout(500);await cap(pg,'17-campana-apagada');assert.equal(await pg.evaluate(()=>AuxSonidos.leer().activo),false);assert.ok(await pg.locator('[data-snd="volumen"]').isDisabled());await pg.click('.cta-llave');
+ await pg.click('[data-push-probar]');await pg.waitForTimeout(200);assert.match((await pg.evaluate(()=>__avisos))[0].join(' '),/Te asignaron un servicio.*prueba/);
+ await push(pg,'sin-servicio');await pg.waitForTimeout(100);assert.equal(await pg.locator('.cta-push button').count(),0);await cap(pg,'18-sin-servicio');
+ await push(pg,'apagado');await pg.waitForTimeout(100);await cap(pg,'19-sin-activar');await entra(pg,'sin activar');
+ await pg.evaluate(()=>{AuxAvisosPush.S.clave='x';Object.defineProperty(Notification,'permission',{value:'default',configurable:true})});await pg.click('[data-push-activar]');await pg.waitForTimeout(900);assert.equal(await pg.locator('.axp').count(),1,'activar abre el pedido de permiso');await cap(pg,'20-pedir-permiso');
+ await pg.keyboard.press('Escape');assert.equal(await vista(pg),'avisos');assert.deepEqual(pg.errs,[]);console.log('ok notificaciones')}
+for(const [n,o] of [['21-notificaciones-claro',{tema:'light'}],['22-notificaciones-chico',{w:360,h:640}],['23-notificaciones-computadora',{w:1280,h:860}],['24-sin-movimiento',{quieto:true}]]){const pg=await abrir(o);await pg.evaluate(()=>{AuxAvisosPush.S.estado='prendido'});await pg.click('[data-ir="avisos"]');await quietud(pg);await pg.click('.cta-campana');await cap(pg,n);if(o.w!==360)await entra(pg,n);assert.deepEqual(pg.errs,[])}
 for(const [n,o] of [['12-claro',{tema:'light'}],['13-celular-chico',{w:360,h:640}],['14-computadora',{w:1280,h:860}]]){const pg=await abrir(o);await quietud(pg);await cap(pg,n);if(o.w!==360)await entra(pg,n)}
 {const pg=await abrir({quieto:true});assert.equal(await pg.evaluate(()=>document.querySelector('.cta-credencial').style.getPropertyValue('--gy')),'0.00deg');await pg.click('[data-ir="tema"]');assert.equal(await pg.locator('.cta-saliente').count(),0);console.log('ok sin movimiento')}
 await b.close();srv.close();console.log('PASS driver-account-v1')})().catch(e=>{console.error(e);process.exit(1)});

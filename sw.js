@@ -1,6 +1,6 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v799-cuenta-chofer';
+const CACHE_NAME='auxilios-v800-cuenta-chofer';
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -37,7 +37,7 @@ const PRECACHE_ASSETS=[
   '/remito-mobile-flow-v3.css','/remito-mobile-flow-v3.js','/driver-fit-v1.css','/remito-delivery-feedback.js','/remito-delivery-feedback.css',
   '/driver-km-v1.js','/driver-km-v1.css',
   '/operator-remito-review-v2.css','/operator-remito-review-v2.js',
-  '/supabase.js','/offline.js','/manifest.json',
+  '/supabase.js','/offline.js','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/manifest.json',
   '/assets/icons/icon-192.png','/assets/icons/icon-512.png'
 ];
 
@@ -113,4 +113,29 @@ self.addEventListener('fetch',event=>{
         return response;
       }))
   );
+});
+
+/* Aviso al chofer con la app cerrada (avisos-push-v1.js). Con AuxiliOS a la vista suena la Campana de la app
+   y la notificación va muda, para que no suenen las dos. */
+self.addEventListener('push',event=>{
+  let d={};
+  try{d=event.data.json()||{};}catch(_){/* sin datos: aviso genérico */}
+  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(ventanas=>{
+    const aLaVista=ventanas.some(v=>v.visibilityState==='visible');
+    return self.registration.showNotification(d.titulo||'AuxiliOS',{
+      body:d.texto||'Tenés novedades en tus servicios.',
+      icon:'/assets/icons/icon-192.png',
+      tag:d.id||'auxilios',renotify:true,
+      ...(aLaVista?{silent:true}:{vibrate:[250,120,250]})
+    });
+  }));
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(async ventanas=>{
+    const v=ventanas[0];
+    if(!v)return self.clients.openWindow('/');
+    v.postMessage({tipo:'abrir-servicios'});
+    return v.focus();
+  }));
 });

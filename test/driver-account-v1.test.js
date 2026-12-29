@@ -21,9 +21,23 @@ test('contraseña: mínimo de 6, repetición y errores del servidor en palabras'
   assert.match(C.errorServidor(null), /No se pudo/);
 });
 
+test('notificaciones: la fila dice primero lo que falta y las ondas siguen al volumen', () => {
+  assert.deepEqual(C.resumenAvisos('prendido', true), { texto: 'Activadas, también con AuxiliOS cerrado' });
+  assert.match(C.resumenAvisos('prendido', false).texto, /Campana apagada/);
+  assert.equal(C.resumenAvisos('sin-servicio', true).texto, 'Sólo con AuxiliOS abierto');
+  for (const e of ['apagado', 'bloqueado', 'instalar']) assert.ok(C.resumenAvisos(e, true).falta);
+  assert.deepEqual([5, 20, 25, 70, 100].map(C.ondas), [1, 1, 2, 4, 5]);
+});
+
+test('al cerrar sesión el teléfono deja de recibir avisos, y un servicio nuevo hace sonar la campana', () => {
+  assert.equal(read('supabase.js').match(/_salidaVoluntaria = true;\s+if \(window\.AuxAvisosPush\) await window\.AuxAvisosPush\.salir\(\)/g).length, 2);
+  assert.match(read('operator-service-bridge.js'), /auxilios:servicio-asignado/);
+  for (const e of ['push', 'notificationclick']) assert.ok(read('sw.js').includes("addEventListener('" + e + "'"));
+});
+
 test('el engranaje del chofer abre Mi cuenta y la app la carga y la guarda sin conexión', () => {
   assert.match(read('sigma.js'), /function _abrirPanelChofer\(\) \{ window\.AuxCuentaChofer\?\.abrir\(\); \}/);
   const index = read('Index.html'), sw = read('sw.js');
-  for (const f of ['driver-account-v1.js', 'driver-account-v1.css']) { assert.ok(index.includes('/' + f + '?v=')); assert.ok(sw.includes("'/" + f + "'")); }
+  for (const f of ['driver-account-v1.js', 'driver-account-v1.css', 'sonidos-v1.js', 'sonidos-v1.css', 'avisos-push-v1.js', 'avisos-push-v1.css']) { assert.ok(index.includes('/' + f + '?v=')); assert.ok(sw.includes("'/" + f + "'")); }
   assert.match(read('driver-account-v1.css'), /prefers-reduced-motion: no-preference/);
 });
