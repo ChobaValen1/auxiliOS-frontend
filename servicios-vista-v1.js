@@ -145,7 +145,11 @@
     if (solo && solo.gone) return { tono: 'amber', texto: 'Sin asignar', pie: tiempo('warn', 'triangle-alert', `Ya no está en ${P().nombrePortal(solo.portal)}`, `Ya no figura en ${P().nombrePortal(solo.portal)}: puede estar anulado. Verificalo antes de mandar un móvil.`) };
     if (o.isProgrammedService(s)) return { tono: 'programmed', texto: 'Programado', pie: tiempo('info', 'calendar-clock', o.programmedWhen(s)) };
     const meta = o.statusMeta[clave(s)] || o.statusMeta.pending;
-    if (porRevisar(s)) return { tono: meta.tone, texto: meta.label, pie: tiempo('warn', 'file-check', o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Remito para revisar' : 'Documento observado') };
+    if (porRevisar(s)) {
+      const texto = o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Revisar remito' : 'Documento observado';
+      // Con remito firmado, el aviso es el botón que lo abre.
+      return { tono: meta.tone, texto: meta.label, pie: o.hasSignedRemito(s) ? `<button type="button" class="os-alert-time is-warn sv-ver-remito" data-sv="remito" title="${esc(texto)}: abrir el remito firmado">${ico('file-check')}<span>${esc(texto)}</span></button>` : tiempo('warn', 'file-check', texto) };
+    }
     const a = o.serviceAlert(s), cola = o.queueInfo(s);
     // Lo que ya dice «Vence» no se repite en Estado.
     if (a && a.text !== 'Arribado' && !(a.kind !== 'arrived' && Number.isFinite(venceEn(s)))) return { tono: meta.tone, texto: meta.label, pie: tiempo(a.level, a.kind === 'arrived' ? 'clock' : 'triangle-alert', a.kind === 'late' ? a.text.replace(/^Atrasado (.*)$/, '$1 tarde') : a.text, a.title) };
@@ -177,7 +181,7 @@
   }
   function celdaEstado(s, e) {
     const pie = e.pie || (pendiente(s) ? tiempo('warn', 'pencil', 'Falta ' + C().textoFalta(s.service_id)) : ''), plata = cobro(s);
-    return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span>${O().isDriverActivated(s) || O().isProgrammedService(s) ? '' : O().remitoChip(s)}${O().serviceActionsCell(s)}</span>${pie || plata ? `<div class="sv-pie">${pie}${plata}</div>` : ''}`;
+    return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span>${O().serviceActionsCell(s)}</span>${pie || plata ? `<div class="sv-pie">${pie}${plata}</div>` : ''}`;
   }
   function filaServicio(s) {
     const o = O(), aviso = porRevisar(s) ? null : o.serviceAlert(s), vence = venceEn(s), llego = clave(s) === 'at_origin' && s.arrived_at, e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
@@ -252,6 +256,7 @@
     const id = tr.dataset.serviceId, pedido = tr.dataset.inboundId, menu = ev.target.closest('.os-more'), que = (ev.target.closest('[data-sv]') || {}).dataset;
     if (menu && pedido) { ev.stopPropagation(); return menuPedido(menu, pedido); }
     if (que && que.sv === 'asignar') return global.asignarServicioRapido(id);
+    if (que && que.sv === 'remito') return global.abrirRemitoFirmadoOperador(id);
     if (ev.target.closest('button, a, [role="button"]')) return; // «Cargar» y el menú de estado los atienden sus módulos
     if (String(global.getSelection && global.getSelection() || '')) return; // está copiando un dato
     abrirFila(tr);

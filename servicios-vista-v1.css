@@ -67,16 +67,21 @@
 #screen-operaciones .sv-calle.sv-nada { font-weight: var(--ax-fw-regular); }
 #screen-operaciones .sv-localidad { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 6px; overflow: hidden; color: var(--ax-text-3); text-overflow: ellipsis; white-space: nowrap; }
 
-/* Estado: la pastilla cambia el estado, el remito al lado, los tres puntos a la derecha y abajo el tiempo y el cobro. */
+/* Estado: la pastilla cambia el estado, los tres puntos a la derecha y abajo el tiempo y el cobro. */
 #screen-operaciones .sv-table td.col-status .os-status-line { display: flex; }
 #screen-operaciones .sv-table td.col-status .os-status[role="button"] { min-height: 28px; }
 #screen-operaciones .sv-table td.col-status .os-status.pe-estado { padding: 3px 9px 3px 8px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-pill); color: var(--ax-text-2); }
 #screen-operaciones .sv-table td.col-status .os-status:is(.is-tomado, .is-esperando)::before { background: var(--ax-info); }
-#screen-operaciones .sv-table td.col-status .os-document-state.os-remito-ico { width: 26px; height: 26px; font-size: 13px; }
 #screen-operaciones .sv-pie { display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: 3px; }
 #screen-operaciones .sv-table .os-alert-time { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 3px 0 0 !important; padding: 0; overflow: hidden; background: none; font-size: var(--ax-fs-sm) !important; line-height: 18px; white-space: nowrap; }
 #screen-operaciones .sv-pie .os-alert-time { margin: 0 !important; }
 #screen-operaciones .sv-table .os-alert-time > span { overflow: hidden; text-overflow: ellipsis; }
+/* «Revisar remito» abre el remito. En un solo renglón: si falta lugar, se recorta el cobro. */
+#screen-operaciones .sv-table td.col-status .sv-pie :is(.sv-ver-remito, .sv-ver-remito > span, .sv-cobro) { white-space: nowrap !important; }
+#screen-operaciones .sv-table td.col-status .sv-ver-remito { flex: 0 0 auto; height: 20px; min-height: 0; border: 0; border-radius: var(--ax-radius-sm); font-family: var(--ax-font); font-weight: var(--ax-fw-semibold); cursor: pointer; }
+#screen-operaciones .sv-table .sv-ver-remito > span { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 120ms; }
+#screen-operaciones .sv-table tr:hover .sv-ver-remito > span, #screen-operaciones .sv-table .sv-ver-remito:focus-visible > span { text-decoration-color: currentColor; }
+#screen-operaciones .sv-table .sv-ver-remito:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 #screen-operaciones .sv-table .os-alert-time.is-info { color: var(--ax-text-2) !important; font-weight: var(--ax-fw-regular); }
 #screen-operaciones .sv-cobro { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-variant-numeric: tabular-nums; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 #screen-operaciones .sv-pie .os-alert-time + .sv-cobro { padding-left: 8px; border-left: 1px solid var(--ax-border-strong); }
@@ -143,6 +148,7 @@
   #screen-operaciones .sv-table td { min-width: 0; padding: 0; border: 0; }
   #screen-operaciones .sv-table td.col-route, #screen-operaciones .sv-table .pe-pedido td.col-status { grid-column: 1 / -1; }
   #screen-operaciones .sv-table tr:not(.pe-pedido) td.col-status { order: -1; }
+  #screen-operaciones .sv-table td.col-status .sv-ver-remito { height: var(--ax-h-lg); }
   #screen-operaciones .sv-table td.col-type { grid-column: 1 / -1; }
   #screen-operaciones .sv-table td.col-type .sv-celda { display: flex; gap: 8px; min-height: 0; }
   #screen-operaciones .sv-table td.col-code { order: -2; }
