@@ -379,6 +379,7 @@
   function avisarNuevos() {
     const ids = lista().filter(p => !p.gone).map(p => p.order_id), nuevos = E.vistos ? lista().filter(p => !p.gone && !E.vistos.has(p.order_id)) : [];
     E.vistos = new Set([...(E.vistos || []), ...ids]);
+    if (nuevos.length) global.dispatchEvent(new CustomEvent('auxilios:pedidos-nuevos', { detail: { id: nuevos.map(p => p.order_id).sort().join(','), texto: nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos` } }));
     if (nuevos.length && !(auto() && auto().A.prendida)) avisar(nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos`, 'info');
   }
 
@@ -625,7 +626,7 @@
     }, 15000);
   }
 
-  const api = { E, VENTANA, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
+  const api = { E, VENTANA, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

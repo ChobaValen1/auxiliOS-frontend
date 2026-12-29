@@ -341,3 +341,13 @@ test('la guía dice qué falta y en qué orden',()=>{
   assert.equal(P.guia(w({logistics_type:'third_party'}),P1).listo,true);
   assert.equal(P.guia({...w(),portalAuto:null},P1),null,'una carga manual no cambia');assert.equal(P.guia(w({},'edit'),P1),null);
 });
+test('un pedido nuevo avisa una sola vez para que suene la Campana; los que ya estaban al entrar no',()=>{
+  const antes={ord:P.E.pedidos,vistos:P.E.vistos,disp:globalThis.dispatchEvent,CE:globalThis.CustomEvent,OS:globalThis.OperatorServices},ev=[];globalThis.OperatorServices={role:()=>'operador'};
+  globalThis.CustomEvent=class{constructor(type,o){this.type=type;this.detail=o.detail;}};globalThis.dispatchEvent=e=>ev.push(e);
+  const p=(id,n)=>({order_id:id,portal:'SOS',order_number:n,data:{}});
+  try{
+    P.E.vistos=null;P.E.pedidos=[p('a','1')];P.avisarNuevos();assert.equal(ev.length,0);
+    P.E.pedidos=[p('a','1'),p('c','3'),p('b','2')];P.avisarNuevos();P.avisarNuevos();
+    assert.equal(ev.length,1);assert.equal(ev[0].type,'auxilios:pedidos-nuevos');assert.deepEqual({...ev[0].detail},{id:'b,c',texto:'2 pedidos nuevos'});
+  }finally{P.E.pedidos=antes.ord;P.E.vistos=antes.vistos;globalThis.dispatchEvent=antes.disp;globalThis.CustomEvent=antes.CE;globalThis.OperatorServices=antes.OS;}
+});

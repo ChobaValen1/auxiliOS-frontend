@@ -450,6 +450,7 @@
       /* Tema de pantalla: en el teléfono se elige acá (en la computadora también está el botón al lado del perfil). */
       + area('Tema','Oscuro, Claro o el que use tu dispositivo.','◐',
           '<div class="aux-theme-area">'+(typeof window !== 'undefined' && window.AuxTheme ? window.AuxTheme.pickerHtml() : '')+'<p class="aux-area-note">Se guarda para vos en este dispositivo. Sistema sigue el modo del celular o la computadora.</p></div>')
+      + (typeof window !== 'undefined' && window.AuxSonidos && window.AuxSonidos.panelHtml() ? area('Sonidos','Avisos de servicios sin asignar o atrasados.','♪','<div class="aux-theme-area">'+window.AuxSonidos.panelHtml()+'</div>') : '')
       + '</div></div>';
   }
 
