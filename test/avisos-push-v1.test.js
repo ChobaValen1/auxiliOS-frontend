@@ -15,6 +15,7 @@ before(async()=>{
    create table users(user_id uuid primary key,is_active boolean default true);
    create table operator_services(service_id uuid primary key,assigned_driver_id uuid,status text,service_order_number text,scheduled_for timestamptz,origin text);
    create table vault.decrypted_secrets(name text,decrypted_secret text);
+   create function vault.create_secret(s text,n text) returns void language sql as $$insert into vault.decrypted_secrets values(n,s)$$;
    create table net.llamadas(n serial,url text,body jsonb,headers jsonb);
    create function net.http_post(url text,body jsonb,headers jsonb,timeout_milliseconds int) returns bigint language plpgsql as $$begin if url='falla' then raise exception 'sin red';end if;insert into net.llamadas(url,body,headers) values(url,body,headers);return 1;end$$;`);
   const sql=fs.readFileSync('migrations/20261229120000_avisos_push_chofer_v1.sql','utf8');
@@ -53,6 +54,12 @@ test('permisos: sólo choferes, sólo servidores de navegadores, y el teléfono 
   await pg.exec('reset role');assert.equal((await pg.query('select count(*)::int n from push_subscriptions where user_id=$1',[A])).rows[0].n,2,'no borra la de otro');
   await guardar();assert.equal((await pg.query('select user_id u from push_subscriptions where endpoint=$1',[FCM])).rows[0].u,B);
   await como(A,'operador');await assert.rejects(guardar(),/choferes/);
+});
+test('las claves se generan una sola vez y sólo las lee la función',async()=>{
+  const k=async(...a)=>(await pg.query(`select avisos_push_claves_v1(${a.map((_,i)=>'$'+(i+1))}) k`,a)).rows[0].k;
+  await pg.exec('set role service_role');assert.deepEqual(await k(),{publica:null,privada:null,secreto:'s3'});
+  assert.equal((await k('p1','x1')).publica,'p1');assert.equal((await k('p2','x2')).privada,'x1');
+  await pg.exec('reset role;set role authenticated');await assert.rejects(k(),/permission denied/);await pg.exec('reset role');
 });
 test('sw.js: con la app a la vista la notificación va muda; cerrada, vibra; al tocarla abre los servicios',async()=>{
   const ev={},avisadas=[],mensajes=[];let ventanas=[],abierta=null;

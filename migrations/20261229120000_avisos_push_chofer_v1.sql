@@ -1,6 +1,6 @@
 -- Aviso en el teléfono del chofer cuando se le asigna un servicio, con la app cerrada.
--- La base llama a la función «avisos-push» con pg_net después de confirmar la asignación. Sin las dos claves en Vault
--- (avisos_push_url y avisos_push_secreto) no llama a nadie: la migración sola no cambia nada.
+-- La base llama a la función «avisos-push» con pg_net después de confirmar la asignación. Sin avisos_push_url en Vault
+-- no llama a nadie: la migración sola no cambia nada. Las claves viven en Vault y nadie las copia a mano.
 begin;
 create extension if not exists pg_net with schema extensions;
 
@@ -34,6 +34,30 @@ returns void language sql security definer set search_path='' as $f$
 $f$;
 revoke all on function public.save_push_subscription_v1(text,text,text),public.delete_push_subscription_v1(text) from public,anon;
 grant execute on function public.save_push_subscription_v1(text,text,text),public.delete_push_subscription_v1(text) to authenticated;
+
+-- Claves para la función «avisos-push» (sólo service_role). La primera vez guarda el par que ella misma generó.
+create function public.avisos_push_claves_v1(p_publica text default null,p_privada text default null)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+begin
+ if p_publica is not null and p_privada is not null then
+  perform pg_advisory_xact_lock(hashtext('avisos_push_claves_v1'));
+  if not exists(select 1 from vault.decrypted_secrets where name in('avisos_push_publica','avisos_push_privada')) then
+   perform vault.create_secret(p_publica,'avisos_push_publica');
+   perform vault.create_secret(p_privada,'avisos_push_privada');
+  end if;
+ end if;
+ return (select jsonb_build_object(
+  'publica',max(decrypted_secret) filter(where name='avisos_push_publica'),
+  'privada',max(decrypted_secret) filter(where name='avisos_push_privada'),
+  'secreto',max(decrypted_secret) filter(where name='avisos_push_secreto')) from vault.decrypted_secrets where name like 'avisos\_push\_%');
+end $f$;
+revoke all on function public.avisos_push_claves_v1(text,text) from public,anon,authenticated;
+grant execute on function public.avisos_push_claves_v1(text,text) to service_role;
+do $f$ begin
+ if not exists(select 1 from vault.decrypted_secrets where name='avisos_push_secreto') then
+  perform vault.create_secret(replace(gen_random_uuid()::text||gen_random_uuid()::text,'-',''),'avisos_push_secreto');
+ end if;
+end $f$;
 
 create function app_private.push_driver_assignment_v1()
 returns trigger language plpgsql security definer set search_path='' as $f$

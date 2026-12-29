@@ -5,9 +5,8 @@
 
 ## Encender los avisos al teléfono
 
-1. Aplicar `migrations/20261229120000_avisos_push_chofer_v1.sql` (instala `pg_net`).
-2. Generar las claves con `npx web-push generate-vapid-keys` y cargar los secretos `AVISOS_PUSH_PUBLICA`, `AVISOS_PUSH_PRIVADA` y `AVISOS_PUSH_SECRETO` (este último, al azar).
-3. Desplegar `supabase/functions/avisos-push` sin `verify_jwt`: la función valida el secreto.
-4. Guardar en Vault `avisos_push_url` (dirección de la función) y `avisos_push_secreto` (el mismo secreto).
+1. Aplicar `migrations/20261229120000_avisos_push_chofer_v1.sql` (instala `pg_net` y crea el secreto compartido en Vault).
+2. Desplegar `supabase/functions/avisos-push` sin `verify_jwt`: la función valida el secreto. Genera sus claves la primera vez y las guarda en Vault.
+3. Guardar en Vault `avisos_push_url` con la dirección de la función.
 
-Hasta el paso 3 la app no ofrece «Avisarme»; hasta el 4 la base no llama a nadie. Para apagarlo, borrar `avisos_push_url` de Vault. Si se cambian las claves, cada teléfono se vuelve a suscribir al abrir la app.
+Hasta el paso 2 la app no ofrece «Avisarme»; hasta el 3 la base no llama a nadie. Para apagarlo, borrar `avisos_push_url` de Vault.
