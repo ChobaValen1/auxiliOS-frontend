@@ -1,8 +1,8 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v798-sonidos';
+const CACHE_NAME='auxilios-v799-sonidos';
 // Tiene que ser igual a AUXILIOS_BUILD_ID (config.js): es la versión con la que la app pide sus archivos.
-const BUILD_ID='sonidos-v798-20261229';
+const BUILD_ID='sonidos-v799-20261229';
 const REVISAR_CADA_MS=10*60*1000;
 const conVersion=ruta=>/\.(js|css)$/.test(ruta)?ruta+'?v='+BUILD_ID:ruta;
 const PRECACHE_ASSETS=[
@@ -41,7 +41,7 @@ const PRECACHE_ASSETS=[
   '/remito-mobile-flow-v3.css','/remito-mobile-flow-v3.js','/driver-fit-v1.css','/remito-delivery-feedback.js','/remito-delivery-feedback.css',
   '/driver-km-v1.js','/driver-km-v1.css',
   '/operator-remito-review-v2.css','/operator-remito-review-v2.js',
-  '/supabase.js','/offline.js','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/manifest.json',
+  '/supabase.js','/offline.js','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/manifest.json',
   '/assets/icons/icon-192.png','/assets/icons/icon-512.png'
 ];
 

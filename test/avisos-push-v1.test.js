@@ -74,3 +74,30 @@ test('sw.js: con la app a la vista la notificación va muda; cerrada, vibra; al 
   await emitir('notificationclick',{notification:{close(){}}});assert.equal(mensajes[0].tipo,'abrir-servicios');
   ventanas=[];await emitir('notificationclick',{notification:{close(){}}});assert.equal(abierta,'/');
 });
+test('el chofer no puede cerrar el modal: sólo permitir, salir de la cuenta o pasar si falla la red',async()=>{
+  const armar=async(permiso,respuesta,{rol='chofer',falla=false,clave=K}={})=>{
+    const ev={},llamadas=[],clases=()=>({add(){},remove(){}});let modal=null;
+    const texto={innerHTML:'',focus(){m.foco=true;},classList:clases(),querySelector:()=>({focus(){m.foco=true;}})};
+    const document={readyState:'complete',visibilityState:'visible',documentElement:{classList:clases()},querySelectorAll:()=>[],addEventListener:(n,f)=>{ev[n]=f;},body:{appendChild(x){modal=x;}},
+      createElement:()=>({dataset:{},classList:{add(){modal=null;},remove(){}},setAttribute(){},contains:()=>false,remove(){},querySelectorAll:()=>[],querySelector:()=>texto})};
+    const Notification={permission:permiso,requestPermission:async()=>Notification.permission=respuesta};
+    const sub={toJSON:()=>({endpoint:FCM,keys:{}}),unsubscribe:async()=>{}},reg={pushManager:{getSubscription:async()=>null,subscribe:async()=>sub},showNotification:async()=>{}};
+    const window={document,Notification,PushManager:1,addEventListener(){}},ctx={window,document,Notification,Uint8Array,atob,Date,Promise,setTimeout:(f,t)=>setTimeout(f,t).unref(),navigator:{userAgent:'Android',serviceWorker:{ready:Promise.resolve(reg),getRegistration:async()=>reg,addEventListener(){}}},
+      PERFIL_USUARIO:{user_id:A,roles:{name:rol}},_db:{functions:{invoke:async()=>({data:{clave}})},rpc:async n=>{llamadas.push(n);return falla?{error:{}}:{};}}};
+    vm.runInNewContext(fs.readFileSync('avisos-push-v1.js','utf8'),ctx);await window.AuxAvisosPush.revisar();
+    const m={ev,llamadas,Notification,paso:()=>modal?modal.dataset.paso:null,acciones:()=>[...texto.innerHTML.matchAll(/data-push="(\w+)"/g)].map(x=>x[1]),
+      tocar:async a=>{assert.ok(m.acciones().includes(a),a);ev.click({target:{closest:()=>({dataset:{push:a}})}});await new Promise(r=>setTimeout(r,20));}};
+    return m;
+  };
+  let m=await armar('default','default');assert.equal(m.paso(),'pedir');
+  let frenado=false;m.ev.keydown({key:'Escape',preventDefault(){frenado=true;},stopImmediatePropagation(){}});assert.ok(frenado);assert.equal(m.paso(),'pedir');
+  assert.deepEqual(m.acciones(),['prender','salir']);m.foco=false;m.ev.focusin({target:{}});assert.ok(m.foco,'el foco no pasa a lo de atrás');
+  await m.tocar('prender');assert.equal(m.paso(),'falta');assert.deepEqual(m.acciones(),['prender','salir']);
+  m.Notification.requestPermission=async()=>m.Notification.permission='granted';
+  await m.tocar('prender');assert.equal(m.paso(),'listo');assert.deepEqual(m.llamadas,['save_push_subscription_v1']);
+  m=await armar('default','denied');await m.tocar('prender');assert.equal(m.paso(),'bloqueado');assert.deepEqual(m.acciones(),['revisar','salir']);
+  await m.tocar('revisar');assert.equal(m.paso(),'bloqueado');
+  m=await armar('default','granted',{falla:true});await m.tocar('prender');assert.equal(m.paso(),'error');await m.tocar('pasar');assert.equal(m.paso(),null);
+  assert.equal((await armar('granted')).paso(),null,'ya activado');assert.equal((await armar('default','',{rol:'operador'})).paso(),null);
+  assert.equal((await armar('default','',{clave:null})).paso(),null,'si el servidor no contesta, se puede trabajar');
+});
