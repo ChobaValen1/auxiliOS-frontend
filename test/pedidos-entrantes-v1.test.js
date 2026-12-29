@@ -144,6 +144,41 @@ test('un pedido de Cardinal: estado, tipo y campos',()=>{
   const m=P.campos({order_number:'1',data:{vehiculo:'MERCEDES BENZ SPRINTER'}});assert.deepEqual([m.vehicle_make,m.vehicle_model],['MERCEDES BENZ','SPRINTER']);
   assert.equal(P.viaTexto('CARDINAL'),'Portal Cardinal');assert.match(P.alertas([{portal:'CARDINAL',session_ok:true}],Date.now())[0],/Asignador/);
 });
+test('reconoce la dirección aunque Google la abrevie, y no la confunde con otra',()=>{
+  const PB=', Provincia de Buenos Aires',va=(calle,localidad,mainText,zona)=>P.direccionSegura({calle,localidad},[{mainText,secondaryText:zona}]);
+  for(const x of [['INTENDENTE CELESTINO GALVÁN 1106','LUIS GUILLON','Int. Celestino Galván 1106','Luis Guillon'+PB],['AVENIDA V. FAIR 337','MONTE GRANDE','Vicente Fair 337','Monte Grande'+PB],['PASEO 128 1189','VILLA GESELL','P.º. 128 1189','Villa Gesell'+PB],['LOS LAURELES - 502 2534','Gobernador Costa','Los Laureles 2534','Gdor. Costa'+PB],['Calle 149 1100 & Calle 13','Berisso','C. 149 & C. 13','Berisso'+PB],['AV PUEYRREDON (ESQUINA VALENTIN GOMEZ)','Ciudad Autónoma de Buenos Aires','Av. Pueyrredón & Valentín Gómez','Buenos Aires'],['PRESIDENTE CARLOS PELLEGRINI 1','GENERAL MADARIAGA','Carlos Pellegrini 1','General Juan Madariaga'+PB]])assert.equal(va(...x),0,x[0]);
+  for(const x of [['PASEO 128 1189','VILLA GESELL','Av. 128 1189','Villa Gesell'+PB],['V. LOPEZ 337','MONTE GRANDE','Vicente Fair 337','Monte Grande'+PB],['J. PEREZ 100','LANUS','Juan Gomez 100','Lanus'+PB],['AV PUEYRREDON 100','Ciudad Autónoma de Buenos Aires','Av. Pueyrredón 100','San Martín, Buenos Aires'],['Calle 149 1100 & Calle 13','Berisso','C. 1100 & C. 13','Berisso'+PB]])assert.equal(va(...x),-1,x[0]);
+});
+test('sin altura o con la calle sola no se da por validada',()=>{
+  const s=(mainText,z)=>[{mainText,secondaryText:z+', Provincia de Buenos Aires'}];
+  for(const x of [['RUTA 74','General Madariaga','RP74'],['RUTA 74 0','General Madariaga','Ruta 74'],['PASEO 128','Villa Gesell','Paseo 128'],['DIAG 74','La Plata','Diag. 74']])assert.equal(P.direccionSegura({calle:x[0].replace(/ 0$/,''),localidad:x[1]},s(x[2],x[1])),-1,x[0]);
+  const c={calle:'CALLE 467 158',localidad:'MELCHOR ROMERO'};
+  assert.deepEqual([P.tieneAltura(c,'C. 467, Melchor Romero, Provincia de Buenos Aires'),P.tieneAltura(c,'C. 467 158, B1896 La Plata'),P.tieneAltura({calle:'Calle 1 & Calle 2'},'C. 1')],[false,true,true]);
+  const e={calle:'Calle 149 & Calle 13'};
+  assert.deepEqual([P.tieneAltura(e,'Melchor Romero, Provincia de Buenos Aires'),P.tieneAltura(e,'Cambaceres & Perseverancia, B1923 Berisso')],[false,true]);
+  const z={localidad:'GENERAL MADARIAGA'};
+  assert.deepEqual(['Mendoza, Morón, Buenos Aires Province','Ruta 74, General Juan Madariaga, Buenos Aires'].map(secondaryText=>P.enZona(z,{secondaryText})),[false,true]);
+});
+test('la referencia del portal: separa origen y destino, y corrige una esquina cargada como altura',()=>{
+  const sos={referencia:'Referencia de Origen REFERENCIA: ruta 11 mano a ostende > fte a casino > Referencia de Destino REFERENCIA: ESQ BUENOS AIRES>'},car={referencia:'Origen: E/ 12 Y 13. Destino: E/ 43 Y 44 // TALLER//'};
+  assert.deepEqual(['origen','destino'].map(l=>P.referenciaDe(sos,l)),['ruta 11 mano a ostende > fte a casino','ESQ BUENOS AIRES']);
+  assert.deepEqual(['origen','destino'].map(l=>P.referenciaDe(car,l)),['E/ 12 Y 13','E/ 43 Y 44 // TALLER//']);
+  assert.deepEqual(['origen','destino'].map(l=>P.referenciaDe({referencia:'SIN MARCAS'},l)),['SIN MARCAS','']);
+  const l=(referencia,origen='CALLE 467 158')=>P.lugarDe({origen,origen_localidad:'MELCHOR ROMERO',referencia},'origen').calle;
+  assert.deepEqual([l('CTE> CORRIGE ORIGEN 467 ESQ 158> VHC EN Calle>'),l('467 ESQ 160'),l('1467 ESQ 158'),l('')],['Calle 467 & Calle 158','CALLE 467 158','CALLE 467 158','CALLE 467 158']);
+});
+test('si Google no la encuentra, pregunta de otra forma',()=>{
+  const PB='Provincia de Buenos Aires';
+  assert.deepEqual(P.consultas({calle:'Calle 172 & Calle 529',localidad:'Melchor Romero',texto:'Calle 172 & Calle 529, Melchor Romero'},PB,''),['Calle 172 & Calle 529, Melchor Romero, '+PB,'Calle 172 & Calle 529, La Plata, '+PB,'Calle 529 & Calle 172, La Plata, '+PB]);
+  assert.equal(P.consultas({calle:'RUTA 11 398',localidad:'VALERIA DEL MAR',texto:'x'},'BUENOS AIRES','ruta 11 mano a ostende > fte a casino valeria > vhc en ruta')[1],'casino valeria, VALERIA DEL MAR, BUENOS AIRES');
+  assert.equal(P.consultas({calle:'RUTA 74',localidad:'MADARIAGA',texto:'x'},'','ESTACION DE SERV AXION')[1],'ESTACION DE servicio AXION, MADARIAGA');
+  assert.equal(P.consultas({calle:'CALLE 10 2330',localidad:'LA PLATA',texto:'x'},'','e/ 5 y 6').length,1);
+  assert.equal(P.pista({portalAuto:{donde:'SOS',pistas:{origin:'ESTACION'}}},'origin'),'SOS indica: ESTACION');assert.equal(P.pista({},'origin'),'');
+});
+test('las indicaciones de SOS van una por renglón',()=>{
+  assert.equal(P.observaciones({referencia_servicio:'HORA HASTA: 16:00 LLAVES DEL VEHICULO: SI RECIBE VEHICULO: TALLER TELEFONO RECIBE VEHICULO: 1100'}),'Referencia de servicio:\nHORA HASTA: 16:00\nLLAVES DEL VEHICULO: SI\nRECIBE VEHICULO: TALLER\nTELEFONO RECIBE VEHICULO: 1100');
+  assert.equal(P.campos({order_number:'1',data:{vehiculo:'VW FOX 1.6'}}).vehicle_make,'VOLKSWAGEN');
+});
 test('una esquina sólo coincide con la misma esquina',()=>{
   const s=mainText=>({mainText,secondaryText:'La Plata, Provincia de Buenos Aires, Argentina'}),d={calle:'Calle 607 & Calle 10',localidad:'La Plata'};
   assert.equal(P.direccionSegura(d,[s('C. 607 10'),s('C. 10 & C. 607')]),1);
@@ -158,7 +193,7 @@ test('estado, móvil y hora prometida del portal',()=>{
   assert.equal(P.demoraPrometida(d({derivado:'15:01',llegada:'',demora:'70',estado:'ASIGNADO'})),75);
   assert.equal(P.demoraPrometida(d({derivado:'23:50',llegada:'00:40',demora:'-20'})),30,'cruza la medianoche');
   assert.equal(P.demoraPrometida(d({demora:''})),0);
-  assert.equal(P.reloj(d({}),A).texto,'Arribado en SOS 14:53');
+  assert.deepEqual(P.reloj(d({}),A),{nivel:'danger',texto:'Arribado en SOS 14:53, sin cargar'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado, vence en 16 min'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'-70',estado:'ASIGNADO'}),A),{nivel:'danger',texto:'Demora vencida hace 1 h 10 min'});
   assert.match(P.reloj(d({llegada:'',estado:'ACEPTADO'}),A).texto,/^Espera/);
@@ -280,4 +315,21 @@ test('SQL: permisos y descarte',async()=>{
   await como('operador');await db.query('select public.discard_inbound_order_v1($1)',[id]);await guardar([ped({color:'ROJO'})]);assert.equal((await listar()).orders.length,0,'un descartado no vuelve');
   await assert.rejects(guardar([ped({},"1' or")]),/check/);
   const priv=(await db.query(`select has_table_privilege('authenticated','public.inbound_service_orders','select') t,has_function_privilege('anon','public.list_inbound_orders_v1()','execute') f`)).rows[0];assert.deepEqual(priv,{t:false,f:false});
+});
+
+test('la guía dice qué falta y en qué orden',()=>{
+  const w=(x={},m='create')=>({mode:m,portalAuto:{donde:'SOS',movil:'Móvil 581'},items:[{concept_id:'l',name:'Liviano'},{concept_id:'u',name:'UML',single_address:true}],context:{bases:[{base_id:'b',name:'Base La Plata'}]},data:{origin:'Calle 1 20, La Plata',origin_lat:-34.9,destination:'Calle 2 30, La Plata',destination_lat:-34.8,primary_concept_id:'l',billing_base_id:'b',estimated_distance_km:23.4,vehicle_plate:'AB123CD',...x}}),P1={peajes:'mixed_manual'};
+  const g=P.guia(w(),P1);
+  assert.equal(g.titulo,'Sólo falta elegir el chofer y el móvil');assert.match(g.detalle,/SOS · En el portal: Móvil 581 · También podés crearlo sin asignar/);
+  assert.deepEqual(g.pasos.filter(p=>p.estado==='ok').map(p=>p.texto),['Calle 1 20','Calle 2 30','Liviano','Base La Plata','23,4 km','Peajes: uno y uno']);
+  assert.equal(P.guia(w({assigned_driver_id:1,assigned_truck_id:2}),P1).titulo,'Listo para crear');
+  assert.equal(P.guia(w({origin_lat:'',billing_base_id:''}),{demora:true}).titulo,'Falta completar el origen, la demora, el formato de peajes, el chofer y el móvil');
+  assert.equal(P.guia(w({vehicle_plate:'KKX3XXX'}),P1).pasos.find(p=>p.key==='patente').estado,'revisar');
+  assert.equal(P.guia(w({primary_concept_id:'u',destination_lat:''}),P1).pasos.some(p=>p.key==='destino'),false);
+  assert.equal(P.guia(w({logistics_type:'third_party'}),P1).listo,true);
+  assert.equal(P.guia({...w(),portalAuto:null},P1),null,'una carga manual no cambia');assert.equal(P.guia(w({},'edit'),P1),null);
+});
+test('en «Todos» los pedidos se separan de los servicios',()=>{
+  const [a,b]=P.separar([1,2],7,9);assert.match(a,/colspan="9".*para cargar <b>2</);assert.match(b,/Servicios <b>7</);
+  assert.deepEqual([P.separar([],7,9),P.separar([1],0,9)],[['',''],['','']]);
 });

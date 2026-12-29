@@ -57,3 +57,45 @@
 #pe-cargando button:hover { background: var(--ax-surface-3); }
 #pe-cargando button:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { #pe-cargando li.is-ahora i { animation-duration: 3s; } }
+/* Lo que dice el portal de una dirección que falta validar. */
+#modal-operador-wizard .osv4-pista { color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.4; overflow-wrap: anywhere; }
+#modal-operador-wizard .osv4-pista[hidden] { display: none; }
+
+/* Guía del formulario: qué está listo (gris con tilde) y qué falta (ámbar). Tocar un paso lleva al campo. */
+.pe-guia { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; flex-wrap: wrap; padding: 10px var(--ax-sp-6); border-bottom: 1px solid var(--ax-border); background: var(--ax-surface-2); font-family: var(--ax-font); }
+.pe-guia[hidden] { display: none; }
+.pe-guia-que { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pe-guia-que > .ax-icon { flex: 0 0 22px; width: 22px; height: 22px; color: var(--ax-warn); }
+.pe-guia.is-listo .pe-guia-que > .ax-icon { color: var(--ax-ok); }
+.pe-guia-que b { display: block; color: var(--ax-text); font-size: var(--ax-fs-lg); font-weight: var(--ax-fw-semibold); line-height: 1.3; }
+.pe-guia-que small { display: block; color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.4; }
+.pe-guia ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.pe-guia li button { display: inline-flex; align-items: center; gap: 6px; max-width: 210px; min-height: 30px; padding: 0 11px; border: 1px solid transparent; border-radius: var(--ax-radius-pill); background: transparent; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); cursor: pointer; }
+.pe-guia li button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-guia li button .ax-icon { flex: 0 0 14px; width: 14px; height: 14px; }
+.pe-guia li .is-ok .ax-icon { color: var(--ax-ok); }
+.pe-guia li .is-falta { border-color: var(--ax-warn); background: var(--ax-warn-soft); color: var(--ax-text); font-weight: var(--ax-fw-semibold); }
+.pe-guia li .is-falta .ax-icon { color: var(--ax-warn); }
+.pe-guia li .is-revisar { border-color: var(--ax-border-strong); color: var(--ax-text); }
+.pe-guia li button:hover { background: var(--ax-surface-3); }
+.pe-guia li button:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
+/* El mismo ámbar en el campo que falta. */
+#modal-operador-wizard .osv4-reactive label.pe-falta :is(select, input, .ax-select-btn), #modal-operador-wizard .osv4-reactive .osv4-address-input.pe-falta { border-color: var(--ax-warn); }
+#modal-operador-wizard .osv4-reactive .osca-format.pe-falta { padding: var(--ax-sp-2); border-radius: var(--ax-radius); box-shadow: 0 0 0 1px var(--ax-warn); }
+
+/* Títulos que separan los pedidos de los servicios en «Todos». */
+#screen-operaciones .os-table tr.pe-separador > th { position: static; height: auto; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--ax-border); background: var(--ax-surface); color: var(--ax-text-2); font: var(--ax-fw-semibold) var(--ax-fs-sm) var(--ax-font); letter-spacing: 0; text-align: left; text-transform: none; }
+#screen-operaciones .os-table tr.pe-separador > th > span { position: sticky; left: 14px; display: inline-flex; gap: 8px; }
+#screen-operaciones .os-table tr.pe-separador b { color: var(--ax-text-3); font-weight: var(--ax-fw-medium); }
+#screen-operaciones .os-table tr.pe-separador.is-pedidos > th { color: var(--ax-text); }
+@media (max-width: 720px) {
+  .pe-guia { padding: 10px var(--ax-sp-3); }
+  .pe-guia ul { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .pe-guia li { flex: 0 0 auto; }
+  .pe-guia li:has(.is-falta) { order: -1; }
+  .pe-guia li button { min-height: 44px; }
+  #screen-operaciones .os-table tr.pe-separador, #screen-operaciones .os-table tr.pe-separador > th { display: block; width: auto; padding: 4px 0; border: 0; background: transparent; box-shadow: none; }
+  #screen-operaciones .os-table tr.pe-separador { margin: 0; }
+}
+#modal-operador-wizard .osv2-workspace.osv4-reactive:has(> .pe-guia:not([hidden])) { grid-template: 54px auto minmax(0, 1fr) 62px / minmax(0, 1fr); }
+@media (max-width: 800px) { #modal-operador-wizard .osv2-workspace.osv4-reactive:has(> .pe-guia:not([hidden])) { grid-template: minmax(54px, auto) auto auto auto / minmax(0, 1fr); } }

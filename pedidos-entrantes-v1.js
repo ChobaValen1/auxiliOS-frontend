@@ -42,7 +42,8 @@
   function sitio(calle, localidad) {
     // «LA PLATA · PC1»: la zona es un código interno de la prestadora, no va en la dirección.
     const loc = String(localidad || '').split(' · ')[0].trim();
-    return { calle: String(calle || '').trim(), localidad: loc, texto: [String(calle || '').trim(), loc].filter(Boolean).join(', ') };
+    const via = String(calle || '').trim().replace(/\s+0$/, ''); // «RUTA 74 0»: sin altura
+    return { calle: via, localidad: loc, texto: [via, loc].filter(Boolean).join(', ') };
   }
   /* Lo que hay que completar a mano, dicho antes de abrir el formulario. */
   function faltantes(d) {
@@ -53,12 +54,29 @@
     if (!d.destino && !enElLugar(d)) f.push('dirección de destino');
     return f;
   }
+  /* La referencia de cada punta. SOS: «Referencia de Origen REFERENCIA: …»; Cardinal: «Origen: … . Destino: …». */
+  function referenciaDe(d, lado) {
+    const t = String(d.referencia || '').replace(/\s+/g, ' '), corte = /(?:Referencia de )?\b(Origen|Destino)\b(?: REFERENCIA)?:|Referencia de (Origen|Destino) REFERENCIA:/g;
+    const marcas = [...t.matchAll(corte)].map(m => ({ lado: (m[1] || m[2]).toLowerCase(), desde: m.index, hasta: m.index + m[0].length }));
+    if (!marcas.length) return lado === 'origen' ? t.trim() : '';
+    const i = marcas.findIndex(m => m.lado === lado);
+    return i < 0 ? '' : t.slice(marcas[i].hasta, (marcas[i + 1] || {}).desde).replace(/^[\s>.]+|[\s>.]+$/g, '');
+  }
+  /* «CALLE 467 158» con la referencia «467 ESQ 158»: no es la altura 158, es la esquina. Sólo si son los mismos dos números. */
+  function lugarDe(d, lado) {
+    const s = sitio(d[lado], d[lado + '_localidad']), m = s.calle.match(/^(?:calle |c\.? )?(\d+) (\d+)$/i);
+    if (!m || !new RegExp(`\\b${m[1]}\\s*(?:esq(?:uina)?\\b\\.?|&|y)\\s*(?:calle\\s+|c\\.?\\s+)?${m[2]}\\b`, 'i').test(referenciaDe(d, lado))) return s;
+    return sitio(`Calle ${m[1]} & Calle ${m[2]}`, s.localidad);
+  }
+  /* SOS manda las indicaciones en un solo renglón: una por renglón se lee. */
+  const INDICACIONES = /\s+(?=(?:HORA (?:DESDE|HASTA)|Personas junto al veh[ií]culo|Menor junto al veh[ií]culo|Acompañantes - |TARJETA VERDE|LLAVES DEL VEH[IÍ]CULO|AUTORIZACI[OÓ]N|(?:TEL[EÉ]FONO )?RECIBE VEH[IÍ]CULO|RUEDAS GIRAN|INDICAR RUEDAS|VEH[IÍ]CULOS DELANTE|CONFORMIDAD DE ARRASTRE|CARGA ¿?)[^:\n]*:)/gi;
+  const enRenglones = v => String(v || '').replace(INDICACIONES, '\n').replace(/(TEL[EÉ]FONO)\n(RECIBE)/gi, '$1 $2');
   function observaciones(d) {
     const destino = sitio(d.destino, d.destino_localidad);
     return [
       d.diagnostico && 'Diagnóstico: ' + d.diagnostico, d.movil && 'Móvil necesario: ' + d.movil, d.color && 'Color: ' + d.color, d.anio && 'Modelo: ' + d.anio,
       !destino.calle && destino.localidad && 'Destino informado: ' + destino.localidad,
-      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio: ' + d.referencia_servicio, d.observaciones
+      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio:\n' + enRenglones(d.referencia_servicio), d.observaciones
     ].filter(Boolean).join('\n');
   }
   /* ── Qué está pasando con el pedido en el portal ── */
@@ -89,7 +107,7 @@
   /* Campos del formulario. Lo que el portal no trae no se pone: nada se completa por suposición. */
   const MARCA_DOBLE = /^(alfa romeo|mercedes[ -]benz|land rover|great wall)\b/i;
   function campos(pedido) {
-    const d = pedido.data || {}, auto = String(d.vehiculo || '').trim().replace(/\s+/g, ' '), marca = (auto.match(MARCA_DOBLE) || auto.match(/^\S+/) || [''])[0], c = {};
+    const d = pedido.data || {}, auto = String(d.vehiculo || '').trim().replace(/\s+/g, ' ').replace(/^VW\b/i, 'VOLKSWAGEN'), marca = (auto.match(MARCA_DOBLE) || auto.match(/^\S+/) || [''])[0], c = {};
     const poner = (k, x) => { if (x) c[k] = x; };
     poner('service_order_number', pedido.order_number);
     poner('vehicle_make', marca); poner('vehicle_model', auto.slice(marca.length).trim());
@@ -104,26 +122,79 @@
   const plano = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   /* Localidades del partido de La Plata: Google las nombra a veces por su nombre y a veces «La Plata». */
   const LA_PLATA = ['la plata', 'villa elvira', 'tolosa', 'los hornos', 'city bell', 'gonnet', 'manuel b gonnet', 'ringuelet', 'san carlos', 'altos de san lorenzo', 'melchor romero', 'lisandro olmos', 'olmos', 'abasto', 'angel etcheverry', 'etcheverry', 'villa elisa', 'jose hernandez', 'gorina', 'joaquin gorina', 'arturo segui'];
-  const calleClave = v => plano(v).replace(/\bdiag(onal)?\b\.?/g, 'diag').split(/[^a-z0-9]+/).filter(x => x && !/^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|presidente|cnel|coronel|bv|blvd|boulevard)$/.test(x));
+  /* Tratamientos y tipos de calle: cada uno los escribe a su manera, no distinguen una dirección de otra. */
+  const SOBRA = /^(calle|c|avenida|av|avda|n|nro|numero|al|de|del|la|las|los|el|y|e|gral|general|dr|doctor|pres|pte|presidente|cnel|coronel|bv|blvd|boulevard|int|intendente|gob|gdor|gobernador|ing|ingeniero|alte|almirante|cap|capitan|tte|teniente|cte|cdte|comandante|brig|brigadier|prof|profesor|sgto|sargento)$/;
+  const calleClave = v => plano(v).replace(/\bp\.?\s?º\.?/g, 'paseo ').replace(/\bdiag(onal)?\b\.?/g, 'diag').replace(/\b(pje|psje)\b\.?/g, 'pasaje').split(/[^a-z0-9]+/).filter(x => x && !SOBRA.test(x));
+  const zonaClave = v => plano(v).replace(/[^a-z0-9]+/g, ' ').trim().replace(/^[a-z]\d{4}[a-z]{0,3} /, '').replace(/\b(gral|gdor|gob|pte|int|cnel|ing|sta|sto|cdad)\b/g, x => ({ gral: 'general', gdor: 'gobernador', gob: 'gobernador', pte: 'presidente', int: 'intendente', cnel: 'coronel', ing: 'ingeniero', sta: 'santa', sto: 'santo', cdad: 'ciudad' }[x]));
+  /* Localidades que el portal y Google nombran distinto. */
+  const OTRO_NOMBRE = { 'general madariaga': 'general juan madariaga', 'ciudad autonoma de buenos aires': 'caba' };
   /* Posición de la sugerencia de Google que es, sin duda, la dirección del pedido: misma calle, misma altura y misma
      localidad, y una sola que cumpla. Si no, -1 y la elige el operador: la dirección define los km y el precio. */
+  const VIA_NUMERADA = /^(diag|ruta|rn|rp|autopista|au|paseo|alameda|pasaje|camino)$/;
   /* «Calle 607 & Calle 10»: las dos calles, sin importar el orden. null = no es una esquina. */
   function esquina(v) {
-    const p = plano(v).split(/&|\besq(?:uina)?\b\.?|\sy\s/).map(x => calleClave(x).join(' ')).filter(Boolean);
+    const lado = x => {
+      const k = calleClave(x), n = k.length;
+      // «Calle 149 1100 & Calle 13»: en una esquina la altura sobra.
+      if (n > 1 && /^\d+$/.test(k[n - 1]) && (/^\d+$/.test(k[n - 2]) || (Number(k[n - 1]) >= 100 && !VIA_NUMERADA.test(k[n - 2])))) k.pop();
+      return k.join(' ');
+    };
+    const p = plano(v).split(/&|\besq(?:uina)?\b\.?|\sy\s/).map(lado).filter(Boolean);
     return p.length === 2 ? p.sort().join('|') : null;
   }
+  /* «V. Fair» es «Vicente Fair»: una inicial vale por su palabra, si además coincide una palabra entera. */
+  function mismasPalabras(quiero, hay) {
+    const letra = x => /^[a-z]$/.test(x), igual = (x, y) => x === y || (letra(x) && /^[a-z]/.test(y) && y[0] === x) || (letra(y) && /^[a-z]/.test(x) && x[0] === y);
+    return quiero.every(x => hay.some(y => igual(x, y))) && quiero.slice(0, -1).some(x => !letra(x) && hay.includes(x));
+  }
+  function mismaAltura(calle, hay) {
+    // «Los Laureles - 502 2534»: la calle con sus dos nombres. Alcanza con uno.
+    const dos = calle.match(/^(.+?)\s+-\s+(.+?)\s+(\d+)$/), formas = [calle, ...(dos ? [`${dos[1]} ${dos[3]}`, `${dos[2]} ${dos[3]}`] : [])];
+    return formas.some(f => {
+      const quiero = calleClave(f), alt = quiero[quiero.length - 1];
+      if (quiero.length === 2 && VIA_NUMERADA.test(quiero[0])) return false; // «RUTA 74» o «PASEO 128»: es el nombre de la calle, falta la altura
+      return quiero.length > 1 && /^\d+$/.test(alt) && hay[hay.length - 1] === alt && mismasPalabras(quiero, hay) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x));
+    });
+  }
+  function enZona(sit, s) {
+    const loc = zonaClave(sit.localidad), nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : [loc, OTRO_NOMBRE[loc]].filter(Boolean);
+    const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(zonaClave);
+    // La ciudad de Buenos Aires a veces viene sola como «Buenos Aires»; en la provincia, antes va la localidad.
+    return !!loc && (partes.some(x => nombres.includes(x)) || (nombres.includes('caba') && partes[0] === 'buenos aires'));
+  }
   function direccionSegura(sit, sugerencias) {
-    const quiero = calleClave(sit.calle), loc = plano(sit.localidad).replace(/[^a-z0-9]+/g, ' ').trim(), cruce = esquina(sit.calle);
-    if (!loc || (!cruce && (quiero.length < 2 || !/^\d+$/.test(quiero[quiero.length - 1])))) return -1;
-    const nombres = LA_PLATA.includes(loc) ? [loc, 'la plata'] : loc === 'ciudad autonoma de buenos aires' ? [loc, 'cdad autonoma de buenos aires', 'caba'] : [loc];
+    const cruce = esquina(sit.calle);
     const sirven = (sugerencias || []).map((s, i) => {
-      const titulo = s.mainText || String(s.text || '').split(',')[0], hay = calleClave(titulo), otra = esquina(titulo);
+      const titulo = s.mainText || String(s.text || '').split(',')[0], otra = esquina(titulo);
       // Una esquina no es una altura: «607 y 10» no es «Calle 607 número 10».
-      const igual = cruce || otra ? cruce === otra : quiero.every(x => hay.includes(x)) && hay.every(x => quiero.includes(x) || !/\d|^(diag|bis)$/.test(x)) && hay[hay.length - 1] === quiero[quiero.length - 1];
-      const partes = String(s.secondaryText || String(s.text || '').split(',').slice(1).join(',')).split(',').map(x => plano(x).replace(/[^a-z0-9]+/g, ' ').trim());
-      return igual && partes.some(x => nombres.includes(x)) ? i : -1;
+      const igual = cruce || otra ? cruce === otra : mismaAltura(sit.calle, calleClave(titulo));
+      return igual && enZona(sit, s) ? i : -1;
     }).filter(i => i >= 0);
     return sirven.length === 1 ? sirven[0] : -1;
+  }
+  /* Google a veces acepta «C. 467 158» y ubica sólo la calle: sin la altura, el punto puede quedar a varias cuadras. */
+  function tieneAltura(sit, encontrada) {
+    const k = calleClave(sit.calle), alt = k[k.length - 1], cruce = esquina(sit.calle);
+    // Una esquina que vuelve como «Melchor Romero» es el centro de la localidad, no la esquina.
+    if (cruce) { const calle = String(encontrada).split(',')[0], hay = calleClave(calle); return !!esquina(calle) || cruce.split('|').some(x => x.split(' ').every(y => hay.includes(y))); }
+    return !/^\d+$/.test(alt || '') || calleClave(encontrada).includes(alt);
+  }
+  /* Cómo se le pregunta a Google. Si la primera no alcanza: la esquina dada vuelta y con la ciudad, o el lugar que nombra la referencia de una ruta. */
+  function consultas(sit, provincia, referencia) {
+    const armar = (...x) => x.filter(Boolean).join(', ').slice(0, 180), lista = [armar(sit.texto, provincia)], cruce = esquina(sit.calle);
+    if (cruce) {
+      const [a, b] = cruce.split('|').map(x => (/^\d+$/.test(x) ? 'Calle ' + x : x)), ciudad = LA_PLATA.includes(zonaClave(sit.localidad)) ? 'La Plata' : sit.localidad;
+      lista.push(armar(`${a} & ${b}`, ciudad, provincia), armar(`${b} & ${a}`, ciudad, provincia));
+    } else if (/^(ruta|rn|rp|autopista)\b/i.test(sit.calle)) {
+      const punto = String(referencia || '').split(/[>;|]|\/\/|\.\s/).map(x => x.trim()).filter(x => x.length > 5 && !/^(ruta|mano|vhc|vh|veh|entre|e\/)/i.test(x))[0];
+      if (punto) lista.push(armar(punto.replace(/^(fte|frente|al lado)\.?\s+(a|al|de|del)\s+/i, '').replace(/\bserv\b\.?/i, 'servicio'), sit.localidad, provincia));
+    }
+    return [...new Set(lista)];
+  }
+  /* Debajo de una dirección sin validar: lo que dice el portal, para elegir el punto sin volver a abrirlo. */
+  function pista(w, kind) {
+    const t = w && w.portalAuto && w.portalAuto.pistas && w.portalAuto.pistas[kind];
+    return t ? `${w.portalAuto.donde} indica: ${t.length > 140 ? t.slice(0, 139) + '…' : t}` : '';
   }
   /* Tipo de servicio: SOS no lo nombra y Cardinal sólo separa «mecánica ligera» de «remolque». Se deduce de dos datos del pedido y sólo entre los tipos con precio:
      mismo origen y destino → se resuelve en el lugar; con traslado → según el vehículo. Sin destino no se sugiere. */
@@ -175,6 +246,35 @@
     return base || tipo ? `${base && tipo ? 'Base y tipo sugeridos' : base ? 'Base sugerida' : 'Tipo sugerido'} por AuxiliOS.${tipo ? ' ' + a.tipoTexto + '.' : ''}` : '';
   }
 
+  /* ── Guía del formulario: qué está listo y qué falta, en el orden en que se resuelve ── */
+
+  /* c: { peajes: formato elegido, demora: falta elegirla, chofer, movil: nombres }. estado: 'ok', 'falta' o 'revisar' (conviene, pero no frena). */
+  function guia(w, c) {
+    const a = w && w.portalAuto, d = (w && w.data) || {}, x = c || {};
+    if (!a || w.mode !== 'create') return null;
+    const hay = k => d[k] !== '' && d[k] != null, item = (w.items || []).find(i => String(i.concept_id) === String(d.primary_concept_id)), uno = !!(item && item.single_address);
+    const base = ((w.context && w.context.bases) || []).find(b => String(b.base_id) === String(d.billing_base_id)), km = Number(d.estimated_distance_km), calle = v => String(v || '').split(',')[0];
+    const pasos = [], paso = (key, foco, ok, listo, falta, frase) => pasos.push({ key, foco, estado: ok ? 'ok' : 'falta', texto: ok ? listo : falta, frase });
+    paso('origen', 'osv4-origin', hay('origin_lat'), calle(d.origin), 'Origen sin validar', 'el origen');
+    if (!uno) paso('destino', 'osv4-destination', hay('destination_lat'), calle(d.destination), 'Destino sin validar', 'el destino');
+    paso('tipo', 'osv4-primary', !!item, item && item.name, 'Tipo de servicio', 'el tipo de servicio');
+    // Sin origen no se pide la base: se elige sola al validarlo.
+    if (base || hay('origin_lat')) paso('base', 'osv4-base', !!base, base && 'Base ' + String(base.name || base.base_code || '').replace(/^base\s+/i, ''), 'Base', 'la base');
+    if (base && hay('origin_lat')) paso('km', 'osv4-asphalt', km > 0, km.toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' km', 'Kilómetros', 'los kilómetros');
+    if (x.demora) paso('demora', 'osv4-delay', false, '', 'Demora', 'la demora');
+    paso('peajes', 'peajes', !!x.peajes, PEAJES_CORTO[x.peajes], 'Formato de peajes', 'el formato de peajes');
+    if (!hay('vehicle_plate') || patenteTapada(d.vehicle_plate)) pasos.push({ key: 'patente', foco: 'osv4-plate', estado: 'revisar', texto: hay('vehicle_plate') ? 'Patente incompleta' : 'Sin patente' });
+    if (d.logistics_type !== 'third_party') {
+      paso('chofer', 'osv4-driver', hay('assigned_driver_id'), x.chofer || 'Chofer', 'Chofer', 'el chofer');
+      paso('movil', 'osv4-truck', hay('assigned_truck_id'), x.movil || 'Móvil', 'Móvil', 'el móvil');
+    }
+    const faltan = pasos.filter(p => p.estado === 'falta').map(p => p.frase);
+    const lista = faltan.length > 1 ? faltan.slice(0, -1).join(', ') + ' y ' + faltan[faltan.length - 1] : faltan[0];
+    const soloEquipo = faltan.length > 0 && pasos.every(p => p.estado !== 'falta' || /^(chofer|movil)$/.test(p.key));
+    return { pasos, listo: !faltan.length, titulo: !faltan.length ? 'Listo para crear' : `${soloEquipo ? 'Sólo falta elegir' : 'Falta completar'} ${lista}`, detalle: [`Pedido de ${a.donde}`, a.movil && `En el portal: ${a.movil}`, soloEquipo && 'También podés crearlo sin asignar'].filter(Boolean).join(' · ') };
+  }
+  const PEAJES_CORTO = { customer_roundtrip: 'Peajes: cliente', provider_roundtrip: 'Peajes: prestadora', mixed_manual: 'Peajes: uno y uno' };
+
   /* Estado del pedido. La prestadora tiene los suyos; acá sólo importa qué tiene que hacer el operador. */
   function estado(p) {
     const quien = E.tomados[p.order_id];
@@ -193,7 +293,9 @@
     if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: E.ahora - Date.parse(p.first_seen_at) < 3 * 60000 ? 'Trayendo la dirección de AsistManager' : 'Falta la dirección: abrí el Asignador de AsistManager' };
     // El destino y el titular sólo están en «Servicio Completo».
     if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: trayendo ? 'Trayendo el destino de SOS' : 'Falta destino: abrí «Servicio Completo» en SOS' };
-    return { key: 'listo', label: 'Listo para cargar', nota: falta.length ? 'Falta ' + falta.join(', ') : '' };
+    // SOS tapa siempre la patente: decirlo en cada fila no distingue nada, se avisa en el formulario.
+    const dicho = falta.filter(f => f !== 'patente completa');
+    return { key: 'listo', label: 'Listo para cargar', nota: dicho.length ? 'Falta ' + dicho.join(', ') : '' };
   }
   function espera(p, ahora) {
     const min = Math.floor((ahora - Date.parse(p.derived_at || p.first_seen_at)) / 60000);
@@ -203,7 +305,8 @@
   /* El reloj del pedido. Si el portal ya tiene móvil, lo que importa es la hora prometida; si no, cuánto hace que espera. */
   function reloj(p, ahora) {
     const d = p.data || {}, fase = enPortal(d), donde = nombrePortal(p.portal), falta = Math.round((Date.parse(d.prometida) - ahora) / 60000);
-    if (fase === 'llegada') return { nivel: 'info', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}` };
+    // El móvil ya llegó y el servicio sigue sin cargar: es lo más atrasado de la lista.
+    if (fase === 'llegada') return { nivel: 'danger', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}, sin cargar` };
     if (fase === 'asignado') {
       if (!Number.isFinite(falta)) return { nivel: 'info', texto: `Asignado en ${donde}` };
       return falta < 0 ? { nivel: 'danger', texto: `Demora vencida ${edad(d.prometida, ahora)}` } : { nivel: falta <= 15 ? 'warn' : 'info', texto: `Asignado, vence en ${duracion(falta)}` };
@@ -328,7 +431,7 @@
     if (k === 'company' || k === 'provider') return `<b>${esc(nombrePortal(p.portal))}</b>`;
     if (k === 'type') return d.diagnostico || d.movil ? `<small class="pe-diag"><span class="pe-sr">Diagnóstico: </span>${esc([d.diagnostico, d.movil && 'Pide ' + d.movil.toLowerCase()].filter(Boolean).join(' · '))}</small>` : nada;
     if (k === 'code') return `<b class="os-service-code">${esc(p.order_number)}</b>${viaHtml(p.portal)}`;
-    if (k === 'route') return desde.texto || hasta.texto ? `<div class="os-hist-route">${lugar(desde, 'Origen')}${lugar(hasta, 'Destino')}</div>${PEAJES[formatoPeajes(d.peaje)] ? `<small class="pe-dato">${esc(PEAJES[formatoPeajes(d.peaje)])}</small>` : ''}` : '<span class="os-muted-value">Sin datos todavía</span>';
+    if (k === 'route') return desde.texto || hasta.texto ? `<div class="os-hist-route">${lugar(desde, 'Origen')}${!hasta.texto && enElLugar(d) ? '<span class="os-muted-value">Se atiende en el lugar</span>' : lugar(hasta, 'Destino')}</div>${PEAJES[formatoPeajes(d.peaje)] ? `<small class="pe-dato">${esc(PEAJES[formatoPeajes(d.peaje)])}</small>` : ''}` : '<span class="os-muted-value">Sin datos todavía</span>';
     if (k === 'origin' || k === 'destination') { const s = k === 'origin' ? desde : hasta; return s.texto ? `<b>${esc(s.calle || s.localidad)}</b>${s.calle && s.localidad ? `<small class="os-location-locality">${esc(s.localidad)}</small>` : ''}` : nada; }
     if (k === 'client') return d.patente || d.vehiculo ? `<b>${esc(d.patente || 'Sin patente')}</b><small>${esc([d.vehiculo || 'Sin marca / modelo', d.color].filter(Boolean).join(' · '))}</small>${d.cliente || d.telefono ? `<small class="pe-dato">${esc([d.cliente, d.telefono].filter(Boolean).join(' · '))}</small>` : ''}` : nada;
     if (k === 'status') {
@@ -347,6 +450,11 @@
     // Si ocultaron Chofer, «Cargar» va debajo del estado: el pedido siempre se puede cargar.
     const sinLugar = !cols.includes('crew') && !cols.includes('driver');
     return `<tr class="pe-pedido is-${estado(p).key}${p.gone || E.tomados[p.order_id] || oferta(p) === 'esperando' ? '' : reloj(p, E.ahora).nivel === 'danger' ? ' os-alert-danger' : ' os-alert-warn'}" data-inbound-id="${esc(p.order_id)}">${cols.map(k => `<td class="col-${k}${k === 'actions' ? ' actions' : ''}" data-label="${esc(k === 'type' ? 'Diagnóstico' : titulo(k))}">${celda(k, p)}${k === 'status' && sinLugar && puedeCargar() && !oferta(p) ? celda('crew', p) : ''}</td>`).join('')}</tr>`;
+  }
+  /* En «Todos», un título separa lo que falta cargar de los servicios. */
+  function separar(pedidos, servicios, columnas) {
+    const titulo = (texto, n, clase) => `<tr class="pe-separador ${clase}"><th scope="colgroup" colspan="${columnas}"><span>${texto} <b>${n}</b></span></th></tr>`;
+    return pedidos.length && servicios ? [titulo('Pedidos de los portales para cargar', pedidos.length, 'is-pedidos'), titulo('Servicios', servicios, 'is-servicios')] : ['', ''];
   }
   const textoBusqueda = p => { const d = p.data || {}; return [p.order_number, p.portal, d.patente, d.vehiculo, d.cliente, d.origen, d.origen_localidad, d.destino, d.destino_localidad, d.diagnostico].filter(Boolean).join(' '); };
   const lista = () => (E.activo && puedeVer() ? E.pedidos.filter(p => { const of = oferta(p); return of !== 'cerrada' && !(p.gone && of); }) : []);
@@ -429,6 +537,37 @@
     return f;
   }
 
+  const elegido = id => { const el = document.getElementById(id); return el && el.value ? (el.options[el.selectedIndex] || {}).text : ''; };
+  const campoDe = foco => (foco === 'peajes' ? document.querySelector('.osv4-reactive .osca-format') : document.getElementById(foco));
+  const cajaDe = foco => { const el = campoDe(foco); return el && (foco === 'peajes' ? el : el.closest('label') || el.closest('.osv4-address-input') || el); };
+  function guiar() {
+    const caja = document.getElementById('osv4-guia'), w = O() && O().S && O().S.wizard;
+    if (!caja) return;
+    const demora = document.querySelector('#osv4-delay [data-delay-pending]');
+    const g = guia(w, { peajes: ((O().commercialState && O().commercialState()) || {}).toll_coverage_mode, demora: !!demora && !demora.hidden, chofer: elegido('osv4-driver'), movil: elegido('osv4-truck') });
+    caja.hidden = !g;
+    document.querySelectorAll('.pe-falta').forEach(x => x.classList.remove('pe-falta'));
+    if (!g) return;
+    g.pasos.filter(p => p.estado === 'falta').forEach(p => { const c = cajaDe(p.foco); if (c) c.classList.add('pe-falta'); });
+    const html = `<div class="pe-guia-que" role="status">${ico(g.listo ? 'circle-check' : 'list-checks')}<div><b>${esc(g.titulo)}</b><small>${esc(g.detalle)}</small></div></div><ul>${g.pasos.map(p => `<li><button type="button" class="is-${p.estado}" data-pe-ir="${p.foco}">${ico(p.estado === 'ok' ? 'check' : 'pencil')}<span>${esc(p.texto)}</span>${p.estado === 'ok' ? '<i class="pe-sr">, listo</i>' : ''}</button></li>`).join('')}</ul>`;
+    caja.classList.toggle('is-listo', g.listo);
+    if (caja.__html !== html) {
+      const foco = caja.contains(document.activeElement) ? document.activeElement.dataset.peIr : '';
+      caja.innerHTML = html; caja.__html = html;
+      if (foco) { const b = caja.querySelector(`[data-pe-ir="${foco}"]`); if (b) b.focus(); }
+    }
+    return g;
+  }
+  /* Lleva al campo y lo deja con el foco puesto. */
+  function irA(foco) {
+    const caja = cajaDe(foco), el = campoDe(foco);
+    if (!caja) return;
+    caja.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const visible = x => x && x.offsetParent !== null && !x.disabled;
+    const destino = [el, ...caja.querySelectorAll('button, input, select')].find(x => x && x.matches('button, input, select, textarea') && visible(x));
+    if (destino) destino.focus({ preventScroll: true });
+  }
+
   let abriendo = false;
   async function abrir(id) {
     if (abriendo) return;
@@ -456,9 +595,12 @@
       if (carga.cancelado) { await tomar(p.order_id, false); return; }
       const w = await completarFormulario(p, o, carga);
       if (!w || carga.cancelado || o.S.wizard !== w) return;
-      const falta = sinValidar(w);
+      const falta = sinValidar(w), g = guiar();
       carga.cerrar();
-      avisar(falta.length ? `Falta revisar ${falta.join(', ')}.` : 'Servicio validado. Elegí chofer y móvil.', falta.length ? 'info' : 'success');
+      // La guía ya dice qué falta: el foco va al primer dato pendiente.
+      const primero = g && g.pasos.find(x => x.estado === 'falta');
+      if (primero) setTimeout(() => { if (o.S.wizard === w) irA(primero.foco); }, 60);
+      if (!g) avisar(falta.length ? `Falta revisar ${falta.join(', ')}.` : 'Servicio validado. Elegí chofer y móvil.', falta.length ? 'info' : 'success');
     } finally { carga.cerrar(); }
   }
   async function completarFormulario(p, o, carga) {
@@ -478,10 +620,10 @@
     if (p.company_id) await global.seleccionarEmpresaServicio(p.company_id);
     if (o.S.wizard !== w) return null; // lo cerraron mientras cargaba
     for (const [k, v] of Object.entries(campos(p))) global.osSetServicio(k, v);
-    const d = p.data || {}, desde = sitio(d.origen, d.origen_localidad), hasta = sitio(d.destino, d.destino_localidad);
+    const d = p.data || {}, desde = lugarDe(d, 'origen'), hasta = lugarDe(d, 'destino');
     if (desde.calle) global.osSetServicio('origin', desde.texto);
     if (hasta.calle) global.osSetServicio('destination', hasta.texto);
-    w.portalAuto = {};
+    w.portalAuto = { donde: nombrePortal(p.portal), movil: d.movil_asignado && enPortal(d) !== 'libre' ? movilTexto(d.movil_asignado) : '', pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
     const peajes = formatoPeajes(d.peaje);
     if (peajes) o.setCommercialCoverage?.(peajes);
     const tipo = tipoSugerido(d, w.items);
@@ -494,11 +636,22 @@
     carga.paso('direcciones');
     // El destino va primero: al validar el origen se elige la base y el recorrido se calcula una sola vez.
     const uno = !!(w.items || []).find(x => x.concept_id === w.data.primary_concept_id && x.single_address);
-    if (hasta.calle && !uno) await R.autoAddress('destination', consulta(hasta, d.destino_provincia), l => direccionSegura(hasta, l), false);
-    if (o.S.wizard === w && desde.calle) await R.autoAddress('origin', consulta(desde, d.origen_provincia), l => { const i = direccionSegura(desde, l); if (i >= 0) carga.paso('km'); return i; }, true);
+    const validar = async (kind, sit, provincia, referencia, mostrar) => {
+      const lista = consultas(sit, provincia, referencia);
+      for (let i = 0; i < lista.length && O().S.wizard === w; i++) {
+        const elegir = l => {
+          // Buscando por la referencia: se ofrecen sólo los lugares de esa localidad, y elige el operador.
+          if (i && !esquina(sit.calle)) { l.splice(0, l.length, ...l.filter(x => enZona(sit, x))); return -1; }
+          const n = direccionSegura(sit, l); if (n >= 0 && mostrar) carga.paso('km');
+          return n;
+        };
+        if (await R.autoAddress(kind, lista[i], elegir, mostrar && i === lista.length - 1, f => tieneAltura(sit, f))) return;
+      }
+    };
+    if (hasta.calle && !uno) await validar('destination', hasta, d.destino_provincia, w.portalAuto.pistas.destination, false);
+    if (o.S.wizard === w && desde.calle) await validar('origin', desde, d.origen_provincia, w.portalAuto.pistas.origin, true);
     return w;
   }
-  const consulta = (sit, provincia) => [sit.texto, provincia].filter(Boolean).join(', ').slice(0, 180);
 
   async function descartar(id) {
     const p = E.pedidos.find(x => String(x.order_id) === String(id));
@@ -513,6 +666,8 @@
 
   function iniciar() {
     document.addEventListener('click', ev => {
+      const ir = ev.target.closest && ev.target.closest('[data-pe-ir]');
+      if (ir) return irA(ir.dataset.peIr);
       const tr = ev.target.closest && ev.target.closest('#os-table-body tr[data-inbound-id]');
       if (!tr || !puedeCargar()) return;
       const b = ev.target.closest('[data-pe]');
@@ -537,7 +692,7 @@
     }, 15000);
   }
 
-  const api = { E, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
+  const api = { E, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, separar, fila, textoBusqueda, viaDe, viaHtml, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

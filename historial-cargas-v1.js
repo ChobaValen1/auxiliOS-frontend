@@ -10,7 +10,7 @@
   /* ── Datos (sin pantalla) ── */
   function fecha(iso) { var p = String(iso).slice(0, 10).split('-'); return new Date(+p[0], p[1] - 1, +p[2], 12); }
   function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function litros(n, dec) { return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: dec == null ? 2 : dec }); }
+  function litros(n, dec) { return Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: dec == null ? 3 : dec }); }
   function mesDe(f) { return String(f.fuel_date).slice(0, 7); }
   function nombreMes(mes, hoy) { return MESES[+mes.slice(5, 7) - 1] + (mes.slice(0, 4) === String(hoy).slice(0, 4) ? '' : ' ' + mes.slice(0, 4)); }
   function nombreDia(f, hoy) {

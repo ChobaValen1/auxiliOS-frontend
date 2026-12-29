@@ -116,8 +116,8 @@ function needsAttention(s){const key=normalizedStatus(s.status),missing=!service
 const ALERT_ARRIVED_WARN_MIN=30,ALERT_ARRIVED_DANGER_MIN=60,ALERT_LATE_DANGER_MIN=30;
 function minutesSince(v){const t=v?new Date(v).getTime():NaN;return Number.isFinite(t)?Math.floor((Date.now()-t)/60000):null;}
 function fmtSpan(m){if(m<60)return`${m} min`;const h=Math.floor(m/60),r=m%60;return`${h} h${r?` ${r} min`:''}`;}
-function serviceAlert(s){
-  if(!s||S.view==='history'||isDriverActivated(s)||isProgrammedService(s))return null;
+function serviceAlert(s,siempre){
+  if(!s||(S.view==='history'&&!siempre)||isDriverActivated(s)||isProgrammedService(s))return null;
   const key=normalizedStatus(s.status);
   if(key==='at_origin'){const m=minutesSince(s.arrived_at);if(m==null)return{kind:'arrived',level:'info',text:'Arribado',title:'El chofer ya está en el lugar'};const level=m>=ALERT_ARRIVED_DANGER_MIN?'danger':m>=ALERT_ARRIVED_WARN_MIN?'warn':'info';return{kind:'arrived',level,text:m<1?'Arribó recién':`Arribó hace ${fmtSpan(m)}`,title:`Arribó a las ${fmtTime(s.arrived_at)}`+(level==='info'?'':` · lleva más de ${level==='danger'?ALERT_ARRIVED_DANGER_MIN:ALERT_ARRIVED_WARN_MIN} min en el lugar`)};}
   if(key==='pending'){const m=minutesSince(s.scheduled_for);if(m!=null&&m>=1)return{kind:'unassigned',level:'warn',text:`${fmtSpan(m)} tarde`,title:`Era para las ${fmtTime(s.scheduled_for)} y todavía no tiene chofer`};return null;}
@@ -505,7 +505,7 @@ function renderServices(){
   const all=sortServices(filtered()),inbound=inboundOrders(),body=document.getElementById('os-table-body'),empty=document.getElementById('os-empty');if(!body||!empty)return;
   let rows=all;if(S.view==='history'){const key=historyPageKey();if(S.historyPageKey!==key){S.historyPageKey=key;S.historyPage=1;}const pages=Math.max(1,Math.ceil(all.length/HISTORY_PAGE_SIZE));S.historyPage=Math.min(Math.max(1,S.historyPage||1),pages);rows=all.slice((S.historyPage-1)*HISTORY_PAGE_SIZE,S.historyPage*HISTORY_PAGE_SIZE);}
   S.visibleRows=rows;S.historyIds=S.view==='history'?all.map(x=>String(x.service_id)):[];
-  renderPager(all.length);closeRowMenu();body.innerHTML=inbound.map(p=>window.AuxPedidosEntrantes.fila(p,columns(),columnLabel)).join('')+rows.map(row).join('');empty.hidden=all.length+inbound.length>0;renderServiceResults(all.length+inbound.length,rows.length+inbound.length);renderSortMobile();renderHistoryStats(all);document.getElementById('screen-operaciones')?.classList.toggle('os-is-history',S.view==='history');if(S.view==='history')void loadPageTolls(rows);window.AuxiliosHistoryDetail?.refresh();
+  renderPager(all.length);closeRowMenu();body.innerHTML=(window.AuxPedidosEntrantes?.separar?.(inbound,rows.length,columns().length)||['','']).map((titulo,i)=>titulo+(i?rows.map(row):inbound.map(p=>window.AuxPedidosEntrantes.fila(p,columns(),columnLabel))).join('')).join('');empty.hidden=all.length+inbound.length>0;renderServiceResults(all.length+inbound.length,rows.length+inbound.length);renderSortMobile();renderHistoryStats(all);document.getElementById('screen-operaciones')?.classList.toggle('os-is-history',S.view==='history');if(S.view==='history')void loadPageTolls(rows);window.AuxiliosHistoryDetail?.refresh();
   if(table&&position){table.scrollTop=position.top;table.scrollLeft=position.left;}
   body.dispatchEvent(new CustomEvent('auxilios:services-rendered',{bubbles:true}));
 }
