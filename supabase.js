@@ -1943,9 +1943,9 @@ function esperarSigmaYArrancar() {
   }
 }
 
-window.addEventListener('load', () => {
-  esperarSigmaYArrancar();
-});
+// Con la página lista alcanza: esperar 'load' sumaba lo que tarden imágenes, fuentes o cualquier marco ajeno.
+// El setTimeout deja correr antes a todos los que esperan DOMContentLoaded.
+document.addEventListener('DOMContentLoaded', () => setTimeout(esperarSigmaYArrancar, 0));
 // Event delegation global — funciona para filas nuevas y existentes
 document.addEventListener('click', e => {
   const card = e.target.closest('[data-rem]');

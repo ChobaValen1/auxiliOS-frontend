@@ -52,3 +52,7 @@ test('el arranque pide juntos todos los módulos que después ejecuta en orden',
   assert.ok(esperados>60);assert.equal(links.length,esperados);
   assert.ok(links.every(l=>l.rel==='preload'&&l.href.endsWith('?v='+BUILD)));
 });
+test('la app arranca con la página lista, sin esperar imágenes ni marcos ajenos',()=>{
+  assert.match(read('supabase.js'),/'DOMContentLoaded', \(\) => setTimeout\(esperarSigmaYArrancar, 0\)/);
+  for(const f of ['supabase.js','sigma.js'])assert.doesNotMatch(read(f),/window\.addEventListener\('load'/,f);
+});
