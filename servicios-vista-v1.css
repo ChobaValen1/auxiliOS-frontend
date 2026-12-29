@@ -1,4 +1,4 @@
-/* AuxiliOS · Mesa de Servicios activos: pestañas, tabla de ocho columnas y panel de remitos sin servicio.
+/* AuxiliOS · Mesa de Servicios activos: pestañas, tabla de once columnas y panel de remitos sin servicio.
    La tabla activa usa .sv-table y no .os-table: así no arrastra los anchos y desplazamientos del Historial.
    Colores: ámbar = le toca al operador, rojo = urgente, azul = en curso, gris = informa. */
 
@@ -60,14 +60,19 @@
 #screen-operaciones .sv-lugar.is-destino > i { border-color: var(--ax-text-2); background: var(--ax-text-2); }
 #screen-operaciones .sv-lugar.is-origen + .sv-lugar.is-destino::before { content: ""; position: absolute; left: 3px; top: -5px; width: 1px; height: 10px; background: var(--ax-border-strong); }
 #screen-operaciones :is(.sv-fecha, .sv-vence, td.col-type) .sv-l { font-variant-numeric: tabular-nums; }
+/* El recorrido lleva tres renglones en el mismo alto de fila: origen, destino y km. */
+#screen-operaciones .sv-ruta { grid-auto-rows: 18px; }
+#screen-operaciones .sv-ruta > * { line-height: 18px; }
 #screen-operaciones .sv-lugar + .sv-l { padding-left: 16px; }
+#screen-operaciones .sv-km { padding-left: 16px; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-variant-numeric: tabular-nums; }
+#screen-operaciones .sv-vence.is-info b { color: var(--ax-ok); } /* con tiempo */
 #screen-operaciones .sv-vence.is-warn b { color: var(--ax-warn); }
 #screen-operaciones .sv-vence.is-danger b { color: var(--ax-danger); }
 #screen-operaciones .sv-calle { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #screen-operaciones .sv-calle.sv-nada { font-weight: var(--ax-fw-regular); }
 #screen-operaciones .sv-localidad { flex: 0 1 auto; min-width: 0; max-width: 55%; margin-left: 6px; overflow: hidden; color: var(--ax-text-3); text-overflow: ellipsis; white-space: nowrap; }
 
-/* Estado: la pastilla cambia el estado, los tres puntos a la derecha y abajo el tiempo y el cobro. */
+/* Estado: la pastilla cambia el estado y abajo va el aviso. */
 #screen-operaciones .sv-table td.col-status .os-status-line { display: flex; }
 #screen-operaciones .sv-table td.col-status .os-status[role="button"] { min-height: 28px; }
 #screen-operaciones .sv-table td.col-status .os-status.pe-estado { padding: 3px 9px 3px 8px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-pill); color: var(--ax-text-2); }
@@ -76,19 +81,17 @@
 #screen-operaciones .sv-table .os-alert-time { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 3px 0 0 !important; padding: 0; overflow: hidden; background: none; font-size: var(--ax-fs-sm) !important; line-height: 18px; white-space: nowrap; }
 #screen-operaciones .sv-pie .os-alert-time { margin: 0 !important; }
 #screen-operaciones .sv-table .os-alert-time > span { overflow: hidden; text-overflow: ellipsis; }
-/* «Revisar remito» abre el remito. En un solo renglón: si falta lugar, se recorta el cobro. */
-#screen-operaciones .sv-table td.col-status .sv-pie :is(.sv-ver-remito, .sv-ver-remito > span, .sv-cobro) { white-space: nowrap !important; }
+/* «Revisar remito» abre el remito. En un solo renglón. */
+#screen-operaciones .sv-table td.col-status .sv-pie :is(.sv-ver-remito, .sv-ver-remito > span) { white-space: nowrap !important; }
 #screen-operaciones .sv-table td.col-status .sv-ver-remito { flex: 0 0 auto; height: 20px; min-height: 0; border: 0; border-radius: var(--ax-radius-sm); font-family: var(--ax-font); font-weight: var(--ax-fw-semibold); cursor: pointer; }
 #screen-operaciones .sv-table .sv-ver-remito > span { text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color 120ms; }
 #screen-operaciones .sv-table tr:hover .sv-ver-remito > span, #screen-operaciones .sv-table .sv-ver-remito:focus-visible > span { text-decoration-color: currentColor; }
 #screen-operaciones .sv-table .sv-ver-remito:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 #screen-operaciones .sv-table .os-alert-time.is-info { color: var(--ax-text-2) !important; font-weight: var(--ax-fw-regular); }
-#screen-operaciones .sv-cobro { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-variant-numeric: tabular-nums; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
-#screen-operaciones .sv-pie .os-alert-time + .sv-cobro { padding-left: 8px; border-left: 1px solid var(--ax-border-strong); }
+#screen-operaciones .sv-cobro { font-variant-numeric: tabular-nums; }
 
-/* Los tres puntos, siempre en el mismo lugar: a la derecha de la fila. */
-#screen-operaciones .sv-table td.col-status .os-status-line { width: 100%; }
-#screen-operaciones .sv-table td.col-status .os-more { flex: 0 0 auto; margin: 0 0 0 auto; }
+/* Acciones: los tres puntos, al borde derecho de la fila. */
+#screen-operaciones .sv-table :is(th, td).col-more { text-align: right; }
 
 /* Para cargar: es lo que espera al operador, así que es lo único lleno de la tabla. */
 #screen-operaciones .sv-cargar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 30px; margin: 0; padding: 0 16px 0 12px; border: 0; border-radius: var(--ax-radius); background: var(--ax-accent); color: var(--ax-accent-fg); font: var(--ax-fw-bold) var(--ax-fs-md) var(--ax-font); cursor: pointer; }
@@ -110,19 +113,22 @@
 @media (min-width: 721px) {
   #screen-operaciones .sv-table { table-layout: fixed; }
   #screen-operaciones .os-table-wrap:has(> .sv-table) { overflow-x: hidden; }
-  #screen-operaciones .sv-table th { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 40px; padding: 0 10px; border-bottom: 1px solid var(--ax-border-strong); background: var(--ax-surface); color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); text-align: left; white-space: nowrap; }
-  #screen-operaciones .sv-table th.col-code { width: 12.5%; }
-  #screen-operaciones .sv-table th.col-when { width: 7.5%; }
-  #screen-operaciones .sv-table th.col-due { width: 9.5%; }
-  #screen-operaciones .sv-table th.col-type { width: 9%; }
-  #screen-operaciones .sv-table th.col-route { width: 19%; }
-  #screen-operaciones .sv-table th.col-client { width: 11.5%; }
-  #screen-operaciones .sv-table th.col-crew { width: 13%; }
-  #screen-operaciones .sv-table th.col-status { width: 18%; }
-  #screen-operaciones .sv-table td { box-sizing: border-box; height: 64px; padding: 0 10px; border-bottom: 1px solid var(--ax-border); vertical-align: middle; }
+  #screen-operaciones .sv-table th { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 44px; padding: 0 8px; border-bottom: 1px solid var(--ax-border-strong); background: var(--ax-surface); color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); text-align: left; white-space: nowrap; }
+  #screen-operaciones .sv-table th.col-code { width: 11%; }
+  #screen-operaciones .sv-table th.col-when { width: 5.5%; }
+  #screen-operaciones .sv-table th.col-client { width: 11%; }
+  #screen-operaciones .sv-table th.col-vehicle { width: 8%; }
+  #screen-operaciones .sv-table th.col-route { width: 13%; }
+  #screen-operaciones .sv-table th.col-type { width: 8.5%; }
+  #screen-operaciones .sv-table th.col-crew { width: 9.5%; }
+  #screen-operaciones .sv-table th.col-due { width: 8.5%; }
+  #screen-operaciones .sv-table th.col-status { width: 13%; }
+  #screen-operaciones .sv-table th.col-pay { width: 7%; }
+  #screen-operaciones .sv-table th.col-more { width: 5%; }
+  #screen-operaciones .sv-table td { box-sizing: border-box; height: 64px; padding: 0 8px; border-bottom: 1px solid var(--ax-border); vertical-align: middle; }
   #screen-operaciones .sv-table :is(th, td):first-child { padding-left: 16px; }
-  #screen-operaciones .sv-table td:last-child { padding-right: 12px; }
-  #screen-operaciones .sv-table .ax-sort-btn { min-height: 40px; padding: 0 10px; }
+  #screen-operaciones .sv-table :is(th, td).col-more { padding: 0 10px 0 0; }
+  #screen-operaciones .sv-table .ax-sort-btn { min-height: 44px; padding: 0 8px; line-height: 1.25; text-align: left; white-space: normal; }
   #screen-operaciones .sv-table th:first-child .ax-sort-btn { padding-left: 16px; }
   #screen-operaciones .sv-table .ax-sort-btn:not(:hover, :focus-visible) .ax-sort-ico.is-idle { opacity: 0; }
   #screen-operaciones .sv-table tbody tr:last-child td { border-bottom: 0; }
@@ -133,6 +139,14 @@
   #screen-operaciones .sv-table tbody tr:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: -2px; }
   /* La barra queda sólo para lo urgente: si todas las filas la llevan, no avisa nada. */
   #screen-operaciones .sv-table tr.is-danger > td:first-child { box-shadow: inset 3px 0 var(--ax-danger); }
+}
+
+/* Pantallas de 1280 a 1400: once columnas entran con menos aire y el número un punto más chico. */
+@media (min-width: 721px) and (max-width: 1400px) {
+  #screen-operaciones .sv-table :is(th, td):not(.col-more):not(:first-child), #screen-operaciones .sv-table .ax-sort-btn { padding-inline: 6px; }
+  #screen-operaciones .sv-table :is(th, td):first-child { padding: 0 4px 0 12px; }
+  #screen-operaciones .sv-table th:first-child .ax-sort-btn { padding-left: 12px; }
+  #screen-operaciones .sv-table .os-service-code { font-size: var(--ax-fs-sm) !important; }
 }
 
 /* Celular: cada fila es una tarjeta con lo mismo. */
@@ -149,12 +163,12 @@
   #screen-operaciones .sv-table td.col-route, #screen-operaciones .sv-table .pe-pedido td.col-status { grid-column: 1 / -1; }
   #screen-operaciones .sv-table tr:not(.pe-pedido) td.col-status { order: -1; }
   #screen-operaciones .sv-table td.col-status .sv-ver-remito { height: var(--ax-h-lg); }
-  #screen-operaciones .sv-table td.col-type { grid-column: 1 / -1; }
-  #screen-operaciones .sv-table td.col-type .sv-celda { display: flex; gap: 8px; min-height: 0; }
-  #screen-operaciones .sv-table td.col-code { order: -2; }
+  #screen-operaciones .sv-table td:is(.col-code, .col-more) { order: -3; align-self: center; }
+  #screen-operaciones .sv-table td.col-code .sv-celda { min-height: 0; }
+  #screen-operaciones .sv-table td.col-pay:has(.sv-nada) { display: none; }
   #screen-operaciones .sv-table .sv-asignar { height: var(--ax-h-lg); }
   #screen-operaciones .sv-cargar { flex: 1; height: 44px; }
-  #screen-operaciones .sv-table td.col-status .os-more { width: 44px; height: 44px; }
+  #screen-operaciones .sv-table td.col-more .os-more { width: 44px; height: 44px; }
 }
 
 /* ── Panel «Remitos sin servicio» ── */

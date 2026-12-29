@@ -333,7 +333,7 @@ const sortCrew=(s,kind)=>{if(s.logistics_type==='third_party')return s.outsource
 const SORT_FIELDS={
   priority:{label:'Prioridad',type:'number',words:{asc:'lo urgente primero',desc:'lo urgente al final'},get:s=>window.AuxServiciosVista?.prioridad(s)},
   date:{label:'Fecha',type:'date',get:s=>s.scheduled_for},
-  due:{label:'Vencimiento',type:'number',words:{asc:'lo que vence antes primero',desc:'lo que vence después primero'},get:s=>window.AuxServiciosVista?.relojDe(s)||null},
+  due:{label:'Demora restante',type:'number',words:{asc:'lo que vence antes primero',desc:'lo que vence después primero'},get:s=>window.AuxServiciosVista?.relojDe(s)||null},
   code:{label:'Código',type:'text',get:s=>s.service_order_number||s.service_number},
   arrival:{label:'Arribo',type:'date',get:s=>s.arrived_at||s.estimated_arrival_at},
   finish:{label:'Fin',type:'date',get:s=>s.completed_at||s.estimated_finish_at},
@@ -344,6 +344,8 @@ const SORT_FIELDS={
   destination:{label:'Destino',type:'text',get:s=>sortPlace(s,'destination')},
   /* La columna Cliente muestra la patente y el vehículo: ordena por lo que se ve. */
   client:{label:'Cliente (patente)',type:'text',get:s=>svcFirst(s.vehicle_plate,s.remito_vehicle_plate)},
+  customer:{label:'Cliente',type:'text',get:s=>svcFirst(s.customer_name,s.remito_customer_name)},
+  vehicle:{label:'Vehículo',type:'text',get:s=>svcFirst(s.vehicle_make_model,s.remito_vehicle_make_model)},
   km:{label:'Km',type:'number',get:s=>serviceKm(s)||null},
   driver:{label:'Chofer',type:'text',get:s=>sortCrew(s,'driver')},
   mobile:{label:'Móvil',type:'text',get:s=>sortCrew(s,'mobile')},
