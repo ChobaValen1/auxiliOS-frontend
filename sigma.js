@@ -8786,98 +8786,8 @@ async function _guardarNuevaPasswordAdmin() {
   document.getElementById('cfg-admin-pass-confirm').value = '';
 }
 
-function _abrirPanelChofer() {
-  let panel = document.getElementById('panel-config-chofer');
-  if (!panel) {
-    panel = document.createElement('div');
-    panel.id = 'panel-config-chofer';
-    document.body.appendChild(panel);
-  }
-
-  const nombre  = PERFIL_USUARIO?.full_name  || '—';
-  const legajo  = PERFIL_USUARIO?.legajo      || '—';
-  const dni     = PERFIL_USUARIO?.dni         || '—';
-  const tieneJornada = (_jornadasAbiertasCache?.length > 0) || !!_jornadaActivaLocal?.log_id;
-
-  panel.innerHTML = `
-    <div class="cfg-ch-backdrop" onclick="if(event.target===this)_cerrarPanelChofer()">
-      <div class="cfg-ch-box">
-        <div class="cfg-ch-header">
-          <div>
-            <div class="cfg-ch-title">Mi cuenta</div>
-            <div class="cfg-ch-sub">Sigma Remolques</div>
-          </div>
-          <button class="cfg-ch-close" onclick="_cerrarPanelChofer()">✕</button>
-        </div>
-
-        <div class="cfg-ch-section-label">MI PERFIL</div>
-        <div class="cfg-ch-card">
-          <div class="cfg-ch-row"><span class="cfg-ch-key">Nombre</span><span class="cfg-ch-val">${nombre}</span></div>
-          <div class="cfg-ch-row"><span class="cfg-ch-key">Legajo</span><span class="cfg-ch-val">${legajo}</span></div>
-          <div class="cfg-ch-row"><span class="cfg-ch-key">DNI</span><span class="cfg-ch-val">${dni}</span></div>
-        </div>
-
-        <div class="cfg-ch-section-label">CONFIGURACIÓN</div>
-        <details class="aux-area cfg-ch-theme cfg-ch-theme-area">
-          <summary><span class="aux-area-icon" aria-hidden="true">◐</span><h3>Tema</h3><p>Oscuro, Claro o el que use tu dispositivo.</p><span class="aux-area-open">Ver opciones <span aria-hidden="true">↓</span></span></summary>
-          <div class="aux-area-links"><div class="aux-theme-area">${window.AuxTheme ? window.AuxTheme.pickerHtml() : ''}<p class="aux-area-note">Se guarda para vos en este dispositivo. Sistema sigue el modo del celular.</p></div></div>
-        </details>
-        <details class="aux-area cfg-ch-theme-area">
-          <summary><span class="aux-area-icon" aria-hidden="true">♪</span><h3>Sonidos y avisos</h3><p>Cuando te asignan un servicio.</p><span class="aux-area-open">Ver opciones <span aria-hidden="true">↓</span></span></summary>
-          <div class="aux-area-links"><div class="aux-theme-area">${window.AuxSonidos ? window.AuxSonidos.panelHtml() : ''}</div></div>
-        </details>
-
-        <div class="cfg-ch-section-label">SEGURIDAD</div>
-        <div class="cfg-ch-card cfg-ch-card--action" onclick="_abrirCambioPassword()">
-          <span>🔑 Cambiar contraseña</span>
-          <span class="cfg-ch-arrow">›</span>
-        </div>
-
-        <div id="cfg-ch-pass-form" style="display:none" class="cfg-ch-card">
-          <input id="cfg-ch-pass-nueva" class="cfg-ch-input" type="password" placeholder="Nueva contraseña">
-          <input id="cfg-ch-pass-confirm" class="cfg-ch-input" type="password" placeholder="Confirmar contraseña">
-          <button class="cfg-ch-btn-primary" onclick="_guardarNuevaPassword()">Guardar</button>
-        </div>
-
-        <div class="cfg-ch-section-label">SESIÓN</div>
-        <div class="cfg-ch-card cfg-ch-card--action ${tieneJornada ? 'cfg-ch-card--disabled' : ''}"
-             onclick="${tieneJornada ? '' : '_cambiarSesionChofer()'}">
-          <div>
-            <div>🔄 Cambiar de unidad/vehículo</div>
-            ${tieneJornada ? '<div class="cfg-ch-hint">Cerrá tu jornada activa primero</div>' : ''}
-          </div>
-          <span class="cfg-ch-arrow">›</span>
-        </div>
-        <div class="cfg-ch-card cfg-ch-card--action" onclick="_confirmarCerrarSesion()" style="color:var(--red)">
-          <span>⏻ Cerrar sesión</span>
-          <span class="cfg-ch-arrow">›</span>
-        </div>
-      </div>
-    </div>`;
-
-  panel.style.display = 'block';
-}
-
-function _cerrarPanelChofer() {
-  const panel = document.getElementById('panel-config-chofer');
-  if (panel) panel.style.display = 'none';
-}
-
-function _abrirCambioPassword() {
-  const form = document.getElementById('cfg-ch-pass-form');
-  if (form) form.style.display = form.style.display === 'none' ? 'block' : 'none';
-}
-
-async function _guardarNuevaPassword() {
-  const nueva    = document.getElementById('cfg-ch-pass-nueva')?.value?.trim();
-  const confirm  = document.getElementById('cfg-ch-pass-confirm')?.value?.trim();
-  if (!nueva || nueva.length < 6) { toast('La contraseña debe tener al menos 6 caracteres', 'error'); return; }
-  if (nueva !== confirm)          { toast('Las contraseñas no coinciden', 'error'); return; }
-  const { error } = await _db.auth.updateUser({ password: nueva });
-  if (error) { toast('Error al cambiar contraseña: ' + error.message, 'error'); return; }
-  toast('Contraseña actualizada correctamente', 'success');
-  _cerrarPanelChofer();
-}
+// Mi cuenta del chofer: driver-account-v1.js.
+function _abrirPanelChofer() { window.AuxCuentaChofer?.abrir(); }
 
 function _cambiarSesionChofer() {
   const jornadaAbierta = (_jornadasAbiertasCache?.length > 0) || !!_jornadaActivaLocal?.log_id;
@@ -8886,7 +8796,6 @@ function _cambiarSesionChofer() {
     toast(`No podés cambiar de camión: tenés una jornada activa${patente ? ' en ' + patente : ''}. Cerrá la jornada primero.`, 'warning', 5000);
     return;
   }
-  _cerrarPanelChofer();
   _camionActual = null;
   mostrarPantallaSeleccionCamion();
 }

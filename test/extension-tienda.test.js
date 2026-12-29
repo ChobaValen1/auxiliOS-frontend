@@ -21,6 +21,10 @@ test('no hay código remoto ni en línea',()=>{
   for(const f of fs.readdirSync(path.join(__dirname,'..','extension-pedidos')).filter(f=>/\.(js|html)$/.test(f)))assert.doesNotMatch(read('extension-pedidos/'+f),/\beval\(|new Function|import\(|importScripts|<script(?! src="aviso\.js")|\son\w+="/,f);
 });
 
+test('los scripts nuevos no tienen errores de sintaxis',()=>{
+  for(const f of ['fondo.js','aviso.js'])assert.doesNotThrow(()=>new vm.Script(read('extension-pedidos/'+f)),f);
+});
+
 function comun(permiso){
   const oyentes=[],datos=permiso?{permiso}:{};
   const chrome={runtime:{id:'x'},storage:{local:{get:async()=>({...datos}),set:async o=>Object.assign(datos,o)},onChanged:{addListener:f=>oyentes.push(f)}}};
