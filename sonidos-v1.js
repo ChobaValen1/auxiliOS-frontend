@@ -118,7 +118,7 @@
       '<label class="ax-snd-fila"><span>Sonidos de aviso</span><input type="checkbox" role="switch" data-snd="activo"' + (v.activo ? ' checked' : '') + '></label>' +
       '<label class="ax-snd-fila"><span>Volumen</span><input type="range" min="5" max="100" step="5" value="' + v.volumen + '" data-snd="volumen"' + (v.activo ? '' : ' disabled') + '></label>' +
       '<button type="button" class="ax-snd-probar" data-snd="probar"' + (v.activo ? '' : ' disabled') + '>Escuchar</button>' +
-      '<p>' + esc(rol() === 'chofer' ? 'Suena cuando te asignan un servicio.' : 'Suena cuando entra un pedido y cuando un servicio queda sin asignar o atrasado.') + '</p>' +
+      '<p>' + esc(rol() === 'chofer' ? 'Suena cuando te asignan un servicio.' : (global.AuxPedidosEntrantes ? 'Suena cuando entra un pedido y cuando un servicio queda sin asignar o atrasado.' : 'Suena cuando un servicio queda sin asignar o atrasado.')) + '</p>' +
       (rol() === 'chofer' && P ? P.panelHtml() : '') + '</div>';
   }
   function pintar() {
