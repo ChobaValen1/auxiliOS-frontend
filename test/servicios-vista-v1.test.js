@@ -31,22 +31,33 @@ test('toTitleCase empareja marcas, personas y direcciones', () => {
 
 test('cada servicio activo cae en su pestaña de trabajo', () => {
   const { V } = mesa();
-  const casos = { attention: [S('a'), S('b', { status: 'assigned', assigned_driver_id: 'd' }), S('c', { status: 'assigned', ...con, estimated_arrival_at: hace(10) })], en_curso: [S('d', { status: 'assigned', ...con, estimated_arrival_at: hace(-30) }), S('e', { status: 'at_origin', ...con, arrived_at: hace(90) })], por_revisar: [S('f', remito), S('g', { ...remito, document_status: 'observed' }), S('h', { status: 'assigned', driver_activated: true, ...con })] };
+  const casos = { demorados: [S('c', { status: 'assigned', ...con, scheduled_for: hace(70), granted_delay_minutes: 60 }), S('c2', { status: 'assigned', ...con, scheduled_for: hace(50), granted_delay_minutes: 60 })], en_curso: [S('d', { status: 'assigned', ...con, estimated_arrival_at: hace(-30) }), S('e', { status: 'at_origin', ...con, arrived_at: hace(90), scheduled_for: hace(200), granted_delay_minutes: 60 })], por_revisar: [S('f', remito), S('g', { ...remito, document_status: 'observed' }), S('h', { status: 'assigned', driver_activated: true, ...con })], todos: [S('a')] };
   for (const [tab, lista] of Object.entries(casos)) for (const s of lista) {
-    // En curso son todos los asignados y arribados: uno atrasado figura ahí y también en Atención.
-    const esperado = tab === 'attention' && s.status === 'assigned' ? ['attention', 'en_curso'] : [tab];
-    assert.deepEqual(['attention', 'en_curso', 'por_revisar'].filter(k => V.enPestana(s, k)), esperado, s.service_id);
+    // En curso son todos los asignados y arribados: uno demorado figura ahí y también en Demorados.
+    assert.deepEqual(['demorados', 'en_curso', 'por_revisar'].filter(k => V.enPestana(s, k)), tab === 'demorados' ? ['demorados', 'en_curso'] : tab === 'todos' ? [] : [tab], s.service_id);
     assert.equal(V.enPestana(s, 'all'), true);
   }
-  assert.equal(V.PESTANAS.map(p => p[1]).join('|'), 'Atención|En curso|Entrantes|Por revisar|Todos');
+  assert.equal(V.PESTANAS.map(p => p[1]).join('|'), 'Todos|Demorados|En curso|Entrantes|Por revisar');
 });
 
-test('se entra por Atención sólo si hay algo urgente', () => {
-  const { V, P } = mesa(); P.E.ahora = Date.now();
-  assert.equal(V.pestanaInicial([], []), 'all');
-  assert.equal(V.pestanaInicial([S('a')], []), 'attention');
-  assert.equal(V.pestanaInicial([S('p', { scheduled_for: hace(-60 * 20) })], []), 'all', 'uno para mañana no es una urgencia');
-  assert.equal(V.pestanaInicial([], [pedido('1', 5)]), 'all'); assert.equal(V.pestanaInicial([], [pedido('1', 45)]), 'attention');
+test('demora: amarillo cerca del vencimiento, carmesí vencido y rojo oscuro si pasó más de la mitad de lo otorgado', () => {
+  const { V, P } = mesa(); P.E.ahora = Date.now(); const n = (faltan, total) => V.restante(Date.now() + faltan * 60000 + 500, total).nivel;
+  assert.deepEqual([[16, 60], [15, 60], [0, 60], [-4, 60], [-7, 60], [-30, 60], [-32, 60], [-32, NaN], [-4, 6]].map(x => n(...x)), ['info', 'warn', 'warn', 'warn', 'danger', 'danger', 'grave', 'danger', 'warn']);
+  const f = V.filaServicio(S('1', { status: 'assigned', ...con, scheduled_for: hace(100), granted_delay_minutes: 60 })); assert.match(f, /<tr [^>]*is-grave/); assert.match(f, /sv-vence is-grave/);
+  // En los pedidos la demora otorgada va de la derivación a la hora prometida.
+  const p = min => pedido('9', 90, { estado: 'ASIGNADO', prometida: hace(min) });
+  assert.match(V.filaPedido(p(50)), /<tr [^>]*is-grave/); assert.match(V.filaPedido(p(10)), /<tr [^>]*is-danger/);
+  assert.equal(V.pedidosDe([p(50), p(10), p(-40), pedido('8', 90, { estado: 'LLEGADA', prometida: hace(50) })], 'demorados').length, 2);
+});
+
+test('al entrar se ve Todos', () => { assert.match(read('operator-services.js'), /status:'all'/); assert.doesNotMatch(read('operator-services.js'), /pestanaInicial|tabTouched/); });
+
+test('con la carga automática el pedido dice Cargando; si tropieza, vuelve a Sin cargar', () => {
+  const { V, P, w } = mesa(); P.E.ahora = Date.now(); vm.runInContext(read('carga-automatica-v1.js'), w); const A = w.AuxCargaAutomatica.A, p = pedido('9', 5);
+  assert.match(V.filaPedido(p), /data-pe="cargar"[^>]*>Sin cargar</);
+  Object.assign(A, { prendida: true, desde: Date.now() - 36e5 }); const h = V.filaPedido(p); assert.match(texto(h), /Cargando/); assert.doesNotMatch(h, /data-pe="cargar"|is-cargar/);
+  A.fallos[9] = { motivo: 'La prestadora no tiene bases habilitadas', n: 1 }; assert.match(V.filaPedido(p), /data-pe="cargar"/);
+  A.fallos = {}; A.desde = Date.now(); assert.match(V.filaPedido(p), /data-pe="cargar"/, 'los que ya estaban se cargan a mano');
 });
 
 test('orden por defecto: entrante vencido, sin asignar, atrasado, resto', () => {
@@ -58,18 +69,18 @@ test('orden por defecto: entrante vencido, sin asignar, atrasado, resto', () => 
 test('la fila tiene once celdas y no muestra teléfono, documento, diagnóstico ni importes en cero', () => {
   const { V } = mesa();
   const h = V.filaServicio(S('4463673-1', { vehicle_plate: 'ab123cd', vehicle_make_model: 'peugeot PARTNER', customer_name: 'ANA prueba', company_name: 'SOS', customer_phone: '1155550100', customer_document: '20111111113', diagnosis: 'No arranca', customer_amount_due: 0, planned_total: 0 })), t = texto(h);
-  assert.equal((h.match(/<td /g) || []).length, 11); assert.match(t, /4463673-1 \d\d\/\d\d \d\d:\d\d Ana Prueba AB123CD · SOS Peugeot Partner /); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
+  assert.equal((h.match(/<td /g) || []).length, 11); assert.match(t, /4463673-1 \d\d\/\d\d \d\d:\d\d Ana Prueba AB123CD Peugeot Partner Sin tipo /); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
   assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.equal((h.match(/os-more/g) || []).length, 1); assert.doesNotMatch(h, /sv-accion/);
   const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
   assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /<button[^>]*data-sv="remito"[^>]*>.*Revisar remito/); assert.doesNotMatch(r + h, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
   assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), /35 min tarde/);
 });
 
-test('cada dato en su columna: código solo, fecha y hora, tipo y base, chofer y móvil, demora', () => {
+test('cada dato en su columna: código solo, fecha y hora, prestadora y base, chofer y móvil, demora', () => {
   const { V, P, O } = mesa(); P.E.ahora = Date.now(); P.E.leido = true; P.E.vias = { 1: 'SOS' };
   const base = { company_name: 'SOS', billing_base_name: 'LA PLATA', scheduled_for: hace(0) };
   const portal = texto(V.filaServicio(S('1', base))), manual = texto(V.filaServicio(S('2', { ...base, status: 'assigned', ...con, estimated_arrival_at: hace(-1) })));
-  assert.match(portal, /^ 1 \d\d\/\d\d \d\d:\d\d Sin nombre Sin patente · SOS /); assert.match(portal, /Sin definir La Plata Asignar /); assert.match(V.filaServicio(S('1', base)), /title="1 · Portal SOS"/);
+  assert.match(portal, /^ 1 \d\d\/\d\d \d\d:\d\d Sin nombre Sin patente Sin informar Sin tipo /); assert.match(portal, / SOS La Plata Asignar /); assert.match(V.filaServicio(S('1', base)), /title="1 · Portal SOS"/);
   const km = V.filaServicio(S('5', { ...base, estimated_distance_km: 23.4 })); assert.match(km, /class="sv-km">23,4 km</); assert.match(km, /class="col-more"[^>]*><button[^>]*os-more/);
   assert.match(manual, /José Prueba Móvil 12 [01] min/); assert.match(manual, /[01] min Vence \d\d:\d\d/); assert.doesNotMatch(manual, /Llega /);
   const ayer = hace(60 * 30); assert.ok(texto(V.filaServicio(S('3', { ...base, scheduled_for: ayer }))).includes(O.fmtDay(ayer).slice(0, 5)), 'lleva la fecha');

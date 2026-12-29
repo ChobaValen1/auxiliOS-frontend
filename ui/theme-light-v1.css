@@ -25,6 +25,9 @@
   --ax-danger: #c4352e;
   --ax-danger-strong: #c4352e;
   --ax-danger-soft: rgba(196, 53, 46, .10);
+  --ax-late: #c8102e;
+  --ax-late-deep: #7d0c1e;
+  --ax-late-deep-text: #ffffff;
   --ax-ok: #12814c;
   --ax-ok-soft: rgba(18, 129, 76, .11);
   --ax-info: #2563b8;

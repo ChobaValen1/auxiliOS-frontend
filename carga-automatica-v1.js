@@ -168,6 +168,11 @@
   const falta = id => (de(id) || {}).pending || [];
   const notasDe = id => (de(id) || {}).notes || [];
   const textoFalta = id => enumerar(falta(id).map(k => NOMBRES[k] || k));
+  /* Entra solo: es nuevo, está completo de nuestro lado y no tropezó. Mientras tanto la mesa muestra «Cargando». */
+  function entraSolo(p) {
+    const f = A.fallos[p.order_id];
+    return A.activo && A.prendida && Date.parse(p.first_seen_at) >= A.desde && !p.gone && !!p.company_id && !p.loaded_in && !P().oferta(p) && !(f && f.motivo);
+  }
   /* Qué decir en la fila de un pedido que todavía no entró. */
   function estado(p) {
     if (A.ahora === p.order_id) return { key: 'tomado', label: 'Cargando solo', nota: 'Validando direcciones y km' };
@@ -180,7 +185,7 @@
     caja.hidden = !A.activo || !P().E.leido || !S || S.view !== 'active' || S.status !== 'inbound' || !O().canManage() || (!A.prendida && O().role() !== 'administracion');
     if (caja.hidden) return;
     const admin = O().role() === 'administracion';
-    const html = `<div><b>Carga automática ${A.prendida ? 'prendida' : 'apagada'}</b><span>${A.prendida ? 'Los pedidos nuevos entran solos como «Sin asignar».' : 'Cada pedido espera a que alguien toque «Cargar».'}</span></div>${admin ? `<button type="button" class="sv-auto-boton" role="switch" aria-checked="${A.prendida}" aria-label="Carga automática" data-sv-auto><i aria-hidden="true"></i></button>` : ''}`;
+    const html = `<div><b>Carga automática ${A.prendida ? 'prendida' : 'apagada'}</b><span>${A.prendida ? 'Los pedidos nuevos entran solos como «Sin asignar».' : 'Cada pedido espera como «Sin cargar» a que alguien lo toque.'}</span></div>${admin ? `<button type="button" class="sv-auto-boton" role="switch" aria-checked="${A.prendida}" aria-label="Carga automática" data-sv-auto><i aria-hidden="true"></i></button>` : ''}`;
     if (caja.__html !== html) { caja.innerHTML = html; caja.__html = html; }
   }
   async function cambiar() {
@@ -208,7 +213,7 @@
     document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-sv-auto]')) cambiar(); });
   }
 
-  const api = { A, nuevoMapa, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, estado, render, cambiar, revisado, SIN_DATO };
+  const api = { A, nuevoMapa, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, entraSolo, estado, render, cambiar, revisado, SIN_DATO };
   global.AuxCargaAutomatica = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
