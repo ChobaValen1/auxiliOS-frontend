@@ -36,7 +36,7 @@
   /* Sin origen validado, la base se elige desde la localidad y queda para revisar. */
   async function baseAproximada(bases, sit, provincia) {
     if (sit.localidad) {
-      const t = token(), s = await buscar([sit.localidad, provincia, 'Argentina'].filter(Boolean).join(', '), t), p = s[0] && await punto(s[0], t), b = p && P().baseCercana(bases, p.lat, p.lng);
+      const t = token(), s = await buscar([D().nombreLocalidad(sit.localidad), provincia, 'Argentina'].filter(Boolean).join(', '), t), l = D().localidadDe(sit.localidad, s), p = l && await punto(l, t), b = p && P().baseCercana(bases, p.lat, p.lng);
       if (b) return b.id;
     }
     return bases[0].base_id;

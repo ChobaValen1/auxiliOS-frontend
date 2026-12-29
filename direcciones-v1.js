@@ -102,6 +102,18 @@
     const x = m ? m[1].trim() : '';
     return x && x.split(' ').length <= 4 ? (/^\d+$/.test(x) ? 'Calle ' + x : x) : '';
   }
+  /* Las calles que cruzan, según la referencia. «entre Mitre y Frías» da las dos. */
+  function crucesDe(referencia) {
+    const uno = cruceDe(referencia), m = plano(referencia).match(/(?:\be\/|\bentre\b|^e\s)[^>;/|(]*?\sy\s+(?:calles?\s+|c\.\s*)?([a-z0-9][a-z0-9 .]*?)(?=\s*[>,;/|(]|\s-|\.\s|\.?$)/), dos = m && m[1].split(' ').length <= 4 ? m[1].trim() : '';
+    return [uno, /^\d+$/.test(dos) ? 'Calle ' + dos : dos].filter(Boolean);
+  }
+  /* La sugerencia que es esa localidad, y no una calle o un barrio de otra parte que se llama igual: «General Madariaga» también es una calle de Lanús. */
+  function localidadDe(localidad, sugerencias) {
+    const loc = zonaClave(localidad), nombres = [loc, OTRO_NOMBRE[loc]].filter(Boolean), lista = sugerencias || [];
+    const i = lista.findIndex(s => nombres.includes(zonaClave(s.mainText)) && /^((provincia de )?buenos aires|argentina)$/.test(zonaClave(String(s.secondaryText || '').split(',')[0])));
+    return lista[i < 0 ? 0 : i] || null;
+  }
+  const nombreLocalidad = v => (OTRO_NOMBRE[zonaClave(v)] || '').replace(/^caba$/, '') || v;
   /* Comercios o lugares que nombra la referencia: «YPF PUENTE 12», «fte a casino Valeria del Mar». */
   const NO_ES_LUGAR = /^(ruta|mano|vhc|vh|veh|entre|e\/|e |esq|cierra|cte|calle|se ha|detalle|dup|b |lunes|horario|cc |depto|casa|sentido|sobre)|\d+ ?(h|hs)\b|\d:\d/i;
   function lugaresDe(referencia) {
@@ -166,16 +178,26 @@
     }
     if (!sit.calle) return null;
     let r = texto || probable;
+    const cruzar = async (via, otra, exacta) => {
+      const s = await mapa.buscar(armar(`${via} & ${otra}`, sit.localidad, provincia)), quiero = calleClave(otra), propia = calleClave(via);
+      const esta = (lados, k) => k.length && lados.some(l => k.every(y => l.split(' ').includes(y)));
+      const x = s.find(x => { const lados = (esquina(x.mainText) || '').split('|'); return lados.length === 2 && enZona(sit, x) && esta(lados, quiero) && (!exacta || esta(lados, propia)); }), p = x && await mapa.punto(x);
+      return p ? { ...p, elegida: x.placeId } : null;
+    };
     // La referencia nombra la esquina: es una segunda prueba, a favor o en contra.
     const cruce = r && !esquina(sit.calle) && /\d$/.test(sit.calle) ? cruceDe(referencia) : '';
     if (cruce) {
-      const via = sit.calle.replace(/\s+\d+$/, ''), s3 = { calle: `${via} & ${cruce}`, localidad: sit.localidad, texto: '' }, s = await mapa.buscar(armar(s3.calle, sit.localidad, provincia));
-      const quiero = calleClave(cruce), n = s.findIndex(x => { const lados = (esquina(x.mainText) || '').split('|'); return lados.length === 2 && enZona(s3, x) && lados.some(l => quiero.every(y => l.split(' ').includes(y))); }), p = n < 0 ? null : await mapa.punto(s[n]);
+      const p = await cruzar(sit.calle.replace(/\s+\d+$/, ''), cruce);
       const lejos = p ? metros(r, p) : NaN;
       if (lejos <= 350) r = lugar(r, 'segura', `Coincide con la referencia (${cruce})`, r.consulta);
       else if (lejos > 900) r = lugar(r, 'probable', `La referencia dice ${cruce} y queda a ${Math.round(lejos / 100) / 10} km`.replace('.', ','), r.consulta);
     }
     if (r) return r;
+    // «CALLE 99 0, entre Mitre y Frías»: sin altura, la cuadra la dice la referencia.
+    if (!esquina(sit.calle) && !/^(ruta|rn|rp|autopista|au|camino)\b/i.test(sit.calle) && !/\D\s+\d+\s+\d+$/.test(sit.calle)) for (const otra of crucesDe(referencia)) {
+      const p = await cruzar(sit.calle, otra, true);
+      if (p && esquina(String(p.texto).split(',')[0])) return lugar(p, 'probable', `No trae altura: es la esquina que nombra la referencia (${otra})`, armar(`${sit.calle} & ${otra}`, sit.localidad, provincia));
+    }
     for (const nombre of lugaresDe(referencia)) {
       const q = armar(nombre, sit.localidad, provincia), s = await mapa.buscar(q), n = lugarNombrado(nombre, sit, s), p = n < 0 ? null : await mapa.punto(s[n]);
       if (p) return lugar({ ...p, texto: `${s[n].mainText}, ${p.texto}` }, 'probable', `Es el lugar que nombra la referencia: ${s[n].mainText}`, q, s[n].placeId);
@@ -188,7 +210,7 @@
     return a > 0 && b > 0 ? Math.abs(a - b) <= Math.max(1.5, a * 0.07) : null;
   }
 
-  const api = { plano, calleClave, zonaClave, esquina, enZona, candidatas, direccionSegura, tieneAltura, consultas, coordenadas, cruceDe, lugaresDe, lugarNombrado, parecida, metros, reconocer, kmCoinciden };
+  const api = { plano, calleClave, zonaClave, esquina, enZona, candidatas, direccionSegura, tieneAltura, consultas, coordenadas, cruceDe, crucesDe, localidadDe, nombreLocalidad, lugaresDe, lugarNombrado, parecida, metros, reconocer, kmCoinciden };
   global.AuxDirecciones = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
