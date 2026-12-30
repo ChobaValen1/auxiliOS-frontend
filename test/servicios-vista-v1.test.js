@@ -150,6 +150,13 @@ test('vence: cuenta desde la asignación más la demora, avisa cerca del límite
   const p = V.filaPedido({ ...pedido('2', 5, { estado: 'ASIGNADO', prometida: hace(-46), completo: 'si' }), portal: 'CARDINAL' }); assert.match(texto(p), /4[56] min /); assert.match(texto(p), /Asignado en Cardinal/);
   assert.match(texto(V.filaPedido(pedido('3', 5, { estado: 'LLEGADA', llegada: '10:20', prometida: hace(-46) }))), /Llegó 10:20 (?!Vencía)/, 'en SOS la hora prometida no vale después de llegar');
 });
+test('la demora de un servicio cargado a mano corre con la hora prometida del portal', () => {
+  const { V, P } = mesa(), s = S('9', { status: 'assigned', ...con, scheduled_for: hace(5), granted_delay_minutes: 30 });
+  assert.match(V.filaServicio(s), /sv-vence is-info/);
+  P.E.vencen = { 9: { portal: 'SOS', desde: hace(120), vence: hace(59.5) } };
+  const f = V.filaServicio(s); assert.match(f, /sv-vence is-grave/); assert.match(f, /Venció [^"]*según SOS\. Por lo cargado en AuxiliOS sería /); assert.match(f, /-59 min/);
+  P.E.vencen[9].vence = hace(-40); assert.match(V.filaServicio(s), /sv-vence is-info/);
+});
 test('dentro de cada grupo va primero lo que vence antes', () => {
   const { V } = mesa(), s = (o) => V.prioridad(S('1', { status: 'pending', ...o }));
   assert.ok(s({ scheduled_for: hace(10), granted_delay_minutes: 30 }) < s({ scheduled_for: hace(40), granted_delay_minutes: 120 }));

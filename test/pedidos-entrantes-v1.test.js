@@ -93,6 +93,17 @@ test('IKE: base, demora, peajes y móvil salen de la hoja, y la patente se compl
   const bases=[{base_id:1,name:'Base Pìñeyro'},{base_id:2,name:'Base La Plata'}];assert.equal(P.basePortal(bases,'Base Piñeyro').id,1);assert.equal(P.basePortal(bases,'Base Pinamar'),null);assert.equal(P.basePortal(bases,''),null);
   assert.equal(P.demoraPrometida({derived_at:p.derivado,data:d}),90);
 });
+test('el vencimiento de un servicio cargado sale del portal, sólo mientras no terminó',async()=>{
+  const {db}=await base();await db.exec(read('migrations/20261230120000_pedidos_entrantes_vencimiento_v1.sql'));
+  const q=async()=>(await db.query('select public.list_inbound_due_v1() r')).rows[0].r;
+  const co=(await db.query("select company_id from public.companies where upper(btrim(coalesce(trade_name,legal_name)))='SOS' limit 1")).rows[0].company_id;
+  await db.query("insert into public.inbound_service_orders(portal,order_number,derived_at,data) values('SOS','20261230300001','2026-12-30T12:42:00Z','{\"prometida\":\"2026-12-30T13:48:00.000Z\"}')");
+  assert.deepEqual(await q(),{});
+  const id=(await db.query("insert into public.operator_services(company_id,service_order_number,status) values($1,' 20261230300001','assigned') returning service_id",[co])).rows[0].service_id;
+  const r=(await q())[id];assert.equal(r.portal,'SOS');assert.equal(r.vence,'2026-12-30T13:48:00.000Z');assert.equal(Date.parse(r.desde),Date.parse('2026-12-30T12:42:00Z'));
+  await db.query("update public.operator_services set status='completed'");assert.deepEqual(await q(),{});
+  await db.close();
+});
 test('IKE sin localidad: la dirección de Google se ofrece, pero la confirma una persona',async()=>{
   const D=require('../direcciones-v1.js'),mapa=t=>({buscar:async()=>[{mainText:'Calle 80',secondaryText:'Provincia de Buenos Aires',placeId:'x'}],punto:async()=>({texto:t,id:'x',lat:-34.9,lng:-58})}),sit={calle:'Calle 80',localidad:'',texto:'Calle 80'};
   assert.equal((await D.reconocer(sit,'Provincia de Buenos Aires','','',mapa('Calle 80, Provincia de Buenos Aires, Argentina'))).nivel,'probable');

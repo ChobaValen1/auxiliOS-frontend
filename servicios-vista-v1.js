@@ -56,9 +56,11 @@
   /* ── Vencimiento ── */
 
   const MIN = 60000, POR_VENCER = 15, RECIEN = 5; // minutos antes y después del vencimiento que van en amarillo
-  /* Hasta cuándo hay para llegar, en milisegundos. NaN = no se sabe. Servicio: la hora en que lo asignaron más la demora otorgada.
-     Pedido: la hora prometida que informa el portal. */
-  function venceEn(s) {
+  /* Hasta cuándo hay para llegar, en milisegundos. NaN = no se sabe. Manda la hora prometida que informa el portal, también si el servicio
+     se cargó a mano con otra hora u otra demora. Si el portal no la dio: la hora en que lo asignaron más la demora otorgada. */
+  const promesa = s => (P() && P().promesaDe ? P().promesaDe(s) : null);
+  const venceEn = s => (promesa(s) || {}).vence || venceCargado(s);
+  function venceCargado(s) {
     const demora = O().num(s.granted_delay_minutes);
     return Date.parse(s.estimated_arrival_at) || (demora > 0 ? Date.parse(s.scheduled_for) + demora * MIN : NaN);
   }
@@ -67,7 +69,8 @@
   const vencePedido = p => Date.parse((p.data || {}).prometida);
   const relojPedido = p => (enMarcha(p) && P().enPortal(p.data || {}, p.portal) !== 'llegada' ? vencePedido(p) : NaN);
   /* Demora otorgada, en minutos: contra ella se mide cuánto se pasó. NaN = no se sabe. */
-  const totalDe = s => O().num(s.granted_delay_minutes) || (Date.parse(s.estimated_arrival_at) - Date.parse(s.scheduled_for)) / MIN;
+  const totalDe = s => { const p = promesa(s); return p && p.vence > p.desde ? (p.vence - p.desde) / MIN : totalCargado(s); };
+  const totalCargado = s => O().num(s.granted_delay_minutes) || (Date.parse(s.estimated_arrival_at) - Date.parse(s.scheduled_for)) / MIN;
   const totalPedido = p => (vencePedido(p) - Date.parse(p.derived_at || p.first_seen_at)) / MIN;
   const tramo = m => (m < 60 ? `${m} min` : m < 2880 ? `${Math.floor(m / 60)} h${m % 60 && m < 600 ? ` ${m % 60} min` : ''}` : `${Math.floor(m / 1440)} días`);
   /* Lo que falta, o cuánto se pasó. Se cuenta en minutos enteros: «0 min» es el último minuto.
@@ -148,11 +151,11 @@
   // Cerca de ahora alcanza con la hora, aunque haya pasado la medianoche.
   const deHoy = t => { const iso = new Date(t).toISOString(); return Math.abs(t - Date.now()) < 12 * 60 * MIN ? O().fmtTime(iso) : momento(iso); };
   /* Cuenta regresiva; la hora exacta va debajo sólo en amarillo y, en el resto, al pasar el mouse. Cuando el móvil llegó, el reloj se detiene y queda a qué hora llegó. */
-  function celdaVence(t, llego, total) {
+  function celdaVence(t, llego, total, segun = '') {
     if (llego) return `<div class="sv-celda sv-vence"><span class="sv-l is-2">${esc('Llegó ' + llego)}</span>${t ? `<span class="sv-l is-3">${esc('Vencía ' + deHoy(t))}</span>` : ''}</div>`;
     if (!Number.isFinite(t)) return '<div class="sv-celda"><span class="sv-nada" title="No tiene demora cargada: no se sabe cuándo vence">Sin definir</span></div>';
     const x = restante(t, total), dia = deHoy(t), hora = (dia.includes(' ') ? '' : x.pie) + dia; // con la fecha delante ya se entiende
-    return `<div class="sv-celda sv-vence is-${x.nivel}" title="${esc(hora)}"><b class="sv-l">${esc(x.texto)}</b>${x.nivel === 'warn' ? `<span class="sv-l is-2">${esc(hora)}</span>` : ''}</div>`;
+    return `<div class="sv-celda sv-vence is-${x.nivel}" title="${esc(hora + segun)}"><b class="sv-l">${esc(x.texto)}</b>${x.nivel === 'warn' ? `<span class="sv-l is-2">${esc(hora)}</span>` : ''}</div>`;
   }
   /* Marca y modelo arriba, tipo de servicio abajo. El tipo va en ámbar si falta confirmarlo. */
   function vehiculo({ ve }, v, tipo, { duda = false, porque = '', pide = '' } = {}) {
@@ -217,6 +220,11 @@
     const pie = e.pie || (pendiente(s) ? tiempo('warn', 'pencil', falta(s).length > 1 ? `Faltan ${falta(s).length} datos` : 'Falta ' + C().textoFalta(s.service_id), 'Falta validar ' + C().textoFalta(s.service_id)) : '');
     return `<span class="os-status-line"><span class="os-status ${e.tono}">${esc(e.texto)}</span></span>${pie ? `<div class="sv-pie">${pie}</div>` : ''}`;
   }
+  /* De dónde sale la hora, y qué se cargó si no coincide. */
+  function segunPortal(s) {
+    const p = promesa(s), c = p ? venceCargado(s) : NaN;
+    return p ? ` según ${P().nombrePortal(p.portal)}${Math.abs(c - p.vence) > 5 * MIN ? `. Por lo cargado en AuxiliOS sería ${deHoy(c)}` : ''}` : '';
+  }
   function filaServicio(s) {
     const o = O(), vence = venceEn(s), llego = clave(s) === 'at_origin' && s.arrived_at, e = estadoDe(s), desde = o.locationParts(s, 'origin'), hasta = o.locationParts(s, 'destination'), limpio = v => (v === '—' || /^sin informar$/i.test(v) ? '' : v), dudas = falta(s);
     const sitio = p => ({ calle: limpio(p.address), localidad: limpio(p.locality), provincia: limpio(p.province || ''), completa: limpio(p.raw) });
@@ -226,7 +234,7 @@
     return fila(`data-service-id="${esc(s.service_id)}"`, [porRevisar(s) && 'is-revisar', nivel && `is-${nivel}`], {
       code: c => `<div class="sv-celda"><b class="os-service-code" title="${esc(junto(numero(s), via && P().viaTexto(via)))}">${esc(numero(s))}</b></div>`,
       when: c => celdaFecha(s.scheduled_for),
-      due: c => corre || llego ? celdaVence(vence, llego && deHoy(Date.parse(llego)), totalDe(s)) : porRevisar(s) || !['pending', 'assigned'].includes(clave(s)) ? NADA : celdaVence(NaN),
+      due: c => corre || llego ? celdaVence(vence, llego && deHoy(Date.parse(llego)), totalDe(s), segunPortal(s)) : porRevisar(s) || !['pending', 'assigned'].includes(clave(s)) ? NADA : celdaVence(NaN),
       company: c => celdaPrestadora(c, empresa, titulo(s.billing_base_name), dudas.includes('base')),
       route: c => recorrido(c, lugar('origen', sitio(desde), dudas.includes('origen'), c.sola), (!limpio(hasta.raw) || hasta.raw === desde.raw) && /^uml\b/i.test(tipo) ? sinTraslado(c.sola) : lugar('destino', sitio(hasta), dudas.includes('destino'), c.sola), kmTexto(km, dudas.includes('km') || dudas.includes('recorrido'))),
       client: c => cliente(o.svcFirst(s.customer_name, s.remito_customer_name), o.svcFirst(s.vehicle_plate, s.remito_vehicle_plate)),

@@ -306,7 +306,7 @@
       if (error) return;
       E.pedidos = (data && data.orders) || []; E.portales = (data && data.portals) || []; E.vias = (data && data.sources) || {};
       E.ahora = Date.parse(data && data.now) || Date.now(); E.leido = true;
-      await leerTomados();
+      await Promise.all([leerTomados(), leerVencen()]);
       if (auto()) await auto().leer();
       avisarNuevos();
       if (document.getElementById('os-table-body') && O() && O().renderServices) O().renderServices(); else render();
@@ -316,6 +316,18 @@
 
   /* ── Quién lo está cargando ─────────────────────────────────────────── */
 
+  /* Hora prometida que da el portal para los servicios ya cargados. Sin la función, cada servicio sigue con la demora que cargó el operador. */
+  async function leerVencen() {
+    if (E.sinVencen) return;
+    const { data, error } = await _db.rpc('list_inbound_due_v1');
+    if (sinFuncion(error)) E.sinVencen = true;
+    if (!error) E.vencen = data || {};
+  }
+  /* { portal, desde, vence } en milisegundos, o null. */
+  function promesaDe(s) {
+    const x = (E.vencen || {})[String(s && s.service_id)], vence = Date.parse(x && x.vence), desde = Date.parse(x && x.desde);
+    return Number.isFinite(vence) ? { portal: x.portal, vence, desde } : null;
+  }
   async function leerTomados() {
     if (E.sinTomar || !E.pedidos.length) { E.tomados = {}; return false; }
     const { data, error } = await _db.rpc('list_inbound_claims_v1', { p_token: VENTANA });
@@ -635,7 +647,7 @@
     }, 15000);
   }
 
-  const api = { E, VENTANA, basePortal, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
+  const api = { E, VENTANA, promesaDe, basePortal, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();
