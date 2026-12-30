@@ -109,7 +109,8 @@
       '<footer class="rt-pie"><button type="button" class="btn btn-primary" data-a="seguir">Seguir a la foto</button></footer>',
     2: () => '<section class="rt-paso"><h1>Foto de la patente</h1><p class="rt-baja">Tiene que leerse ' + esc(patente(info.plate)) + '.</p>' +
       '<button type="button" class="rt-visor' + (d.foto ? ' con-foto' : '') + '" data-a="foto" aria-label="' + (d.foto ? 'Sacar otra foto de la patente' : 'Sacar foto de la patente') + '">' +
-      (d.foto ? '<img alt="Foto de la patente" src="' + fotoUrl + '">' : '') + '<span class="rt-chapa" aria-hidden="true"><b>' + esc(patente(info.plate)) + '</b></span><span class="rt-barrido" aria-hidden="true"></span><span class="rt-esquinas" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button></section>' +
+      (d.foto ? '<img alt="Foto de la patente" src="' + fotoUrl + '">' : '') + '<span class="rt-chapa" aria-hidden="true"><b>' + esc(patente(info.plate)) + '</b></span><span class="rt-barrido" aria-hidden="true"></span><span class="rt-esquinas" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+      (d.foto ? '<span class="rt-lista"><i>' + ICO.tilde + '</i><b>Foto cargada</b></span>' : '') + '</button></section>' +
       '<footer class="rt-pie">' + (d.foto ? '<button type="button" class="rt-enlace" data-a="foto">Sacar otra</button><button type="button" class="btn btn-primary" data-a="seguir">Seguir a la firma</button>'
         : '<button type="button" class="btn btn-primary" data-a="foto">' + ICO.camara + 'Sacar foto de la patente</button>') + '</footer>',
     3: () => '<section class="rt-paso"><h1 id="rt-tit-firma"></h1><div class="rt-filas">' + fila('servicio', 'El servicio se realizó') + fila('sin_danos', 'El vehículo se entregó sin daños') + fila('ausente', 'El cliente no está o no quiere firmar') + '</div>' +
@@ -213,7 +214,14 @@
     animar($('.rt-visor img'), [{ opacity: 0, transform: 'scale(1.16)' }, { opacity: 1, transform: 'none' }], { duration: 620, easing: SALIDA });
     animar($('.rt-esquinas'), [{ transform: 'scale(1.16)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 560, easing: REBOTE, fill: 'backwards' });
     animar($('.rt-pie'), [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 480, delay: 160, easing: SALIDA, fill: 'backwards' });
-    vibrar(18); brillo();
+    // El tick aparece grande sobre la foto, se dibuja y baja a su lugar junto al texto.
+    const tick = $('.rt-lista i'), v = $('.rt-visor').getBoundingClientRect(), t = tick.getBoundingClientRect();
+    const alCentro = 'translate(' + (v.left + v.width / 2 - t.left - t.width / 2) + 'px,' + (v.top + v.height / 2 - t.top - t.height / 2) + 'px) ';
+    animar(tick, [{ transform: alCentro + 'scale(.6)', opacity: 0, easing: REBOTE }, { transform: alCentro + 'scale(3.4)', opacity: 1, offset: .24 }, { transform: alCentro + 'scale(3.4)', opacity: 1, offset: .66, easing: 'cubic-bezier(.5,0,.1,1)' }, { transform: 'none', opacity: 1 }], { duration: 1500, delay: 220, fill: 'backwards' });
+    animar(tick.querySelector('path'), [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 340, delay: 520, easing: 'ease-out', fill: 'backwards' });
+    animar($('.rt-lista b'), [{ opacity: 0, transform: 'translateX(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 1560, easing: SALIDA, fill: 'backwards' });
+    animar($('.rt-lista'), [{ backgroundColor: 'transparent' }, { backgroundColor: 'rgba(10,12,16,.82)' }], { duration: 260, delay: 1440, fill: 'backwards' });
+    setTimeout(() => vibrar([18, 50, 28]), quieto() ? 0 : 480); brillo();
   }
   for (const i of ['rt-telefono', 'rt-galeria']) doc.getElementById(i).addEventListener('change', e => { const f = e.target.files?.[0]; if (f) void recibirFoto(f); });
 

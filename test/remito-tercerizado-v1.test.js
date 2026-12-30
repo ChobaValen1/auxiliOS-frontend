@@ -31,6 +31,9 @@ test('el mensaje de WhatsApp lleva el servicio y el link',()=>{
   const m=T.mensaje({provider_name:'Grúas Ejemplo',service_number:'75021',plate:'AB123CD',vehicle:'Fiat Cronos',origin:'A',destination:'B',token:'t1'});
   assert.match(m,/Grúas Ejemplo/);assert.match(m,/75021/);assert.match(m,/A → B/);assert.match(m,/https:\/\/app\/t\/t1$/);
 });
+test('copiar lleva el mensaje completo, no sólo el link',()=>{
+  const o=leer('remito-tercerizado-operador-v1.js');assert.match(o,/writeText\(mensaje\(d\)\)/);assert.match(o,/Copiar mensaje y link/);
+});
 test('la revisión muestra quién lo hizo y la foto, y nada en los remitos del chofer',()=>{
   assert.equal(T.resumen({remito:{document_source:'auxilios_driver'}}),'');
   const h=T.resumen({remito:{document_source:'external_provider',driver_name:'<b>G</b>',customer_present:false,signature_url:'javascript:x'},reported:{evidence:[{kind:'vehicle_front',bucket:'b',path:'p"q'}]}});

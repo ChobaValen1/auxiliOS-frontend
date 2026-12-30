@@ -26,12 +26,12 @@
     if (error) return avisar(error.message || 'No se pudo preparar el remito', 'error');
     const cuerpo = '<label class="osl-other"><span>WhatsApp de ' + esc(d.provider_name) + '</span><input id="rto-tel" type="tel" inputmode="tel" maxlength="20" placeholder="Ej: 11 2345 6789" value="' + esc(d.phone || '') + '"></label>' +
       '<p class="rto-nota">' + (d.opened_at ? 'Ya abrió el link el ' + esc(cuando(d.opened_at)) + '. Todavía no lo envió.' : 'Le llega un link para completar los datos, la foto de la patente y la firma. Sirve hasta el ' + esc(cuando(d.expires_at)) + '.') + '</p>' +
-      '<button type="button" class="rto-copiar">Copiar el link</button><p class="rto-error" role="alert"></p>';
+      '<button type="button" class="rto-copiar">Copiar mensaje y link</button><p class="rto-error" role="alert"></p>';
     const m = L().openModal(L().shell('Enviar remito', 'Servicio ' + d.service_number + ' · ' + (d.plate || ''), cuerpo, 'Abrir WhatsApp'), id);
     const tel = m.querySelector('#rto-tel'), err = m.querySelector('.rto-error');
     m.querySelector('.rto-copiar').addEventListener('click', async e => {
-      try { await global.navigator.clipboard.writeText(direccion(d)); e.target.textContent = 'Link copiado'; }
-      catch (_) { err.textContent = direccion(d); }
+      try { await global.navigator.clipboard.writeText(mensaje(d)); e.target.textContent = 'Mensaje y link copiados'; }
+      catch (_) { err.textContent = mensaje(d); } // sin permiso para copiar: queda a la vista para copiarlo a mano
     });
     tel.addEventListener('input', () => { err.textContent = ''; });
     m.querySelector('#osl-form').addEventListener('submit', e => {

@@ -29,7 +29,7 @@ const token='a'.repeat(32),servicio={state:'open',service_number:'75021',plate:'
   await p.waitForTimeout(400);await p.tap('[data-a=seguir]');await p.waitForSelector('.rt-visor');await p.waitForTimeout(1700);await foto(p,'2-foto');
   await p.tap('.rt-pie [data-a=foto]');await p.waitForSelector('.tcam[data-lista]');await p.waitForTimeout(900);await foto(p,'2-camara');
   await p.tap('[data-t=sacar]');await p.waitForSelector('.tcam[data-modo=revisar]');await p.waitForTimeout(700);ok((await p.textContent('.tcam-guia'))==='¿Se lee la patente?','la revisión pregunta por la patente');await foto(p,'2-revisar');
-  await p.tap('[data-t=usar]');await p.waitForSelector('.rt-visor.con-foto img');await p.waitForTimeout(1300);await foto(p,'2-lista');ok(await p.locator('.rt-visor').count()===1,'cerrar la cámara no cambia de paso');
+  await p.tap('[data-t=usar]');await p.waitForSelector('.rt-visor.con-foto img');await p.waitForTimeout(900);await foto(p,'2-tick');await p.waitForTimeout(1500);await foto(p,'2-lista');ok(await p.locator('.rt-lista:has-text("Foto cargada")').isVisible(),'la foto queda con el tick');ok(await p.locator('.rt-visor').count()===1,'cerrar la cámara no cambia de paso');
   await p.tap('[data-a=seguir]');await p.waitForSelector('.rt-firma');await p.waitForTimeout(1300);ok(await p.evaluate(()=>document.documentElement.scrollHeight<=innerHeight+1),'paso 3 entra sin deslizar');ok(!await desborde(p),'paso 3 sin desborde');
   await p.tap('[data-a=enviar]');await p.waitForTimeout(600);ok((await p.textContent('.rt-estado')).includes('firma del cliente')&&!envios.length,'sin firma no envía');
   await firmar(p);await p.waitForTimeout(500);await foto(p,'3-firma');

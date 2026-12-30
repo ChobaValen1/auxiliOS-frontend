@@ -3,7 +3,7 @@
 .osl-modal #rto-tel:focus { outline: 2px solid var(--ax-accent); outline-offset: 1px; }
 .rto-nota { margin: 12px 0 0; color: var(--ax-text-2); font-size: 13px; line-height: 1.45; }
 .rto-copiar { min-height: 40px; margin: 6px 0 0; padding: 0; border: 0; background: none; color: var(--ax-accent); font: 600 13px/1 var(--ax-font); cursor: pointer; }
-.rto-error { margin: 4px 0 0; color: var(--ax-danger); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.rto-error { margin: 4px 0 0; color: var(--ax-danger); font-size: 13px; overflow-wrap: anywhere; white-space: pre-line; user-select: all; }
 .rto-error:empty { display: none; }
 .rto-resumen { display: grid; gap: 10px; margin: 0 0 12px; font-family: var(--ax-font); font-size: 13px; }
 .rto-resumen dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; }
