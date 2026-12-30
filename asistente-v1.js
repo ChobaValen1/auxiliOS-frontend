@@ -1,5 +1,5 @@
 /* AuxiliOS · Ayuda: se pregunta con palabras propias y contesta con las fichas del rol (función asistente).
-   Está en la barra de arriba para todos. Sólo explica: no ve ni cambia datos. La charla se borra al cerrar sesión o recargar. */
+   Se abre con el bot flotante, abajo a la derecha, para todos los roles. Sólo explica: no ve ni cambia datos. La charla se borra al cerrar sesión o recargar. */
 (function (global) {
   'use strict';
   var SUGERENCIAS = {
@@ -14,6 +14,9 @@
   function usa() { return !!rol() && global.AUXILIOS_EDITION !== 'monogruero'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function ico(n) { return '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#' + n + '"/></svg>'; }
+
+  /* El bot va en tres capas para que pestañee y salude sin video. */
+  var FIGURA = '<span class="ayu-figura" aria-hidden="true">' + ['cuerpo', 'ojos', 'brazo'].map(function (n) { return '<img class="ayu-' + n + '" src="/assets/ayuda/bot-' + n + '.webp" alt="">'; }).join('') + '</span>';
 
   /* Pasos numerados y viñetas como lista; el resto, párrafos. */
   function formato(texto) {
@@ -44,7 +47,7 @@
     if (!hoja) return;
     var c = hoja.querySelector('.ayu-charla');
     c.innerHTML = charla.length ? charla.map(turno).join('')
-      : '<h2>¿En qué te ayudo?</h2><p class="ayu-intro">Contame qué querés hacer o qué mensaje te aparece.</p><div class="ayu-ideas">'
+      : FIGURA + '<h2>¿En qué te ayudo?</h2><p class="ayu-intro">Contame qué querés hacer o qué mensaje te aparece.</p><div class="ayu-ideas">'
         + SUGERENCIAS[rol()].map(function (s) { return '<button type="button" data-ayu-idea>' + esc(s) + ico('chevron-right') + '</button>'; }).join('') + '</div>';
     var ultima = c.querySelectorAll('.ayu-yo');
     c.scrollTop = ultima.length ? ultima[ultima.length - 1].offsetTop - 16 : 0;
@@ -117,7 +120,7 @@
     if (global.matchMedia('(pointer: fine)').matches) hoja.querySelector('textarea').focus();
   }
   function revisar() {
-    var b = document.getElementById('tb-ayuda'), p = perfil(), id = (p && p.user_id) || null;
+    var b = document.getElementById('ayu-bot'), p = perfil(), id = (p && p.user_id) || null;
     if (id !== deQuien) { deQuien = id; charla = []; if (hoja && hoja.open) hoja.close(); }
     if (b) b.hidden = !usa();
   }

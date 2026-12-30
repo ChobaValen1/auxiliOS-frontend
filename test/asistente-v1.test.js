@@ -47,7 +47,8 @@ test('el formato arma las listas y no deja pasar HTML', () => {
 test('la app carga la ayuda y la función controla usuario, rol y tope antes de llamar a la IA', () => {
   const index = read('Index.html'), sw = read('sw.js'), fn = read('supabase/functions/asistente/index.ts');
   for (const f of ['asistente-v1.js', 'asistente-v1.css']) { assert.ok(index.includes('/' + f + '?v=')); assert.ok(sw.includes("'/" + f + "'")); }
-  assert.match(index, /id="tb-ayuda" hidden/);
+  assert.match(index, /id="ayu-bot" hidden/);
+  for (const n of ['cuerpo', 'ojos', 'brazo']) { const f = 'assets/ayuda/bot-' + n + '.webp'; assert.ok(sw.includes("'/" + f + "'")); assert.ok(fs.existsSync(f)); }
   const orden = ['auth.getUser', 'rolDe(', 'POR_DIA) return', 'await responder('].map((x) => fn.indexOf(x));
   assert.ok(orden.every((x, i) => x > 0 && (i === 0 || x > orden[i - 1])), String(orden));
 });
