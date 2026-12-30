@@ -86,7 +86,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'servicios-v820-20261230';
+window.AUXILIOS_BUILD_ID = 'servicios-v821-20261230';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -191,6 +191,7 @@ async function loadCriticalAuxiliosModules() {
     loadAuxiliosModule('auxilios-servicios-columnas-v1', '/servicios-columnas-v1.js'),
     loadAuxiliosModule('auxilios-servicios-anchos-v1', '/servicios-anchos-v1.js'),
     loadAuxiliosModule('auxilios-servicios-buscador-v1', '/servicios-buscador-v1.js'),
+    loadAuxiliosModule('auxilios-servicio-horas-v1', '/servicio-horas-v1.js'),
     loadAuxiliosModule('auxilios-servicios-vista-v1', '/servicios-vista-v1.js'),
     loadAuxiliosModule('auxilios-servicios-movimiento-v1', '/servicios-movimiento-v1.js'),
     loadAuxiliosModule('auxilios-servicios-detalle-v1', '/servicios-detalle-v1.js'),
