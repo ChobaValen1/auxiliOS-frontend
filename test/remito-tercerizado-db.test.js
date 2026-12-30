@@ -44,6 +44,9 @@ create trigger trg_capture_legacy_remito_addons_v2 after insert or update of imp
 create trigger trg_guard_remito_driver_changes before insert or update on remitos for each row execute function guard_remito_driver_changes();
 create trigger trg_phase3_link_remito after insert or update of trip_id,status on remitos for each row execute function app_private.phase3_link_remito();`);
   await db.exec(migration);
+  // «Quitar asignación» tal como está en la base: la función y sus correcciones, en orden.
+  await db.exec(`alter table outsourced_service_costs add version_id uuid,add rate_snapshot jsonb,add breakdown jsonb default '[]',add locality text,add base_amount numeric default 0,add extras_amount numeric default 0,add tolls_payable numeric default 0,add adjustment_amount numeric default 0,add adjustment_reason text,add total_amount numeric default 0,add settlement_id uuid,add updated_at timestamptz,add updated_by uuid;`);
+  for(const f of ['supabase/migrations/20260925021901_manual_finalize_billing_fix.sql','migrations/20261019020000_outsourced_finalize_from_pending.sql','migrations/20261201010000_cierre_ignora_remito_anulado_v1.sql','migrations/20261230200000_quitar_asignacion_tercerizado_v1.sql'])await db.exec(fs.readFileSync(f,'utf8'));
   await db.exec(`insert into users values('${operator}','Operadora',false);insert into companies values('${company}','Prestadora',null,'company');
 insert into service_concepts(concept_id,name,is_active) values('${concept}','Traslado',true);
 insert into service_module_settings values('default','{"vehicle_plate":"required","assigned_resources":"required"}');
@@ -54,7 +57,7 @@ beforeEach(async()=>{
   await db.exec(`truncate operator_services,operator_service_events,outsourced_service_costs,remito_toll_reports,remito_excess_reports,remitos cascade;select set_config('app.phase3_bridge','',false),set_config('app.lifecycle_transition','',false),set_config('app.remito_atomic_finalize','',false);
 insert into operator_services(service_id,service_number,service_order_number,status,logistics_type,company_id,billing_base_id,primary_concept_id,scheduled_for,vehicle_plate,vehicle_make_model,origin,destination,customer_name,document_status,administrative_review_status,billing_status,driver_activated,administrative_revision,is_test)
 values('${service}','SRV-1','75021','assigned','third_party','${company}','${id(9)}','${concept}',now(),'AB123CD','Fiat Cronos','Origen 1','Destino 2','Cliente','not_started','pending','not_ready',false,0,false);
-insert into outsourced_service_costs values('${service}','${provider}');`);
+insert into outsourced_service_costs(service_id,provider_id,locality,base_amount,total_amount) values('${service}','${provider}','Villa Gesell',50000,50000);`);
   await como(operator,'operador');
 });
 const link=async()=>(await one('select create_outsourced_remito_link_v1($1) d',[service])).d;
@@ -132,4 +135,20 @@ test('permisos: la página sólo lee; guardar es exclusivo de la función',async
   for(const r of ['anon','authenticated'])assert.equal(await p(r,'save_outsourced_remito_v1(text,uuid,jsonb)'),false);
   assert.equal(await p('anon','create_outsourced_remito_link_v1(uuid)'),false);assert.equal(await p('service_role','save_outsourced_remito_v1(text,uuid,jsonb)'),true);
   for(const t of ['outsourced_remito_links','outsourced_remitos'])assert.equal((await one("select has_table_privilege('anon',$1,'select') or has_table_privilege('authenticated',$1,'select') ok",[t])).ok,false);
+});
+const quitar=()=>db.query("select transition_operator_service_v2($1,'unassign')",[service]);
+test('quitar la asignación saca al tercerizado y lo que se le paga, y corta el link',async()=>{
+  const {token}=await link();await quitar();
+  const s=await one('select status,logistics_type from operator_services'),c=await one('select provider_id,locality,total_amount::int t from outsourced_service_costs');
+  assert.deepEqual(s,{status:'pending',logistics_type:'own'});assert.deepEqual(c,{provider_id:null,locality:null,t:0});
+  assert.equal((await leer(token)).state,'reassigned');await assert.rejects(link(),/no está asignado a un tercerizado/);
+});
+test('quitar la asignación no toca un servicio ya liquidado al tercerizado ni con remito firmado',async()=>{
+  await db.query('update outsourced_service_costs set settlement_id=$1',[other]);await assert.rejects(quitar(),/liquidación/);
+  assert.equal((await one('select status from operator_services')).status,'assigned');
+  await db.exec('update outsourced_service_costs set settlement_id=null');const {token}=await link();await guardar(token);await assert.rejects(quitar(),/remito firmado/);
+});
+test('quitar la asignación de un chofer propio sigue igual',async()=>{
+  await db.exec(`select set_config('app.phase3_bridge','1',false);update operator_services set logistics_type='own',assigned_driver_id='${operator}',assigned_truck_id=1;delete from outsourced_service_costs;select set_config('app.phase3_bridge','',false)`);
+  await quitar();assert.deepEqual(await one('select status,logistics_type,assigned_driver_id d,assigned_truck_id t from operator_services'),{status:'pending',logistics_type:'own',d:null,t:null});
 });
