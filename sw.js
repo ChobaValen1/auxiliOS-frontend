@@ -1,6 +1,6 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v809-asistente';
+const CACHE_NAME='auxilios-v810-asistente';
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -37,7 +37,7 @@ const PRECACHE_ASSETS=[
   '/remito-mobile-flow-v3.css','/remito-mobile-flow-v3.js','/driver-fit-v1.css','/remito-delivery-feedback.js','/remito-delivery-feedback.css',
   '/driver-km-v1.js','/driver-km-v1.css',
   '/operator-remito-review-v2.css','/operator-remito-review-v2.js',
-  '/supabase.js','/offline.js','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/asistente-v1.js','/asistente-v1.css','/assets/ayuda/bot-cuerpo.webp','/assets/ayuda/bot-ojos.webp','/assets/ayuda/bot-brazo.webp','/manifest.json',
+  '/supabase.js','/offline.js','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/asistente-v1.js','/asistente-v1.css','/assets/ayuda/bot-cuerpo.webp','/assets/ayuda/bot-ojos.webp','/assets/ayuda/bot-brazo.webp','/assets/ayuda/bajar.svg','/ui/motion/asistente-v1.js','/manifest.json',
   '/assets/icons/icon-192.png','/assets/icons/icon-512.png'
 ];
 

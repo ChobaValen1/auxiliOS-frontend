@@ -7,52 +7,27 @@
     operador: ['Hay un servicio duplicado', 'No me deja asignar el móvil', 'Finalicé un servicio por error', 'El remito está mal'],
     administracion: ['Quedó una jornada abierta', 'El odómetro quedó más alto que el real', 'Un chofer no puede entrar', 'Hay un servicio duplicado']
   };
-  var charla = [], hoja = null, esperando = false, deQuien = null;
+  /* Estado de la charla. Cada cambio arma un objeto nuevo: la vista (motion-ui/src/asistente.tsx, React) dibuja a partir de esto. */
+  var estado = { abierta: false, esperando: false, charla: [], ideas: [] }, oyentes = [], deQuien = null, siguiente = 1, cargando = null;
+  function poner(cambio) { estado = Object.assign({}, estado, cambio); oyentes.slice().forEach(function (f) { f(); }); marcar(); }
+  function cambiar(k, cambio) { poner({ charla: estado.charla.map(function (t) { return t.k === k ? Object.assign({}, t, cambio) : t; }) }); }
 
   function perfil() { try { return typeof PERFIL_USUARIO !== 'undefined' ? PERFIL_USUARIO : null; } catch (e) { return null; } }
   function rol() { var p = perfil(), r = String((p && p.roles && p.roles.name) || '').toLowerCase(); return !r ? null : SUGERENCIAS[r] ? r : 'operador'; }
   function usa() { return !!rol() && global.AUXILIOS_EDITION !== 'monogruero'; }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function ico(n) { return '<svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#' + n + '"/></svg>'; }
 
-  /* El bot va en tres capas para que pestañee y salude sin video. */
-  var FIGURA = '<span class="ayu-figura" aria-hidden="true">' + ['cuerpo', 'ojos', 'brazo'].map(function (n) { return '<img class="ayu-' + n + '" src="/assets/ayuda/bot-' + n + '.webp" alt="">'; }).join('') + '</span>';
-
-  /* Pasos numerados y viñetas como lista; el resto, párrafos. */
-  function formato(texto) {
-    var html = '', abierta = '';
-    function cerrar() { if (abierta) html += '</' + abierta + '>'; abierta = ''; }
+  /* La respuesta llega como texto. Se separa en párrafos, pasos numerados, viñetas y avisos («Ojo: …»). */
+  function bloques(texto) {
+    var lista = [];
     String(texto || '').split(/\n+/).forEach(function (r) {
-      var m = /^\s*(?:(\d+)[.)]|[-•])\s+(.+)$/.exec(r), tipo = m ? (m[1] ? 'ol' : 'ul') : '';
-      if (!r.trim()) return;
-      if (tipo !== abierta) { cerrar(); if (tipo) { html += '<' + tipo + (m[1] && m[1] !== '1' ? ' start="' + m[1] + '"' : '') + '>'; abierta = tipo; } }
-      html += m ? '<li>' + esc(m[2]) + '</li>' : '<p>' + esc(r.trim()) + '</p>';
+      r = r.trim();
+      if (!r) return;
+      var m = /^(?:(\d+)[.)]|[-•])\s+(.+)$/.exec(r), ojo = /^(?:ojo|importante|atención)\s*:\s*(.+)$/i.exec(r), ultimo = lista[lista.length - 1];
+      if (!m) return lista.push(ojo ? { tipo: 'aviso', texto: ojo[1].charAt(0).toUpperCase() + ojo[1].slice(1) } : { tipo: 'parrafo', texto: r });
+      var tipo = m[1] ? 'pasos' : 'puntos';
+      if (ultimo && ultimo.tipo === tipo) ultimo.items.push(m[2]); else lista.push({ tipo: tipo, desde: m[1] ? +m[1] : 1, items: [m[2]] });
     });
-    cerrar();
-    return html;
-  }
-
-  function turno(t, i) {
-    var pie = '';
-    if (t.fuentes && t.fuentes.length) pie += '<small class="ayu-fuente">Según: ' + t.fuentes.map(esc).join(' · ') + '</small>';
-    if (t.id) pie += t.sirvio == null
-      ? '<div class="ayu-voto"><span>¿Te sirvió?</span><button type="button" data-ayu-voto="1" data-i="' + i + '">Sí</button><button type="button" data-ayu-voto="0" data-i="' + i + '">No</button></div>'
-      : '<small class="ayu-fuente">' + (t.sirvio ? 'Gracias.' : 'Gracias, lo vamos a mejorar.') + '</small>';
-    return '<div class="ayu-yo">' + esc(t.pregunta) + '</div>'
-      + (t.error ? '<div class="ayu-error" role="alert"><p>' + esc(t.error) + '</p><button type="button" data-ayu-otra="' + i + '">Reintentar</button></div>'
-        : t.respuesta ? '<div class="ayu-ella">' + formato(t.respuesta) + pie + '</div>'
-          : '<div class="ayu-espera"><i></i><i></i><i></i><span class="ayu-sr">Buscando la respuesta</span></div>');
-  }
-  function pintar() {
-    if (!hoja) return;
-    var c = hoja.querySelector('.ayu-charla');
-    c.innerHTML = charla.length ? charla.map(turno).join('')
-      : FIGURA + '<h2>¿En qué te ayudo?</h2><p class="ayu-intro">Contame qué querés hacer o qué mensaje te aparece.</p><div class="ayu-ideas">'
-        + SUGERENCIAS[rol()].map(function (s) { return '<button type="button" data-ayu-idea>' + esc(s) + ico('chevron-right') + '</button>'; }).join('') + '</div>';
-    var ultima = c.querySelectorAll('.ayu-yo');
-    c.scrollTop = ultima.length ? ultima[ultima.length - 1].offsetTop - 16 : 0;
-    hoja.querySelector('[data-ayu-nueva]').hidden = !charla.length;
-    hoja.querySelector('.ayu-enviar').disabled = esperando;
+    return lista;
   }
 
   async function llamar(cuerpo) {
@@ -62,74 +37,80 @@
     try { d = await r.error.context.json(); } catch (e) { /* sin red no hay cuerpo */ }
     throw new Error((d && d.error) || (global.navigator.onLine === false ? 'No hay señal. Probá cuando vuelva la conexión.' : 'No se pudo consultar. Probá de nuevo.'));
   }
-  async function enviar(t) {
-    if (esperando) return;
-    var mia = charla;
-    esperando = true; t.error = null; pintar();
-    try {
-      var antes = mia.slice(0, mia.indexOf(t)).filter(function (x) { return x.respuesta; }).slice(-3).map(function (x) { return { pregunta: x.pregunta, respuesta: x.respuesta }; });
-      Object.assign(t, await llamar({ pregunta: t.pregunta, anteriores: antes }));
-    } catch (e) { t.error = e.message; }
-    esperando = false; pintar();
+  async function enviar(k) {
+    var i = estado.charla.findIndex(function (t) { return t.k === k; }), t = estado.charla[i], quien = deQuien, sale;
+    if (!t || estado.esperando) return;
+    var antes = estado.charla.slice(0, i).filter(function (x) { return x.respuesta; }).slice(-3).map(function (x) { return { pregunta: x.pregunta, respuesta: x.respuesta }; });
+    poner({ esperando: true }); cambiar(k, { error: null });
+    try { sale = await llamar({ pregunta: t.pregunta, anteriores: antes }); } catch (e) { sale = { error: e.message }; }
+    if (quien !== deQuien) return; // cambió la sesión mientras contestaba
+    cambiar(k, sale); poner({ esperando: false });
   }
   function preguntar(texto) {
     texto = String(texto || '').trim().slice(0, 500);
-    if (texto.length < 3 || esperando) return false;
-    var t = { pregunta: texto };
-    charla.push(t); enviar(t);
+    if (texto.length < 3 || estado.esperando) return false;
+    var t = { k: siguiente++, pregunta: texto };
+    poner({ charla: estado.charla.concat(t) }); enviar(t.k);
     return true;
   }
-  function votar(i, si) {
-    var t = charla[i];
+  function votar(k, si) {
+    var t = estado.charla.find(function (x) { return x.k === k; });
     if (!t || !t.id) return;
-    t.sirvio = si; pintar();
+    cambiar(k, { sirvio: si });
     llamar({ voto: t.id, sirvio: si }).catch(function () { /* el voto no es importante para quien pregunta */ });
   }
+  function nueva() { if (!estado.esperando) poner({ charla: [] }); }
 
-  function crear() {
-    hoja = document.createElement('dialog');
-    hoja.id = 'ayu-hoja'; hoja.setAttribute('aria-labelledby', 'ayu-titulo');
-    hoja.innerHTML = '<header><h1 id="ayu-titulo">Ayuda</h1><button type="button" class="ayu-texto" data-ayu-nueva hidden>Empezar de nuevo</button><button type="button" class="ayu-redondo" data-ayu-cerrar aria-label="Cerrar la ayuda">' + ico('x') + '</button></header>'
-      + '<div class="ayu-charla" aria-live="polite"></div>'
-      + '<form><textarea rows="1" maxlength="500" placeholder="Escribí tu pregunta" aria-label="Tu pregunta" enterkeyhint="send"></textarea><button class="ayu-enviar" aria-label="Enviar">' + ico('send') + '</button></form>'
-      + '<p class="ayu-nota">Responde una IA y puede equivocarse. Las preguntas se guardan para mejorar la ayuda.</p>';
-    document.body.appendChild(hoja);
-    var campo = hoja.querySelector('textarea');
-    function alto() { campo.style.height = 'auto'; campo.style.height = Math.min(campo.scrollHeight, 120) + 'px'; }
-    function mandar(e) { e.preventDefault(); if (preguntar(campo.value)) { campo.value = ''; alto(); } }
-    campo.addEventListener('input', alto);
-    campo.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) mandar(e); });
-    hoja.querySelector('form').addEventListener('submit', mandar);
-    hoja.addEventListener('click', function (e) {
-      if (e.target === hoja) return hoja.close(); // el fondo
-      var b = e.target.closest('button');
-      if (!b) return;
-      if (b.matches('[data-ayu-cerrar]')) hoja.close();
-      else if (b.matches('[data-ayu-idea]')) preguntar(b.textContent);
-      else if (b.matches('[data-ayu-nueva]')) { if (!esperando) { charla = []; pintar(); campo.focus(); } }
-      else if (b.dataset.ayuOtra) enviar(charla[b.dataset.ayuOtra]);
-      else if (b.dataset.ayuVoto) votar(b.dataset.i, b.dataset.ayuVoto === '1');
+  /* React y Motion pesan: se bajan recién al acercarse al bot, y quedan guardados para usarlos sin señal. */
+  function cargar() {
+    if (global.AuxAyudaVista) return Promise.resolve();
+    return cargando = cargando || new Promise(function (listo, falla) {
+      var s = document.createElement('script');
+      s.src = '/ui/motion/asistente-v1.js?v=' + encodeURIComponent(global.AUXILIOS_BUILD_ID || '');
+      s.onload = listo;
+      s.onerror = function () { s.remove(); cargando = null; falla(new Error('sin vista')); };
+      document.head.appendChild(s);
     });
   }
-  function abrir() {
-    if (!usa()) return;
-    if (!hoja) crear();
-    if (!hoja.open) hoja.showModal();
-    pintar();
-    // En el teléfono el teclado taparía las sugerencias: se abre recién al tocar el campo.
-    if (global.matchMedia('(pointer: fine)').matches) hoja.querySelector('textarea').focus();
+  function marcar() {
+    var b = global.document && document.getElementById('ayu-bot');
+    if (!b) return;
+    b.hidden = !usa();
+    b.setAttribute('aria-expanded', String(estado.abierta));
+    b.setAttribute('aria-label', estado.abierta ? 'Cerrar la ayuda' : 'Abrir la ayuda');
   }
+  async function abrir() {
+    if (!usa()) return;
+    if (estado.abierta) return cerrar();
+    var b = document.getElementById('ayu-bot');
+    try {
+      if (b) b.setAttribute('aria-busy', 'true');
+      await cargar();
+      if (!document.getElementById('ayu-raiz')) {
+        var raiz = document.body.appendChild(document.createElement('div'));
+        raiz.id = 'ayu-raiz'; global.AuxAyudaVista.montar(raiz, api);
+      }
+      poner({ abierta: true, ideas: SUGERENCIAS[rol()] });
+    } catch (e) {
+      if (global.toast) global.toast('No se pudo abrir la ayuda. Revisá la conexión y probá de nuevo.', 'error');
+    } finally { if (b) b.removeAttribute('aria-busy'); }
+  }
+  function cerrar() { poner({ abierta: false }); }
   function revisar() {
-    var b = document.getElementById('ayu-bot'), p = perfil(), id = (p && p.user_id) || null;
-    if (id !== deQuien) { deQuien = id; charla = []; if (hoja && hoja.open) hoja.close(); }
-    if (b) b.hidden = !usa();
+    var p = perfil(), id = (p && p.user_id) || null;
+    if (id !== deQuien) { deQuien = id; poner({ charla: [], abierta: false, esperando: false }); } else marcar();
   }
 
-  var api = { abrir: abrir, preguntar: preguntar, formato: formato, SUGERENCIAS: SUGERENCIAS };
+  var api = {
+    abrir: abrir, cerrar: cerrar, preguntar: preguntar, reintentar: enviar, votar: votar, nueva: nueva, bloques: bloques, SUGERENCIAS: SUGERENCIAS,
+    leer: function () { return estado; },
+    oir: function (f) { oyentes.push(f); return function () { oyentes = oyentes.filter(function (x) { return x !== f; }); }; }
+  };
   global.AuxAyuda = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     document.addEventListener('auxilios:perfil', revisar);
+    document.addEventListener('pointerover', function (e) { if (!cargando && e.target.closest && e.target.closest('#ayu-bot')) cargar().catch(function () {}); }, { passive: true });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revisar); else revisar();
   }
 })(typeof window !== 'undefined' ? window : globalThis);

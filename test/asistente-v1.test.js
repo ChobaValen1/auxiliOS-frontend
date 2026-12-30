@@ -38,16 +38,36 @@ test('las fichas están completas, sin id repetidos ni nombres de personas', asy
   for (const x of F) { assert.ok(x.titulo && x.claves && x.texto && x.roles.length, x.id); assert.ok(x.texto.length < 1500, x.id); assert.doesNotMatch(x.texto + x.claves, /valentin/i); }
 });
 
-test('el formato arma las listas y no deja pasar HTML', () => {
-  assert.equal(A.formato('Hacé esto:\n1. Uno\n2. Dos\nListo'), '<p>Hacé esto:</p><ol><li>Uno</li><li>Dos</li></ol><p>Listo</p>');
-  assert.equal(A.formato('- a\n- b'), '<ul><li>a</li><li>b</li></ul>');
-  assert.equal(A.formato('<img src=x onerror=alert(1)>'), '<p>&lt;img src=x onerror=alert(1)&gt;</p>');
+test('la respuesta se separa en párrafos, pasos, viñetas y avisos', () => {
+  assert.deepEqual(A.bloques('Hacé esto:\n1. Uno\n2. Dos\nOjo: no lo cierres.\n\n- a\n- b'), [
+    { tipo: 'parrafo', texto: 'Hacé esto:' }, { tipo: 'pasos', desde: 1, items: ['Uno', 'Dos'] }, { tipo: 'aviso', texto: 'No lo cierres.' }, { tipo: 'puntos', desde: 1, items: ['a', 'b'] }]);
+  assert.deepEqual(A.bloques(''), []);
+});
+
+test('la charla: pregunta, contesta con lo anterior, vota, avisa el error y deja reintentar', async () => {
+  const pedidos = []; let falla = false;
+  globalThis._db = { functions: { invoke: async (_, { body }) => { pedidos.push(body); return falla ? { error: {} } : { data: { id: 5, respuesta: 'Listo', encontro: true } }; } } };
+  const espera = () => new Promise((r) => setTimeout(r, 5)), t = (i) => A.leer().charla[i];
+  assert.equal(A.preguntar(' a '), false);
+  assert.equal(A.preguntar('uno de prueba'), true);
+  assert.equal(A.preguntar('otra mientras espera'), false);
+  await espera(); assert.equal(t(0).respuesta, 'Listo'); assert.equal(A.leer().esperando, false);
+  A.votar(t(0).k, true); assert.equal(t(0).sirvio, true); assert.deepEqual(pedidos.at(-1), { voto: 5, sirvio: true });
+  falla = true; A.preguntar('dos de prueba'); await espera(); assert.match(t(1).error, /Probá de nuevo/); assert.equal(pedidos.at(-1).anteriores[0].pregunta, 'uno de prueba');
+  falla = false; A.reintentar(t(1).k); await espera(); assert.equal(t(1).error, null); assert.equal(t(1).respuesta, 'Listo');
+  A.nueva(); assert.equal(A.leer().charla.length, 0); delete globalThis._db;
+});
+
+test('cada tema que se ofrece para seguir encuentra su propia ficha', async () => {
+  const { buscar } = await buscador();
+  for (const x of await fichas()) for (const rol of x.roles) assert.ok(buscar(x.titulo, rol).slice(0, 3).some((y) => y.id === x.id), rol + ': ' + x.titulo);
 });
 
 test('la app carga la ayuda y la función controla usuario, rol y tope antes de llamar a la IA', () => {
   const index = read('Index.html'), sw = read('sw.js'), fn = read('supabase/functions/asistente/index.ts');
   for (const f of ['asistente-v1.js', 'asistente-v1.css']) { assert.ok(index.includes('/' + f + '?v=')); assert.ok(sw.includes("'/" + f + "'")); }
   assert.match(index, /id="ayu-bot" hidden/);
+  for (const f of ['ui/motion/asistente-v1.js', 'assets/ayuda/bajar.svg']) { assert.ok(sw.includes("'/" + f + "'")); assert.ok(fs.existsSync(f)); }
   for (const n of ['cuerpo', 'ojos', 'brazo']) { const f = 'assets/ayuda/bot-' + n + '.webp'; assert.ok(sw.includes("'/" + f + "'")); assert.ok(fs.existsSync(f)); }
   const orden = ['auth.getUser', 'rolDe(', 'POR_DIA) return', 'await responder('].map((x) => fn.indexOf(x));
   assert.ok(orden.every((x, i) => x > 0 && (i === 0 || x > orden[i - 1])), String(orden));

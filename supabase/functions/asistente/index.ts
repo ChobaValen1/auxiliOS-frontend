@@ -1,5 +1,5 @@
 // AuxiliOS · Asistente de ayuda: responde dudas de uso con las fichas del rol de quien pregunta (fichas.mjs). Se despliega con verify_jwt.
-// POST { pregunta, anteriores?: [{ pregunta, respuesta }] } → { id, respuesta, fuentes, encontro, sin_ia }
+// POST { pregunta, anteriores?: [{ pregunta, respuesta }] } → { id, respuesta, fuentes, temas, encontro, sin_ia }
 // POST { voto: id, sirvio: boolean } → { ok }
 // Sólo explica: no lee ni cambia jornadas, servicios ni ningún otro dato de la operación.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
@@ -20,9 +20,13 @@ const QUIEN: Record<string, string> = {
 };
 const instrucciones = (rol: string, fichas: { id: string; titulo: string; texto: string }[]) => `Sos el asistente de ayuda de AuxiliOS, la app de una empresa de grúas en Argentina. Te escribe ${QUIEN[rol]}.
 Respondé SÓLO con lo que dicen las fichas de abajo. No inventes botones, pantallas, plazos ni permisos.
-- Hablá de vos, en palabras simples y cortas. Primero lo que hay que hacer. Si son varios pasos, numeralos, uno por renglón.
-- Escribí los nombres de botones y pantallas igual que en la ficha. Sin asteriscos ni otro formato.
-- No más de 120 palabras.
+- Hablá de vos, con calidez y en palabras simples, como alguien de la oficina que ya resolvió esto muchas veces. Sin saludos, disculpas ni relleno.
+- Empezá con una oración corta que conteste a lo que preguntó o diga por qué pasa. Usá sus datos («el km es menor», «el móvil 12») si los dio.
+- Después los pasos numerados, uno por renglón («1. …»), con una sola acción cada uno. Si alcanza con una oración, no pongas pasos.
+- Escribí los nombres de botones y pantallas igual que en la ficha y entre comillas angulares: «Iniciar jornada». Sin asteriscos ni otro formato.
+- Si hay algo que puede salir mal o que no se puede deshacer, cerrá con un solo renglón que empiece con «Ojo:».
+- Si dice que ya lo intentó o que no funcionó, no repitas los mismos pasos: ofrecé lo que sigue según las fichas o a quién avisar.
+- No más de 110 palabras.
 - Si las fichas no alcanzan para responder, poné "encontro" en false, decilo en una oración y sugerí a quién preguntarle: ${rol === "chofer" ? "Operaciones o Administración" : rol === "operador" ? "Administración" : "quien mantiene AuxiliOS"}.
 - Si falta un dato para saber cuál es el caso, preguntalo en una sola oración.
 - No ves los datos de la app. Si preguntan por un servicio, una jornada o un importe puntual, explicá dónde mirarlo si una ficha lo dice.
@@ -99,10 +103,12 @@ Deno.serve(async (req) => {
         : { respuesta: "Ahora no puedo responder. Probá de nuevo en unos minutos o consultá con la oficina.", fichas: [], encontro: false };
     }
     const fuentes = fichas.filter((x) => salida.fichas.includes(x.id)).slice(0, 3).map((x) => x.titulo);
+    // Otras dudas parecidas que sí tienen ficha, para seguir con un toque.
+    const temas = fichas.filter((x) => x.puntaje >= fichas[0].puntaje * 0.35 && x.puntaje > 3 && !salida.fichas.includes(x.id)).slice(0, 2).map((x) => x.titulo);
     const { data: fila, error } = await db.from("ayuda_consultas")
       .insert({ user_id: persona.user_id, rol, pregunta, respuesta: salida.respuesta, fichas: salida.fichas, encontro: salida.encontro, sin_ia: sinIa }).select("id").single();
     if (error) console.error("asistente: no se guardó la consulta", error.message);
-    return json({ id: fila?.id ?? null, respuesta: salida.respuesta, fuentes, encontro: salida.encontro, sin_ia: sinIa });
+    return json({ id: fila?.id ?? null, respuesta: salida.respuesta, fuentes, temas, encontro: salida.encontro, sin_ia: sinIa });
   } catch (e) {
     console.error("asistente:", (e as Error).message);
     return json({ error: "La ayuda no está disponible en este momento." }, 500);

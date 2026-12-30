@@ -1,4 +1,5 @@
-/* Ayuda (asistente-v1.js): bot flotante abajo a la derecha; el panel va a la derecha en computadora y a pantalla completa en el teléfono. */
+/* Ayuda (asistente-v1.js): bot flotante abajo a la derecha; en computadora el chat abre arriba del bot y la app sigue usable; en el teléfono ocupa la pantalla.
+   El chat lo dibuja motion-ui/src/asistente.tsx (React y Motion). */
 #ayu-bot { --ayu-abajo: 20px; position: fixed; z-index: 19; right: 20px; bottom: var(--ayu-abajo); width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #ffd58a, #f5a623 75%); box-shadow: 0 6px 20px rgba(0, 0, 0, .28); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.2, .8, .2, 1), bottom .2s ease; }
 #ayu-bot[hidden] { display: none !important; }
 /* El remito ocupa toda la pantalla y tiene su propia ayuda. */
@@ -15,45 +16,87 @@ body:has(#ayu-bot:not([hidden])) .content:not(:has(:is(#screen-operaciones, #scr
 /* La cabeza asoma por arriba del círculo y el cuerpo se recorta con su borde de abajo. */
 #ayu-bot .ayu-figura { position: absolute; left: -4px; top: -16px; width: 72px; height: 76px; aspect-ratio: auto; overflow: hidden; clip-path: inset(0 round 0 0 34px 34px); pointer-events: none; }
 #ayu-bot .ayu-figura img { height: auto; bottom: auto; }
-#ayu-hoja { position: fixed; inset: 0 0 0 auto; width: 420px; max-width: 100vw; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--ax-border); background: var(--ax-bg); color: var(--ax-text); font-family: var(--ax-font); }
+/* Con el chat abierto, el bot está adentro y el botón pasa a cerrar. */
+#ayu-bot::after { content: ""; position: absolute; inset: 0; background: #1a1203; opacity: 0; transform: rotate(-90deg) scale(.4); transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .15s; -webkit-mask: url(/assets/ayuda/bajar.svg) center / 26px no-repeat; mask: url(/assets/ayuda/bajar.svg) center / 26px no-repeat; }
+#ayu-bot[aria-expanded="true"]::after { opacity: 1; transform: none; }
+#ayu-bot .ayu-figura { transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .15s; }
+#ayu-bot[aria-expanded="true"] .ayu-figura { opacity: 0; transform: translateY(24px) scale(.6); }
+#ayu-bot[aria-expanded="true"] { z-index: 301; }
+
+#ayu-hoja { position: fixed; z-index: 300; inset: auto 20px 96px auto; width: 400px; max-width: 100vw; height: min(640px, calc(100dvh - 116px)); max-height: none; margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--ax-border); border-radius: 22px 22px 6px; background: var(--ax-bg); color: var(--ax-text); box-shadow: 0 24px 60px rgba(8, 12, 24, .32); font-family: var(--ax-font); transform-origin: calc(100% - 30px) calc(100% + 40px); }
 #ayu-hoja[open] { display: flex; flex-direction: column; }
-#ayu-hoja::backdrop { background: rgba(0, 0, 0, .45); }
+#ayu-hoja:focus { outline: none; }
 #ayu-hoja button, #ayu-hoja textarea { font-family: inherit; }
 #ayu-hoja button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #ayu-hoja :focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
-#ayu-hoja header { display: flex; align-items: center; gap: 8px; flex: none; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 8px 20px; }
+#ayu-hoja header { display: flex; align-items: center; gap: 8px; flex: none; padding: 10px 10px 6px 20px; }
 #ayu-hoja h1 { flex: 1; margin: 0; color: var(--ax-text); font: 600 16px/1.2 var(--ax-font); letter-spacing: 0; text-transform: none; }
-#ayu-hoja h2 { margin: 16px 0 0; color: var(--ax-text); font: 600 28px/1.15 var(--ax-font); letter-spacing: -.03em; text-transform: none; }
+#ayu-hoja h2 { margin: 14px 0 0; color: var(--ax-text); font: 600 26px/1.15 var(--ax-font); letter-spacing: -.03em; text-transform: none; }
 .ayu-redondo { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ax-surface-2); color: var(--ax-text-2); }
 .ayu-texto { min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--ax-text-2); font-size: 14px; }
-.ayu-texto[hidden] { display: none; }
-.ayu-charla { position: relative; flex: 1; min-height: 0; padding: 8px 20px 20px; overflow: hidden auto; overscroll-behavior: contain; font-size: 16px; line-height: 1.5; }
-.ayu-intro { margin: 8px 0 20px; color: var(--ax-text-2); }
-.ayu-ideas button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 0; border: 0; border-bottom: 1px solid var(--ax-border); background: none; color: var(--ax-text); font-size: 16px; text-align: left; }
-.ayu-ideas .ax-icon { flex: none; width: 18px; height: 18px; color: var(--ax-text-3); }
-.ayu-yo { width: fit-content; max-width: 85%; margin: 20px 0 14px auto; padding: 10px 14px; border-radius: 18px 18px 4px; background: var(--ax-surface-3); overflow-wrap: anywhere; }
-.ayu-yo:first-child { margin-top: 4px; }
-.ayu-ella p, .ayu-error p { margin: 0 0 10px; }
-.ayu-ella ol, .ayu-ella ul { margin: 0 0 10px; padding-left: 24px; }
-.ayu-ella li { margin-bottom: 8px; padding-left: 4px; }
-.ayu-ella li::marker { color: var(--ax-accent); font-weight: 600; }
-.ayu-fuente { display: block; margin-top: 10px; color: var(--ax-text-3); font-size: 13px; line-height: 1.4; }
-.ayu-voto { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--ax-text-2); font-size: 14px; }
-.ayu-voto button, .ayu-error button { min-width: 52px; min-height: 40px; padding: 0 14px; border: 1px solid var(--ax-border-strong); border-radius: 20px; background: none; color: var(--ax-text); font-size: 14px; }
-.ayu-espera { display: flex; gap: 6px; padding: 10px 0; }
-.ayu-espera i { width: 8px; height: 8px; border-radius: 50%; background: var(--ax-accent); }
-.ayu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-#ayu-hoja form { display: flex; align-items: flex-end; gap: 8px; flex: none; margin: 0 16px; padding: 6px 6px 6px 16px; border-radius: 26px; background: var(--ax-surface-2); }
+.ayu-charla { position: relative; flex: 1; min-height: 0; padding: 8px 20px 16px; overflow: hidden auto; overscroll-behavior: contain; container-type: size; font-size: 15px; line-height: 1.5; }
+.ayu-intro { margin: 6px 0 14px; color: var(--ax-text-2); }
+.ayu-ideas button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 50px; padding: 0; border: 0; border-bottom: 1px solid var(--ax-border); background: none; color: var(--ax-text); font-size: 15px; text-align: left; }
+.ayu-ideas .ax-icon { flex: none; width: 18px; height: 18px; color: var(--ax-text-3); transition: transform .2s; }
+.ayu-ideas button:hover .ax-icon { transform: translateX(4px); }
+
+.ayu-lugar { display: block; width: 50px; }
+.ayu-lugar.es-grande { width: 104px; }
+.ayu-lugar .ayu-figura { width: 100%; }
+.ayu-mirada { position: absolute; inset: 0; transform-origin: 50% 37.8%; }
+/* Resplandor de la baliza. */
+.ayu-luz { position: absolute; left: 14%; top: -17%; width: 50%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(255, 150, 30, .75), rgba(255, 150, 30, 0) 68%); }
+
+/* El último turno ocupa el alto de la charla: así la pregunta queda arriba aunque la respuesta sea corta. */
+.ayu-turno:last-of-type { min-height: 100cqh; }
+.ayu-turno .ayu-yo { width: fit-content; max-width: 85%; margin: 0 0 16px auto; padding: 10px 14px; border-radius: 18px 18px 4px; background: var(--ax-surface-3); overflow-wrap: anywhere; transform-origin: 100% 100%; }
+.ayu-ella { position: relative; padding-bottom: 24px; }
+.ayu-ella.es-ultima > .ayu-lugar { position: absolute; left: -4px; top: 0; }
+.ayu-ella p { margin: 0 0 12px; }
+.ayu-ella.es-ultima .ayu-primera, .ayu-pensando { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding-left: 58px; }
+.ayu-ella .ayu-primera { font-weight: 500; display: block; }
+.ayu-ella.es-ultima .ayu-primera { padding-top: 14px; }
+.ayu-ella b { font-weight: 650; white-space: normal; box-decoration-break: clone; -webkit-box-decoration-break: clone; padding: 1px 6px; border-radius: 6px; background: var(--ax-surface-3); }
+.ayu-brillo { width: fit-content; background: linear-gradient(100deg, var(--ax-text-3) 40%, var(--ax-text) 50%, var(--ax-text-3) 60%) 100% 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 500; }
+.ayu-pasos, .ayu-puntos { margin: 0 0 12px; padding: 0; list-style: none; }
+.ayu-puntos { padding-left: 18px; list-style: disc; }
+.ayu-puntos li { margin-bottom: 6px; }
+.ayu-pasos li { position: relative; }
+/* La línea une un paso con el que sigue. */
+.ayu-pasos li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 34px; bottom: -6px; width: 2px; background: var(--ax-border-strong); }
+.ayu-pasos button { display: grid; grid-template-columns: 28px 1fr; gap: 12px; width: 100%; padding: 6px 0; border: 0; border-radius: 8px; background: none; color: inherit; font-size: inherit; line-height: inherit; text-align: left; }
+.ayu-pasos button > span:last-child { padding-top: 3px; transition: opacity .2s; }
+.ayu-pasos .es-hecho > span:last-child { opacity: .55; }
+.ayu-numero { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ax-accent-soft); color: var(--ax-text); font-size: 13px; font-weight: 600; transition: background .2s; }
+.ayu-numero > span { display: grid; place-items: center; }
+.ayu-numero .ax-icon { width: 16px; height: 16px; }
+.es-hecho .ayu-numero { background: var(--ax-ok); color: #06240f; }
+.ayu-aviso { display: grid; grid-template-columns: 18px 1fr; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--ax-warn-soft); font-size: 14px; }
+.ayu-aviso .ax-icon { width: 18px; height: 18px; margin-top: 1px; color: var(--ax-warn); }
+.ayu-fuente { display: block; color: var(--ax-text-3); font-size: 12px; line-height: 1.4; }
+.ayu-voto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--ax-text-2); font-size: 14px; }
+.ayu-reaccion { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--ax-border-strong); border-radius: 50%; background: none; color: var(--ax-text-2); }
+.ayu-reaccion > span { display: grid; }
+.ayu-reaccion .ax-icon { width: 18px; height: 18px; }
+#ayu-hoja .ayu-reaccion.es-dada { border-color: var(--ax-accent); background: var(--ax-accent); color: var(--ax-accent-fg); cursor: default; }
+.ayu-reaccion i { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: var(--ax-accent); }
+.ayu-chip { min-height: 38px; padding: 6px 14px; border: 1px solid var(--ax-border-strong); border-radius: 19px; background: none; color: var(--ax-text); font-size: 14px; text-align: left; transition: background .15s; }
+.ayu-chip:hover { background: var(--ax-surface-3); }
+.ayu-temas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.ayu-temas > span { flex-basis: 100%; color: var(--ax-text-3); font-size: 13px; }
+
+#ayu-hoja form { display: flex; align-items: flex-end; gap: 8px; flex: none; margin: 0 16px; padding: 6px 6px 6px 16px; border-radius: 26px; background: var(--ax-surface-2); transition: box-shadow .15s; }
 #ayu-hoja form:focus-within { box-shadow: 0 0 0 2px var(--ax-accent); }
 #ayu-hoja textarea:focus-visible { outline: none; }
 #ayu-hoja textarea { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 9px 0; border: 0; outline: none; box-shadow: none; background: none; color: var(--ax-text); font-size: 16px; line-height: 1.4; resize: none; }
 #ayu-hoja textarea::placeholder { color: var(--ax-text-3); }
 .ayu-enviar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--ax-accent); color: var(--ax-accent-fg); }
-.ayu-enviar:disabled { opacity: .5; }
 .ayu-redondo .ax-icon, .ayu-enviar .ax-icon { width: 20px; height: 20px; }
-.ayu-nota { flex: none; margin: 8px 20px calc(12px + env(safe-area-inset-bottom, 0px)); color: var(--ax-text-3); font-size: 12px; line-height: 1.4; text-align: center; }
+.ayu-nota { flex: none; margin: 8px 20px 12px; color: var(--ax-text-3); font-size: 12px; line-height: 1.4; text-align: center; }
 @media (max-width: 767px) {
-  #ayu-hoja { inset: 0; width: 100vw; border: 0; }
+  #ayu-hoja { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
+  #ayu-hoja header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .ayu-nota { margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #ayu-bot { --ayu-abajo: calc(var(--dm-nav-h, 58px) + var(--dm-nav-gap, 8px) + 14px); z-index: 141; right: 16px; }
   /* Donde ya hay un botón flotante, el bot va arriba. */
   body:has(.screen.active :is(.ax-scroll-fab:not(.is-role-hidden, .p3-driver-remitos *), .oh-fab, .doc-fab:not([style*="none"])), .dtr-fab) #ayu-bot { bottom: calc(var(--ayu-abajo) + 84px); }
@@ -62,17 +105,12 @@ body:has(#ayu-bot:not([hidden])) .content:not(:has(:is(#screen-operaciones, #scr
 /* Con el teclado abierto taparía los campos. */
 @media (pointer: coarse) { body:has(:is(input, textarea, select):focus) #ayu-bot { visibility: hidden; } }
 @media (prefers-reduced-motion: no-preference) {
-  #ayu-hoja[open] { animation: ayu-entra .32s cubic-bezier(.2, .8, .2, 1); }
-  .ayu-ella:last-child, .ayu-error:last-child { animation: ayu-sube .28s ease-out; }
   .ayu-ojos { animation: ayu-pestanea 5s infinite; }
-  #ayu-hoja .ayu-brazo { animation: ayu-saluda 1.6s ease-in-out .3s 2; }
   #ayu-bot:hover .ayu-brazo { animation: ayu-saluda .9s ease-in-out infinite; }
-  .ayu-espera i { animation: ayu-late 1s ease-in-out infinite; }
-  .ayu-espera i:nth-child(2) { animation-delay: .15s; }
-  .ayu-espera i:nth-child(3) { animation-delay: .3s; }
+  #ayu-bot[aria-busy="true"] .ayu-figura { animation: ayu-espera .5s ease-in-out infinite; }
+  .ayu-brillo { animation: ayu-brillo 1.6s linear infinite; }
 }
-@keyframes ayu-entra { from { opacity: 0; transform: translateX(40px); } }
-@keyframes ayu-sube { from { opacity: 0; transform: translateY(8px); } }
-@keyframes ayu-late { 50% { opacity: .3; transform: scale(.7); } }
 @keyframes ayu-pestanea { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
 @keyframes ayu-saluda { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(12deg); } }
+@keyframes ayu-espera { 50% { transform: translateY(-4px); } }
+@keyframes ayu-brillo { from { background-position: 100% 0; } to { background-position: 0 0; } }
