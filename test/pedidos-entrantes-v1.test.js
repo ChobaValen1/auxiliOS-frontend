@@ -50,7 +50,7 @@ test('la extensión sólo entra a los portales y a AuxiliOS, y no hace clics ni 
   // Dos clics en total: el que selecciona un pedido en AsistManager y el que cambia de solapa en 24siete.
   for(const [f,clic] of [['asistmanager-portal','celda.click()'],['claims-portal','a.click()']]){const s=read(`extension-pedidos/${f}.js`);assert.equal(s.split('.click(').length,2,f);assert.ok(s.includes(clic),f);assert.doesNotMatch(s,/fetch\(|\.submit\(|dispatchEvent|XMLHttpRequest/,f);}
   // IKE: un solo lugar hace clic, y nunca nombra un botón que cambie el pedido.
-  const ike=read('extension-pedidos/ike-portal.js');assert.equal(ike.split('.click(').length,2);assert.doesNotMatch(ike,/fetch\(|\.submit\(|XMLHttpRequest|location\.(reload|assign)|aceptar|procesar|editar|nueva|rechazar|cancelar|guardia/i);
+  const ike=read('extension-pedidos/ike-portal.js');assert.match(ike,/ir\('\/auxservices'\)/,'el operador no tiene Depósitos en el menú');assert.doesNotMatch(ike,/\/deposits/);assert.equal(ike.split('.click(').length,2);assert.doesNotMatch(ike,/fetch\(|\.submit\(|XMLHttpRequest|location\.(reload|assign)|aceptar|procesar|editar|nueva|rechazar|cancelar|guardia/i);
   assert.doesNotMatch(read('extension-pedidos/wayla-portal.js'),/fetch\(|location\.(reload|assign)/);
 });
 test('la descarga de AuxiliOS es la extensión tal cual, y la versión coincide',()=>{

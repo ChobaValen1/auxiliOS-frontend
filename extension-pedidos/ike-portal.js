@@ -1,5 +1,5 @@
 /* AuxiliOS · Pedidos entrantes · corre en Nexus, el portal de IKE. Trabaja sólo con «Servicios viales» abierta.
-   Esa lista no se actualiza sola: si nadie usa la pestaña, sale a «Depósitos» y vuelve, y abre cada pedido en curso para leerlo.
+   Esa lista no se actualiza sola: si nadie usa la pestaña, sale a «Servicios auxiliares» y vuelve, y abre cada pedido en curso para leerlo.
    Sólo toca el menú, la fila del pedido, sus comentarios, su formulario (de lectura) y cómo cerrarlos. Nada que cambie el pedido. */
 (function () {
   'use strict';
@@ -70,7 +70,8 @@
   async function refrescar() {
     const ir = r => tocar(document.querySelector(`a[href="${r}"]`));
     leyendo = true;
-    try { if (ir('/deposits')) { await hasta(() => location.pathname === '/deposits' && !P.leerLista(document), 4000); ir('/services'); await hasta(enLista); } } finally { leyendo = false; }
+    // «Servicios auxiliares» está en el menú de todos; «Depósitos», sólo en el de un administrador.
+    try { if (ir('/auxservices')) { await hasta(() => location.pathname === '/auxservices' && !P.leerLista(document), 4000); ir('/services'); await hasta(enLista); } } finally { leyendo = false; }
     vuelta = Date.now();
   }
 

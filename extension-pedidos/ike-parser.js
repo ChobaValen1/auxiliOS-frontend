@@ -111,11 +111,13 @@
     const numero = abierto(doc);
     if (!numero) return null;
     const v = caja(doc, 'vehiculo'), as = caja(doc, 'asistido'), ej = caja(doc, 'ejecucion'), de = caja(doc, 'recogida'), a = caja(doc, 'entrega'), T = '.ServiceDetail__box__body__title', X = '.ServiceDetail__box__body__text';
+    // El portal deja renglones vacíos en medio: se elige por lo que dice, no por el lugar.
+    const conAlgo = (c, forma) => todos(c, X).filter(x => forma.test(x)).pop() || '';
     const calle = c => { const n = c && c.querySelector('.ServiceDetail__box__body__fullAddress'); return n ? texto(n) : ''; }, tips = c => (c ? [...c.querySelectorAll('.ServiceDetail__box-icon__tip')].map(texto).join(' ') : ''), textoAuto = todos(v, X);
     return pedido({
       numero, vehiculo: todos(v, T)[0], matricula: textoAuto[0], averia: textoAuto[textoAuto.length - 1], comentario: desplegado(v), cobertura: [...v.querySelectorAll('.ServiceDetail__box-icon__tip')].map(texto).find(x => /peaje/i.test(x)),
-      asistido: todos(as, T)[0], telefono: todos(as, X)[0], recogida: calle(de), notaRecogida: desplegado(de), entrega: calle(a), notaEntrega: desplegado(a),
-      ejecucion: tips(ej), movil: todos(ej, X).pop(), notas: caja(doc, 'notas') ? [...caja(doc, 'notas').querySelectorAll('.ServiceDetail__notelist__item')].map(n => { const t = n.querySelector('.ServiceDetail__notelist__item__title'); return limpio(texto(n)).replace(t ? limpio(texto(t)) : '', ''); }) : [],
+      asistido: todos(as, T)[0], telefono: conAlgo(as, /\d{6}/), recogida: calle(de), notaRecogida: desplegado(de), entrega: calle(a), notaEntrega: desplegado(a),
+      ejecucion: tips(ej), movil: conAlgo(ej, /\(\s*m?\s*\d+\s*\)/i), notas: caja(doc, 'notas') ? [...caja(doc, 'notas').querySelectorAll('.ServiceDetail__notelist__item')].map(n => { const t = n.querySelector('.ServiceDetail__notelist__item__title'); return limpio(texto(n)).replace(t ? limpio(texto(t)) : '', ''); }) : [],
       pasos: [...doc.querySelectorAll('.ServiceDetail__timeline .MuiTimelineItem-root')].map(p => { const c = p.querySelector('.MuiTimelineOppositeContent-root'), q = p.querySelector('.MuiTimelineContent-root'); return { cuando: c ? c.textContent : '', que: q ? q.textContent : '' }; }), formulario: preguntas || []
     });
   }
