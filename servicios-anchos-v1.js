@@ -30,12 +30,11 @@
     const css = `@media (min-width:721px){${reglas(anchos, modo === 'wide')}}`;
     if (s.textContent !== css) s.textContent = css;
   }
-  /* Después de dibujar la tabla: aplica lo guardado y muestra el botón sólo si hay algo para deshacer. */
+  /* Después de dibujar la tabla: aplica lo guardado. Se deshace con «Restablecer anchos», en Personalizar columnas. */
   function aplicar(ver) {
     if (mov) return;
-    const modo = vista(), a = ver ? K().config().widths[modo] : {}, b = document.getElementById('os-anchos');
-    pintar(a, modo);
-    if (b) b.hidden = !ver || !Object.keys(a).length;
+    const modo = vista();
+    pintar(ver ? K().config().widths[modo] : {}, modo);
   }
   const tirador = c => `<span class="sv-tirador" data-ancho="${c.id}" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ancho de ${c.label}" title="Arrastrá para cambiar el ancho. Doble clic: ancho original"></span>`;
   /* Todas menos la última: su borde es el de la tabla. */
@@ -45,7 +44,6 @@
     const cfg = K().config();
     return K().guardar({ ...cfg, widths: { ...cfg.widths, [modo]: anchos } });
   }
-  const restaurar = () => guardar({}, vista());
 
   let mov = null, espera = 0;
   function medir(t) {
@@ -96,7 +94,7 @@
     }, true);
   }
 
-  const api = { calcular, aGuardar, reglas, conTirador, aplicar, restaurar };
+  const api = { calcular, aGuardar, reglas, conTirador, aplicar };
   global.AuxServiciosAnchos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else iniciar();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -15,17 +15,6 @@
 #screen-operaciones .os-filter-chip.is-todos { border-color: transparent; color: var(--ax-text-2); text-decoration: underline; text-underline-offset: 3px; }
 #screen-operaciones .sv-orphan:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 
-/* Compacta | Amplia, al lado de los remitos. En el celular la vista es siempre compacta. */
-#screen-operaciones .sv-densidad { box-sizing: border-box; flex: 0 0 auto; height: var(--ax-h); margin-left: auto; background: var(--ax-surface-2); }
-#screen-operaciones .sv-densidad button { height: 28px; font-size: var(--ax-fs-sm); transition: background var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
-#screen-operaciones .sv-densidad button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
-#screen-operaciones .sv-densidad:not([hidden]) ~ .sv-orphan { margin-left: 0; }
-#screen-operaciones .sv-anchos { flex: 0 0 auto; height: var(--ax-h); margin-left: auto; padding: 0 10px; border: 0; border-radius: var(--ax-radius); background: transparent; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm)/1 var(--ax-font); white-space: nowrap; cursor: pointer; }
-#screen-operaciones .sv-anchos:hover { background: var(--ax-surface-3); color: var(--ax-text); }
-#screen-operaciones .sv-anchos:focus-visible { outline: none; box-shadow: var(--ax-focus); }
-#screen-operaciones .sv-anchos[hidden] { display: none; }
-#screen-operaciones .sv-anchos:not([hidden]) + .sv-densidad { margin-left: 0; }
-
 /* Borde del título: se arrastra para cambiar el ancho. La línea aparece al pasar por el encabezado. */
 #screen-operaciones .sv-tirador { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 11px; cursor: col-resize; touch-action: none; }
 #screen-operaciones .sv-tirador::after { content: ""; position: absolute; top: 12px; right: 0; bottom: 12px; width: 1px; background: transparent; transition: background var(--ax-dur-fast) var(--ax-ease); }
@@ -33,8 +22,6 @@
 #screen-operaciones .sv-table .sv-tirador:is(:hover, :focus-visible, .is-activo)::after { top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--ax-accent); }
 #screen-operaciones .sv-tirador:focus-visible { outline: none; }
 .sv-moviendo, .sv-moviendo * { cursor: col-resize !important; user-select: none !important; }
-#screen-operaciones .sv-densidad[hidden] { display: none; }
-@media (max-width: 720px) { #screen-operaciones :is(.sv-densidad, .sv-anchos) { display: none; } }
 
 /* Pestañas y Lista/Mapa: mismo alto que los botones, una sola superficie marcada. */
 @media (min-width: 721px) {
@@ -56,7 +43,6 @@
 
 /* ── Filtros ── Sin elegir nada muestran sólo su nombre; elegido, sólo el valor. El otro dato queda para el lector de pantalla. */
 @media (min-width: 721px) {
-  #screen-operaciones:not(.os-map-mode) .os-filters .auxf-search { flex: 1 1 220px; min-width: 140px; max-width: 380px; }
   #screen-operaciones:not(.os-map-mode) .os-filters [data-auxf-kind="select"] .auxf-btn { height: var(--ax-h); min-height: var(--ax-h); min-width: 0; max-width: 150px; padding: 0 10px; gap: 6px; }
   #screen-operaciones:not(.os-map-mode) .os-filters .auxf-btn .auxf-txt > small.auxf-label { color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm) var(--ax-font); letter-spacing: 0; text-transform: none; }
   #screen-operaciones:not(.os-map-mode) .os-filters [data-auxf-kind="select"] .auxf-btn.is-active .auxf-txt > small,
@@ -65,6 +51,31 @@
   #screen-operaciones:not(.os-map-mode) .os-filters .auxf-clear { display: none; }
 }
 @media (min-width: 721px) and (max-width: 1360px) { #screen-operaciones:not(.os-map-mode) .os-filters [data-auxf-kind="select"] .auxf-ico { display: none; } }
+
+/* ── Buscador ── En reposo es sólo la lupa; al tocarla (o con «/») se abre y corre los filtros. Con algo escrito queda abierto. */
+#screen-operaciones#screen-operaciones .os-filters .auxf-search { --sv-lupa: var(--ax-h); flex: 0 1 auto; width: var(--sv-lupa); min-width: var(--sv-lupa); max-width: none; transition: width var(--ax-dur-slow) var(--ax-ease), min-width var(--ax-dur-slow) var(--ax-ease); }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search:is(.is-abierta, :has(input:not(:placeholder-shown))) { width: 340px; min-width: 180px; }
+@media (min-width: 721px) { #screen-operaciones#screen-operaciones.os-map-mode .os-filters .auxf-search { --sv-lupa: 32px; } }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search > span { left: calc((var(--sv-lupa) - 16px) / 2); transition: color var(--ax-dur-fast) var(--ax-ease); }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search input { text-overflow: ellipsis; }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search input::placeholder { transition: opacity var(--ax-dur) var(--ax-ease); }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search .ax-search-shortcut { transition: opacity var(--ax-dur) var(--ax-ease); }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search:not(.is-abierta):has(input:placeholder-shown) input { padding: 0; cursor: pointer; }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search:not(.is-abierta):has(input:placeholder-shown) .ax-search-shortcut { opacity: 0; }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search:not(.is-abierta):has(input:placeholder-shown) input::placeholder { opacity: 0; }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search:not(.is-abierta):has(input:placeholder-shown):hover input { background: var(--ax-surface-3); }
+#screen-operaciones#screen-operaciones .os-filters .auxf-search:not(.is-abierta):has(input:placeholder-shown):hover > span { color: var(--ax-text); }
+@media (max-width: 720px) {
+  /* Celular: la lupa comparte renglón con «Lista | Mapa» (o con «Servicios activos») y al abrirse ocupa lo que queda. Los filtros van abajo. */
+  #screen-operaciones#screen-operaciones .os-commandbar .os-filters { display: contents; }
+  #screen-operaciones#screen-operaciones .os-filters .auxf-search { --sv-lupa: 44px; order: 1; flex: 0 1 var(--sv-lupa); width: auto; min-width: 0; transition: flex-grow var(--ax-dur-slow) var(--ax-ease); }
+  #screen-operaciones#screen-operaciones .os-filters .auxf-search:is(.is-abierta, :has(input:not(:placeholder-shown))) { flex-grow: 1; width: auto; min-width: 0; }
+  #screen-operaciones#screen-operaciones .os-filters .auxf-search input { height: 44px; }
+  #screen-operaciones#screen-operaciones .os-filters #os-presentation { order: 2; margin-left: auto; }
+  #screen-operaciones#screen-operaciones .os-filters #os-filter-slots { display: flex; order: 3; flex: 1 1 100%; gap: 5px; min-width: 0; }
+  /* Los filtros puestos ya se ven y se quitan en la línea de abajo. */
+  #screen-operaciones#screen-operaciones:not(.os-map-mode) .os-filters .auxf-clear { display: none; }
+}
 
 /* ── Tabla ── */
 #screen-operaciones .sv-table { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--ax-text); font-size: var(--ax-fs-sm); }
@@ -304,3 +315,7 @@
 .sv-auto-boton[aria-checked="true"] i { background: var(--ax-accent); transform: translateX(16px); }
 .sv-auto-boton:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 @media (prefers-reduced-motion: reduce) { .sv-auto-boton i { transition: none; } }
+
+/* «Restablecer anchos», dentro de Personalizar columnas. */
+#os-view-settings .svc-anchos .btn { flex: 0 0 auto; white-space: nowrap; }
+#os-view-settings .svc-anchos .btn:disabled { opacity: .5; cursor: default; }

@@ -87,6 +87,7 @@
   const interruptor = (que, k, texto, si, oculto) => `<label class="ax-switch"${oculto ? ` aria-label="Mostrar ${texto}"` : ''}><input type="checkbox" data-svc-${que}="${k}" ${si ? 'checked' : ''}>${oculto ? '' : `<span>${texto}</span>`}</label>`;
   const flecha = (k, texto, hacia, no) => `<button type="button" class="os-move${hacia < 0 ? ' os-move-up' : ''}" data-svc-mover="${k}" data-hacia="${hacia}" aria-label="${hacia < 0 ? 'Subir' : 'Bajar'} ${texto}" ${no ? 'disabled' : ''}><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#chevron-down"/></svg></button>`;
   const lista = () => (borrador.density === 'wide' ? borrador.column_order.slice() : grupos(borrador.column_order));
+  const propios = () => Object.keys(borrador.widths[borrador.density]).length > 0;
   function html() {
     const amplia = borrador.density === 'wide', v = borrador.column_visibility, claves = lista(), agarre = global.AxDragSort ? global.AxDragSort.grip : '';
     const fila = (k, i) => {
@@ -95,6 +96,7 @@
       return `<div class="os-view-row" data-drag-key="${k}">${agarre}<div><b>${nombre}</b>${detalle}</div>${datos.length > 1 ? '<i></i>' : interruptor('dato', datos[0], nombre, n, true)}<span>${flecha(k, nombre, -1, i === 0)}${flecha(k, nombre, 1, i === claves.length - 1)}</span></div>`;
     };
     return `<section class="os-density-settings"><div><b>Vista</b><small>${amplia ? 'Amplia: una columna por dato. La tabla se desplaza de costado.' : 'Compacta: los datos que se leen juntos comparten columna y entra todo en la pantalla.'}</small></div><div class="ax-seg" role="radiogroup" aria-label="Vista">${[['compact', 'Compacta'], ['wide', 'Amplia']].map(([k, l]) => `<button type="button" role="radio" data-svc-vista="${k}" aria-checked="${borrador.density === k}" aria-pressed="${borrador.density === k}" class="${borrador.density === k ? 'active is-active' : ''}">${l}</button>`).join('')}</div></section>`
+      + `<section class="os-density-settings svc-anchos"><div><b>Ancho de las columnas</b><small>${propios() ? `Cambiaste anchos en la vista ${amplia ? 'amplia' : 'compacta'}.` : 'Se cambia arrastrando el borde de cada título en la tabla.'}</small></div><button type="button" class="btn btn-ghost" data-svc-anchos ${propios() ? '' : 'disabled'}>Restablecer anchos</button></section>`
       + `<section class="os-location-settings"><div><b>Origen y destino</b><small>Qué parte de la dirección se ve.</small></div>${Object.entries(LUGAR).map(([k, l]) => interruptor('lugar', k, l, borrador.location_detail[k])).join('')}</section>${claves.map(fila).join('')}`;
   }
   function pintar(foco) {
@@ -118,9 +120,10 @@
     if (!c.__svc) {
       c.__svc = true;
       c.addEventListener('click', ev => {
-        const b = borrador && ev.target.closest('[data-svc-vista], [data-svc-mover]');
+        const b = borrador && ev.target.closest('[data-svc-vista], [data-svc-mover], [data-svc-anchos]');
         if (!b) return;
         if (b.dataset.svcMover) return mover(b.dataset.svcMover, Number(b.dataset.hacia));
+        if (b.hasAttribute('data-svc-anchos')) { borrador.widths[borrador.density] = {}; return pintar(`[data-svc-vista="${borrador.density}"]`); }
         borrador.density = b.dataset.svcVista; pintar(`[data-svc-vista="${borrador.density}"]`);
       });
       c.addEventListener('change', ev => {
@@ -141,20 +144,7 @@
     if (m) { rotular(rotulo); m.hidden = true; m.classList.remove('open'); }
   }
 
-  /* «Compacta | Amplia» en la barra: cambia la vista de un toque y queda guardada. */
-  function selector(ver) {
-    const s = document.getElementById('os-densidad');
-    if (!s) return;
-    s.hidden = !ver;
-    if (!ver) return;
-    if (!s.firstElementChild) {
-      s.innerHTML = '<button type="button" data-vista="compact" title="Los datos que se leen juntos comparten columna">Compacta</button><button type="button" data-vista="wide" title="Una columna por dato">Amplia</button>';
-      s.addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b && b.dataset.vista !== config().density) guardar({ ...config(), density: b.dataset.vista }); });
-    }
-    for (const b of s.children) { const si = String(b.dataset.vista === config().density); if (b.getAttribute('aria-pressed') !== si) b.setAttribute('aria-pressed', si); }
-  }
-
-  const api = { DATOS, GRUPOS, deFabrica, normalizar, columnas, config, cargar, abrir, cerrar, guardar, restaurar, selector, abierta: () => !!borrador, usar: p => { dueno = usuario(); actual = normalizar(p) || deFabrica(); } };
+  const api = { DATOS, GRUPOS, deFabrica, normalizar, columnas, config, cargar, abrir, cerrar, guardar, restaurar, abierta: () => !!borrador, usar: p => { dueno = usuario(); actual = normalizar(p) || deFabrica(); } };
   global.AuxServiciosColumnas = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

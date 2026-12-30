@@ -1,8 +1,8 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v816-servicios';
+const CACHE_NAME='auxilios-v817-servicios';
 // Tiene que ser igual a AUXILIOS_BUILD_ID (config.js): es la versión con la que la app pide sus archivos.
-const BUILD_ID='servicios-v816-20261230';
+const BUILD_ID='servicios-v817-20261230';
 const REVISAR_CADA_MS=10*60*1000;
 const conVersion=ruta=>/\.(js|css)$/.test(ruta)?ruta+'?v='+BUILD_ID:ruta;
 const PRECACHE_ASSETS=[
@@ -25,7 +25,7 @@ const PRECACHE_ASSETS=[
   '/service-module-configuration.js','/service-module-configuration.css',
   
   '/jornadas-admin-tools-v1.css','/jornadas-admin-tools-v1.js',
-  '/operator-services.css','/operator-services.js','/servicios-texto-v1.js','/servicios-columnas-v1.js','/servicios-anchos-v1.js','/servicios-vista-v1.js','/servicios-movimiento-v1.js','/carga-automatica-v1.js','/direcciones-v1.js','/servicio-esqueleto-v1.js','/servicio-esqueleto-v1.css','/servicios-vista-v1.css','/servicios-detalle-v1.js','/servicios-remitos-v1.js','/pedidos-entrantes-v1.css','/pedidos-entrantes-v1.js','/extension-instalar-v1.css','/extension-instalar-v1.js','/private-service-v1.css','/private-service-v1.js','/private-payments-v1.css','/private-payments-v1.js','/private-view-v1.css','/private-view-v1.js','/fleet-control-v1.css','/fleet-control-v1.js','/fleet-truck-detail-v1.css','/fleet-truck-detail-v1.js','/maintenance-v2.css','/maintenance-v2.js','/fuel-fleet-v1.css','/fuel-fleet-v1.js','/maintenance-resumen-v3.css','/maintenance-flota-v3.css','/maintenance-config-v1.css','/maintenance-config-v1.js','/maintenance-resumen-v3.js','/fleet-type-plans-v1.js','/truck-doc-reader-v1.js',
+  '/operator-services.css','/operator-services.js','/servicios-texto-v1.js','/servicios-columnas-v1.js','/servicios-anchos-v1.js','/servicios-buscador-v1.js','/servicios-vista-v1.js','/servicios-movimiento-v1.js','/carga-automatica-v1.js','/direcciones-v1.js','/servicio-esqueleto-v1.js','/servicio-esqueleto-v1.css','/servicios-vista-v1.css','/servicios-detalle-v1.js','/servicios-remitos-v1.js','/pedidos-entrantes-v1.css','/pedidos-entrantes-v1.js','/extension-instalar-v1.css','/extension-instalar-v1.js','/private-service-v1.css','/private-service-v1.js','/private-payments-v1.css','/private-payments-v1.js','/private-view-v1.css','/private-view-v1.js','/fleet-control-v1.css','/fleet-control-v1.js','/fleet-truck-detail-v1.css','/fleet-truck-detail-v1.js','/maintenance-v2.css','/maintenance-v2.js','/fuel-fleet-v1.css','/fuel-fleet-v1.js','/maintenance-resumen-v3.css','/maintenance-flota-v3.css','/maintenance-config-v1.css','/maintenance-config-v1.js','/maintenance-resumen-v3.js','/fleet-type-plans-v1.js','/truck-doc-reader-v1.js',
   '/auxilios-filters-v1.css','/auxilios-filters-v1.js','/auxilios-date-inputs-v1.css','/auxilios-date-inputs-v1.js','/remitos-admin-panel-v1.css','/remitos-admin-panel-v1.js','/remitos-filtros-sheet-v1.css','/remitos-filtros-sheet-v1.js','/remito-pdf-v2.js','/remitos-calidad-v1.css','/remitos-calidad-v1.js','/operator-billing.css','/operator-billing.js','/operator-billing-export.js','/excel-export.js','/fuel-efficiency-v1.js',
   '/operator-invoices.css','/operator-invoices.js','/billing-breakdown-v1.js','/table-columns-v1.js','/ui/table-sort-v1.js','/ui/table-sort-v1.css','/ui/truck-types-v1.js','/ui/trucks/grua.jpg','/ui/trucks/pickup.jpg','/ui/trucks/uml.jpg','/address-parts-v1.js','/km-rounding-v1.js','/operator-intake-match-v1.js',
   '/operator-service-workspace-reactive-v1.css','/operator-service-workspace-reactive-v1.js',

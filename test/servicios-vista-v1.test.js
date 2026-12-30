@@ -197,8 +197,15 @@ test('personalizar: orden, datos ocultos, detalle de dirección y vista amplia m
 
 test('la vista activa y la del Historial se guardan por separado', () => {
   assert.match(read('servicios-columnas-v1.js'), /CLAVE = 'operator_services_mesa_v1'/);
-  assert.match(read('operator-services.js'), /id="os-densidad"/); assert.match(read('operator-services.js'), /AuxServiciosColumnas\?\.selector\(!h&&!!view\(\)\)/);
+  // La vista y los anchos se manejan sólo desde «Personalizar columnas».
+  assert.doesNotMatch(read('operator-services.js'), /os-densidad|os-anchos/); assert.match(read('servicios-columnas-v1.js'), /Restablecer anchos/);
   for (const f of [/openPersonalizer\(\)\{if\(view\(\)&&mesaColumnas\(\)\)/, /savePersonal\(\)\{if\(mesaColumnas\(\)\?\.abierta/, /AuxServiciosColumnas\?\.cargar\(\)/, /custom\.hidden=false/]) assert.match(read('operator-services.js'), f);
+});
+
+test('buscador: en reposo es la lupa, se abre con el foco y no corre la barra mientras se aprieta otro control', () => {
+  const css = read('servicios-vista-v1.css'), js = read('servicios-buscador-v1.js');
+  assert.match(css, /\.auxf-search \{ --sv-lupa: var\(--ax-h\)[^}]*transition: width/); assert.match(css, /:is\(\.is-abierta, :has\(input:not\(:placeholder-shown\)\)\) \{ width: 340px/);
+  assert.match(js, /if \(apretado\) cerrar = q/); assert.match(read('config.js'), /servicios-buscador-v1\.js/); assert.match(read('sw.js'), /servicios-buscador-v1\.js/);
 });
 
 test('movimiento: sólo se anima lo que cambió', () => {
