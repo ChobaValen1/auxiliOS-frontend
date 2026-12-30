@@ -3,6 +3,7 @@
   "outputDirectory": ".",
   "rewrites": [
     { "source": "/r/:token", "destination": "/remito.html" },
+    { "source": "/t/:token", "destination": "/remito-tercerizado.html" },
     { "source": "/v/:code", "destination": "/solo-verificar.html" },
     { "source": "/gruero", "destination": "/gruero.html" },
     { "source": "/(.*)", "destination": "/Index.html" }
