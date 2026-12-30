@@ -47,6 +47,8 @@ const service=id=>S.services.find(x=>String(x.service_id)===String(id));
 async function openSignedRemito(id){
   const svc=service(id);
   if(svc?.status==='completed'&&!svc.remito_id)return viewService(id);
+  /* Particular: su formulario no muestra el remito. Se abre el remito firmado; el cierre se hace desde Estado. */
+  if(svc?.remito_id&&!['completed','cancelled'].includes(svc.status)&&(svc.quoted_total!=null||svc.client_kind==='particular'||window.AuxiliosParticulares?.esCuentaParticular?.({company_id:svc.company_id,trade_name:svc.company_name,client_kind:svc.client_kind}))&&window.RemitoPanel?.open)return window.RemitoPanel.open(Number(svc.remito_id));
   if(canManage()&&!['completed','cancelled'].includes(svc?.status)&&typeof window.editarServicioOperador==='function')return window.editarServicioOperador(id);
   /* Remito ya aprobado (servicio finalizado, Historial): se abre el remito de verdad (detalle, encuesta, cambios, PDF y WhatsApp) y no la pantalla de "Revisión y cierre", que es para decidir. */
   if(svc?.status==='completed'&&svc.remito_id&&window.RemitoPanel?.open)return window.RemitoPanel.open(Number(svc.remito_id));

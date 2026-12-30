@@ -72,7 +72,7 @@ test('la fila tiene once celdas y no muestra teléfono, documento, diagnóstico 
   assert.equal((h.match(/<td /g) || []).length, 11); assert.match(t, /4463673-1 \d\d\/\d\d \d\d:\d\d Ana Prueba AB123CD Peugeot Partner Sin tipo /); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
   assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.equal((h.match(/os-more/g) || []).length, 1); assert.doesNotMatch(h, /sv-accion/);
   const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
-  assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /<button[^>]*data-sv="remito"[^>]*>.*Revisar remito/); assert.doesNotMatch(r + h, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
+  assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /<button[^>]*data-sv="remito"[^>]*>.*Remito firmado/); assert.doesNotMatch(r + h, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
   assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), / -35 min/);
 });
 

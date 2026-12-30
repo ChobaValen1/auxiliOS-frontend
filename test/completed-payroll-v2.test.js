@@ -198,3 +198,10 @@ test('generar liquidaciones usa el cálculo en la base y respeta la forma de res
   ctx._db.rpc=async()=>({error:{code:'P0001',message:'No autorizado'}});
   assert.equal((await ctx.generarLiquidacionesMes(202610)).ok,false);assert.equal(fallback,1);
 });
+
+test('«Remito firmado» de un particular abre el remito y no el formulario de servicio',async()=>{
+  const source=fs.readFileSync('operator-services.js','utf8').match(/async function openSignedRemito\(id\)\{[\s\S]*?\n\}/)[0];
+  const abrir=async svc=>{const calls=[],context={service:()=>svc,canManage:()=>true,viewService(){},window:{RemitoPanel:{open:id=>calls.push('remito '+id)},editarServicioOperador:id=>calls.push('formulario '+id)}};vm.runInNewContext(source,context);await context.openSignedRemito('s1');return calls.join()};
+  assert.equal(await abrir({status:'at_origin',remito_id:7,client_kind:'particular'}),'remito 7');assert.equal(await abrir({status:'at_origin',remito_id:7,quoted_total:100}),'remito 7');
+  assert.equal(await abrir({status:'at_origin',remito_id:7}),'formulario s1','prestadora: los cargos se revisan en su formulario');
+});

@@ -180,9 +180,9 @@
     if (o.isProgrammedService(s)) return { tono: 'programmed', texto: 'Programado', pie: tiempo('info', 'calendar-clock', o.programmedWhen(s)) };
     const meta = o.statusMeta[clave(s)] || o.statusMeta.pending;
     if (porRevisar(s)) {
-      const texto = o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Revisar remito' : 'Documento observado';
+      const texto = o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Remito firmado' : 'Documento observado', ayuda = texto === 'Remito firmado' ? 'El chofer ya hizo firmar el remito. Tocá para verlo y controlar los cargos antes de finalizar' : 'Documento observado: abrir el remito firmado';
       // Con remito firmado, el aviso es el botón que lo abre.
-      return { tono: meta.tone, texto: meta.label, pie: o.hasSignedRemito(s) ? `<button type="button" class="os-alert-time is-warn sv-ver-remito" data-sv="remito" title="${esc(texto)}: abrir el remito firmado">${ico('file-check')}<span>${esc(texto)}</span></button>` : tiempo('warn', 'file-check', texto) };
+      return { tono: meta.tone, texto: meta.label, pie: o.hasSignedRemito(s) ? `<button type="button" class="os-alert-time is-warn sv-ver-remito" data-sv="remito" title="${esc(ayuda)}">${ico('file-check')}<span>${esc(texto)}</span></button>` : tiempo('warn', 'file-check', texto === 'Remito firmado' ? 'Remito para revisar' : texto) };
     }
     const a = o.serviceAlert(s), cola = o.queueInfo(s);
     // Lo que ya dice «Vence» no se repite en Estado.

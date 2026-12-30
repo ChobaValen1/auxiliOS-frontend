@@ -122,7 +122,7 @@ async function openSignedFinalize(s,readOnly=false){
   if(s.document_status!=='submitted'||!review?.quickFinalizeCheck)return O()?.openSignedRemito?.(id);
   let check;
   try{check=await review.quickFinalizeCheck(id)}catch(e){return O()?.openSignedRemito?.(id)}
-  if(check.pending>0){notify(check.pending===1?'El remito tiene 1 diferencia para revisar antes de finalizar.':`El remito tiene ${check.pending} diferencias para revisar antes de finalizar.`,'info');return O()?.openSignedRemito?.(id)}
+  if(check.pending>0){notify(check.pending===1?'El remito tiene 1 diferencia para revisar antes de finalizar.':`El remito tiene ${check.pending} diferencias para revisar antes de finalizar.`,'info');/* En un particular las diferencias se resuelven en «Revisión y cierre»: su formulario no las tiene. */return isPrivateService(s)&&review.open?review.open(id):O()?.openSignedRemito?.(id)}
   const aviso='<div class="osl-warning ok"><b>Remito firmado sin diferencias</b><span>Al confirmar, se aprueba el remito y el servicio pasa a Facturación.</span></div>';
   const m=openModal(shell('¿Finalizar servicio?','Queda cerrado para Operaciones y pasa a Facturación.',resumenCierre(s)+aviso+(window.AuxiliosFinishTime?.field?.()||''),'Finalizar servicio'),id);
   if(readOnly)markReadOnly(m);
