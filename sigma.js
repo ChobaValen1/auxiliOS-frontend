@@ -1154,7 +1154,7 @@ function verRemito(nro) {
 
 // ── FIRMA CANVAS ──────────────────────────────
 let activeCanvas = null, activeCtx = null, drawing = false, hasSig = false;
-// Map nro → signature dataURL (persistido en localStorage)
+// Map nro → signature dataURL (las últimas también en localStorage, ver liberarFirmasLocales)
 const sigDataStore = {};
 (function _restoreSigs() {
   try {
@@ -1167,6 +1167,7 @@ const sigDataStore = {};
 function _saveSig(nro, dataURL) {
   sigDataStore[nro] = dataURL;
   try { localStorage.setItem('sig_' + nro, dataURL); } catch(_) {}
+  liberarFirmasLocales();
 }
 // Elemento activo en modal de detalles (para PDF)
 let _currentRemitoEl = null;

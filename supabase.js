@@ -263,11 +263,13 @@ async function adminApiFetch(url, options = {}) {
   return response;
 }
 
+// Salir cierra sólo este equipo: si la oficina entra con la cuenta de un chofer y sale,
+// el teléfono del chofer sigue adentro. La cuenta suspendida sí se cierra en todos.
 async function cerrarSesion() {
   _salidaVoluntaria = true;
   if (window.AuxAvisosPush) await window.AuxAvisosPush.salir(); // que el teléfono no siga avisando de esta cuenta
   try {
-    await _db.auth.signOut();
+    await _db.auth.signOut({ scope: 'local' });
   } catch (e) {
     console.error('Error al cerrar sesión:', e.message);
   } finally {
@@ -283,7 +285,7 @@ document.addEventListener('DOMContentLoaded', () => {
 async function logoutUsuario() {
   _salidaVoluntaria = true;
   if (window.AuxAvisosPush) await window.AuxAvisosPush.salir(); // que el teléfono no siga avisando de esta cuenta
-  await _db.auth.signOut();
+  await _db.auth.signOut({ scope: 'local' });
   USUARIO_ACTUAL = null;
   PERFIL_USUARIO = null;
   try { localStorage.removeItem('sigma_jornada_activa'); } catch (e) { /* no crítico */ }
