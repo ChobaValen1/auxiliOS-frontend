@@ -157,6 +157,18 @@ test('la demora de un servicio cargado a mano corre con la hora prometida del po
   const f = V.filaServicio(s); assert.match(f, /sv-vence is-grave/); assert.match(f, /Venció [^"]*según SOS\. Por lo cargado en AuxiliOS sería /); assert.match(f, /-59 min/);
   P.E.vencen[9].vence = hace(-40); assert.match(V.filaServicio(s), /sv-vence is-info/);
 });
+test('ancho de columnas: el borde sigue al cursor, la compacta entra siempre y la amplia crece', () => {
+  const A = require('../servicios-anchos-v1.js'), K = require('../servicios-columnas-v1.js');
+  const cols = [['code', 150], ['client', 150], ['route', 200], ['crew', 150], ['more', 50]].map(([id, w]) => ({ id, w })), t = c => Math.round(c.reduce((s, x) => s + x.w, 0));
+  let r = A.calcular(cols, 1, 60, 700, false); assert.equal(r[0].w, 150); assert.equal(r[1].w, 210); assert.equal(t(r), 700); assert.ok(r[2].w < 200 && r[3].w < 150);
+  r = A.calcular(cols, 1, 2000, 700, false); assert.equal(t(r), 700); assert.equal(r[2].w, 64); assert.equal(r[4].w, 48);
+  r = A.calcular(cols, 1, -500, 700, false); assert.equal(r[1].w, 64); assert.equal(t(r), 700);
+  r = A.calcular(cols, 1, 90, 700, true); assert.equal(r[1].w, 240); assert.equal(r[2].w, 200); assert.equal(t(r), 790);
+  const g = A.aGuardar(cols, false); assert.equal(Math.round(Object.values(g).reduce((a, b) => a + b, 0)), 100);
+  assert.match(A.reglas({ client: 21.4 }, false), /:not\(\.is-amplia\) th\.col-client\{width:21\.4%\}/); assert.match(A.reglas({ client: 200 }, true), /\.is-amplia th\.de-client\{width:200px\}/);
+  const n = K.normalizar({ ...K.deFabrica(), widths: { compact: { client: 20, otra: 9, code: '12;}' }, wide: { origin: 300, km: 9999 } } }).widths;
+  assert.deepEqual(n, { compact: { client: 20 }, wide: { origin: 300 } }); assert.deepEqual(K.normalizar({ column_order: [] }).widths, { compact: {}, wide: {} });
+});
 test('dentro de cada grupo va primero lo que vence antes', () => {
   const { V } = mesa(), s = (o) => V.prioridad(S('1', { status: 'pending', ...o }));
   assert.ok(s({ scheduled_for: hace(10), granted_delay_minutes: 30 }) < s({ scheduled_for: hace(40), granted_delay_minutes: 120 }));

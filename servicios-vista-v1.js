@@ -114,7 +114,8 @@
     return memo.lista;
   }
   const claseTabla = () => { columnas(); return memo.amplia ? 'sv-table is-amplia' : 'sv-table'; };
-  const encabezado = orden => columnas().map(c => (c.campo && orden ? orden.th(c.campo, c.label, { className: c.clase }) : `<th class="${c.clase}">${c.label}</th>`)).join('');
+  const conTirador = (th, c, ultima) => (global.AuxServiciosAnchos ? global.AuxServiciosAnchos.conTirador(th, c, ultima) : th);
+  const encabezado = orden => columnas().map((c, i, l) => conTirador(c.campo && orden ? orden.th(c.campo, c.label, { className: c.clase }) : `<th class="${c.clase}">${c.label}</th>`, c, i === l.length - 1)).join('');
   const camposOrden = () => ['priority', ...new Set(columnas().map(c => c.campo).filter(Boolean))];
 
   const NADA = '<div class="sv-celda"><span class="sv-nada">—</span></div>';

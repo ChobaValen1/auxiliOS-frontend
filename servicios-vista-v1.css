@@ -20,8 +20,21 @@
 #screen-operaciones .sv-densidad button { height: 28px; font-size: var(--ax-fs-sm); transition: background var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
 #screen-operaciones .sv-densidad button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 #screen-operaciones .sv-densidad:not([hidden]) ~ .sv-orphan { margin-left: 0; }
+#screen-operaciones .sv-anchos { flex: 0 0 auto; height: var(--ax-h); margin-left: auto; padding: 0 10px; border: 0; border-radius: var(--ax-radius); background: transparent; color: var(--ax-text-2); font: var(--ax-fw-medium) var(--ax-fs-sm)/1 var(--ax-font); white-space: nowrap; cursor: pointer; }
+#screen-operaciones .sv-anchos:hover { background: var(--ax-surface-3); color: var(--ax-text); }
+#screen-operaciones .sv-anchos:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+#screen-operaciones .sv-anchos[hidden] { display: none; }
+#screen-operaciones .sv-anchos:not([hidden]) + .sv-densidad { margin-left: 0; }
+
+/* Borde del título: se arrastra para cambiar el ancho. La línea aparece al pasar por el encabezado. */
+#screen-operaciones .sv-tirador { position: absolute; z-index: 1; top: 0; right: 0; bottom: 0; width: 11px; cursor: col-resize; touch-action: none; }
+#screen-operaciones .sv-tirador::after { content: ""; position: absolute; top: 12px; right: 0; bottom: 12px; width: 1px; background: transparent; transition: background var(--ax-dur-fast) var(--ax-ease); }
+#screen-operaciones .sv-table thead:hover .sv-tirador::after { background: var(--ax-border-strong); }
+#screen-operaciones .sv-table .sv-tirador:is(:hover, :focus-visible, .is-activo)::after { top: 6px; bottom: 6px; width: 3px; border-radius: 2px; background: var(--ax-accent); }
+#screen-operaciones .sv-tirador:focus-visible { outline: none; }
+.sv-moviendo, .sv-moviendo * { cursor: col-resize !important; user-select: none !important; }
 #screen-operaciones .sv-densidad[hidden] { display: none; }
-@media (max-width: 720px) { #screen-operaciones .sv-densidad { display: none; } }
+@media (max-width: 720px) { #screen-operaciones :is(.sv-densidad, .sv-anchos) { display: none; } }
 
 /* Pestañas y Lista/Mapa: mismo alto que los botones, una sola superficie marcada. */
 @media (min-width: 721px) {

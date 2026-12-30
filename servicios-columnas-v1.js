@@ -11,14 +11,17 @@
   const GRUPO_DE = Object.fromEntries(Object.entries(GRUPOS).flatMap(([g, [, datos]]) => datos.map(d => [d, g])));
   const LUGAR = { address: 'Dirección', locality: 'Localidad', province: 'Provincia' };
   const ORDEN = Object.keys(DATOS);
-  const deFabrica = () => ({ density: 'compact', column_order: ORDEN.slice(), column_visibility: Object.fromEntries(ORDEN.map(k => [k, true])), location_detail: { address: true, locality: true, province: false } });
+  const deFabrica = () => ({ density: 'compact', column_order: ORDEN.slice(), column_visibility: Object.fromEntries(ORDEN.map(k => [k, true])), location_detail: { address: true, locality: true, province: false }, widths: { compact: {}, wide: {} } });
+  /* Anchos a gusto (servicios-anchos-v1.js): compacta en %, por columna; amplia en píxeles, por dato. */
+  const anchos = (x, claves, desde, hasta) => Object.fromEntries(Object.entries(x && typeof x === 'object' ? x : {}).filter(([k, w]) => Object.hasOwn(claves, k) && typeof w === 'number' && w >= desde && w <= hasta));
 
   /* Lo guardado puede ser de otra versión: se descarta lo que ya no existe y lo nuevo aparece visible, al final. */
   function normalizar(x) {
     if (!x || !Array.isArray(x.column_order)) return null;
     const d = deFabrica(), orden = [...new Set(x.column_order)].filter(k => Object.hasOwn(DATOS, k)), si = (de, k, base) => (typeof (de || {})[k] === 'boolean' ? de[k] : base);
     return { density: x.density === 'wide' ? 'wide' : 'compact', column_order: orden.concat(ORDEN.filter(k => !orden.includes(k))),
-      column_visibility: Object.fromEntries(ORDEN.map(k => [k, si(x.column_visibility, k, true)])), location_detail: Object.fromEntries(Object.keys(LUGAR).map(k => [k, si(x.location_detail, k, d.location_detail[k])])) };
+      column_visibility: Object.fromEntries(ORDEN.map(k => [k, si(x.column_visibility, k, true)])), location_detail: Object.fromEntries(Object.keys(LUGAR).map(k => [k, si(x.location_detail, k, d.location_detail[k])])),
+      widths: { compact: anchos((x.widths || {}).compact, GRUPOS, 1, 95), wide: anchos((x.widths || {}).wide, DATOS, 40, 640) } };
   }
   const grupos = orden => [...new Set(orden.map(k => GRUPO_DE[k]))];
   /* Columnas que se dibujan: { k: estilo de la celda, id, label, campo, ve: datos que muestra }. */
