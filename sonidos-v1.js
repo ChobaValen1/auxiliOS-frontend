@@ -2,7 +2,7 @@
    Operador y Administración: pedido nuevo de un portal, y servicio sin asignar con la hora pasada o atrasado.
    Chofer: servicio asignado. Cada uno lo prende, lo apaga y elige el volumen; se guarda por usuario en este navegador.
    Los sonidos se generan acá, no hay archivos. El navegador no deja sonar nada hasta el primer toque en la página.
-   Con la app cerrada, al chofer le avisa el teléfono: avisos-push-v1.js. */
+   Con la app cerrada avisa el teléfono o la computadora: avisos-push-v1.js. */
 (function (global) {
   'use strict';
   var KEY = 'auxilios.sonidos', VUELTA = 60000, REPETIDO = 10 * 60000;
@@ -119,7 +119,7 @@
       '<label class="ax-snd-fila"><span>Volumen</span><input type="range" min="5" max="100" step="5" value="' + v.volumen + '" data-snd="volumen"' + (v.activo ? '' : ' disabled') + '></label>' +
       '<button type="button" class="ax-snd-probar" data-snd="probar"' + (v.activo ? '' : ' disabled') + '>Escuchar</button>' +
       '<p>' + esc(rol() === 'chofer' ? 'Suena cuando te asignan un servicio.' : (global.AuxPedidosEntrantes ? 'Suena cuando entra un pedido y cuando un servicio queda sin asignar o atrasado.' : 'Suena cuando un servicio queda sin asignar o atrasado.')) + '</p>' +
-      (rol() === 'chofer' && P ? P.panelHtml() : '') + '</div>';
+      (P ? P.panelHtml() : '') + '</div>';
   }
   function pintar() {
     var btn = document.getElementById('tb-sonido'), v = leer();
@@ -169,7 +169,10 @@
   }
   function probar() { despertar(); var v = leer(); setTimeout(function () { tocar(rol() === 'chofer' ? 'asignado' : 'pedido', v.volumen); }, 60); }
 
-  var api = { leer: leer, guardar: guardar, sonar: sonar, mirar: mirar, alertas: alertas, describir: describir, panelHtml: panelHtml, alternar: alternar, NOTAS: NOTAS };
+  /* Si esta pestaña ya se hace oír, o el usuario apagó los sonidos, el aviso de afuera va mudo. */
+  function avisa() { return usa() && (!leer().activo || !!(ctx && ctx.state === 'running')); }
+
+  var api = { avisa: avisa, leer: leer, guardar: guardar, sonar: sonar, mirar: mirar, alertas: alertas, describir: describir, panelHtml: panelHtml, alternar: alternar, NOTAS: NOTAS };
   global.AuxSonidos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
