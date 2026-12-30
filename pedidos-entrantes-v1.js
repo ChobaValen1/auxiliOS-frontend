@@ -32,8 +32,11 @@
   /* Portales que no todos los días están abiertos: sólo se avisa si se leyeron hace poco. */
   const OCASIONAL = { IKE: 12 * 36e5, '24SIETE': 12 * 36e5, WAYLA: 12 * 36e5 };
   /* 24siete primero pide cotización: hasta que la confirman no es un servicio nuestro. */
+  /* IKE subasta cada pedido: el operador responde la demora en Nexus y recién si lo gana es nuestro. */
+  const enSubasta = p => p.portal === 'IKE' && /^(en subasta|pendiente proveedor)$/i.test(String((p.data || {}).estado || ''));
   function oferta(p) {
     const e = String((p.data || {}).estado || '');
+    if (enSubasta(p)) return 'cotizar';
     if (p.portal !== '24SIETE' || !e || /^confirmad/i.test(e)) return '';
     return /perdid|negativ|rechaz|finaliz|realizad/i.test(e) ? 'cerrada' : /anulad/i.test(e) ? 'anulada' : /cotizar|revisi/i.test(e) ? 'cotizar' : 'esperando';
   }
@@ -239,6 +242,7 @@
     if (quien && !p.loaded_in) return { key: 'tomado', label: 'Cargando', nota: `Lo está cargando ${quien}` };
     if (p.loaded_in) return { key: 'revisar', label: 'Ya cargado', nota: `Está en Servicios como ${p.loaded_in}: corregí la prestadora` };
     const of = oferta(p);
+    if (of === 'cotizar' && enSubasta(p) && !p.gone) return { key: 'oferta', label: 'En subasta', nota: 'Respondé la demora en Nexus' };
     if (of === 'cotizar') return { key: 'oferta', label: 'Para cotizar', nota: `Cotizalo en ${nombrePortal(p.portal)}` };
     if (of === 'esperando') return { key: 'esperando', label: 'Cotizado', nota: `Esperando la confirmación de ${nombrePortal(p.portal)}` };
     if (p.gone || of === 'anulada') return { key: 'fuera', label: `Fuera de ${nombrePortal(p.portal)}`, nota: 'Puede estar anulado o cerrado' };
@@ -400,8 +404,9 @@
   function avisarNuevos() {
     const ids = lista().filter(p => !p.gone).map(p => p.order_id), nuevos = E.vistos ? lista().filter(p => !p.gone && !E.vistos.has(p.order_id)) : [];
     E.vistos = new Set([...(E.vistos || []), ...ids]);
-    if (nuevos.length) global.dispatchEvent(new CustomEvent('auxilios:pedidos-nuevos', { detail: { id: nuevos.map(p => p.order_id).sort().join(','), texto: nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos` } }));
-    if (nuevos.length && !(auto() && auto().A.prendida)) avisar(nuevos.length === 1 ? `Nuevo pedido de ${nombrePortal(nuevos[0].portal)}: ${nuevos[0].order_number}` : `${nuevos.length} pedidos nuevos`, 'info');
+    const uno = nuevos[0], texto = nuevos.length !== 1 ? `${nuevos.length} pedidos nuevos` : enSubasta(uno) ? `IKE abrió una subasta: ${uno.order_number}. Respondé la demora en Nexus` : `Nuevo pedido de ${nombrePortal(uno.portal)}: ${uno.order_number}`;
+    if (nuevos.length) global.dispatchEvent(new CustomEvent('auxilios:pedidos-nuevos', { detail: { id: nuevos.map(p => p.order_id).sort().join(','), texto } }));
+    if (nuevos.length && (nuevos.some(enSubasta) || !(auto() && auto().A.prendida))) avisar(texto, 'info');
   }
 
   /* Arriba de la tabla queda sólo la alerta de que el portal dejó de leerse. */
@@ -647,7 +652,7 @@
     }, 15000);
   }
 
-  const api = { E, VENTANA, promesaDe, basePortal, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
+  const api = { E, VENTANA, enSubasta, promesaDe, basePortal, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

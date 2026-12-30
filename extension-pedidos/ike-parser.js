@@ -4,9 +4,9 @@
   const PORTAL = 'IKE';
   const limpio = v => String(v == null ? '' : v).replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
   const clave = v => limpio(v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
-  /* Mientras está en subasta o pendiente todavía no es nuestro. Lo rechazado y lo anulado no vuelve. */
-  const EN_CURSO = /^(aceptadoproveedor|agendado|aceptado|iniciado|localizado|enreparacion|cargado)$/, TERMINADO = /^(completado|finalizado)$/;
-  const fase = e => (EN_CURSO.test(clave(e)) ? 'curso' : TERMINADO.test(clave(e)) ? 'terminado' : '');
+  /* En subasta todavía no es nuestro: sólo se avisa, para que el operador responda en Nexus. Lo rechazado y lo anulado no vuelve. */
+  const EN_CURSO = /^(aceptadoproveedor|agendado|aceptado|iniciado|localizado|enreparacion|cargado)$/, TERMINADO = /^(completado|finalizado)$/, SUBASTA = /^(ensubasta|pendienteproveedor)$/;
+  const fase = e => (EN_CURSO.test(clave(e)) ? 'curso' : TERMINADO.test(clave(e)) ? 'terminado' : SUBASTA.test(clave(e)) ? 'subasta' : '');
 
   /* «DJF, Libertad 1772, B1602 Florida, Provincia de Buenos Aires, Argentina»: la nombró Google, siempre en ese orden. */
   function direccion(t) {

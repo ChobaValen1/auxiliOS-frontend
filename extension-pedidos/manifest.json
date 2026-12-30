@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, IKE, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
   "permissions": [
     "storage"

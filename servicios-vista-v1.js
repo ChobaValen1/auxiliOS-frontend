@@ -91,7 +91,7 @@
     return g * PASO + (g === 4 ? cuando(s.arrived_at || s.scheduled_for) : venceEn(s) || cuando(s.scheduled_for));
   }
   function prioridadPedido(p) {
-    return (!enMarcha(p) ? 8 : pedidoUrgente(p) ? 0 : 3) * PASO + (vencePedido(p) || cuando(p.derived_at || p.first_seen_at));
+    return (P().enSubasta(p) && !p.gone ? 0 : !enMarcha(p) ? 8 : pedidoUrgente(p) ? 0 : 3) * PASO + (vencePedido(p) || cuando(p.derived_at || p.first_seen_at));
   }
   /* Por defecto se mezclan por prioridad; si se ordena por una columna, los pedidos van primero. */
   function mezclar(servicios, pedidos, porPrioridad, porVence) {
@@ -268,7 +268,7 @@
     // Un solo renglón debajo del estado: lo urgente gana; si no, lo que hay que hacer. Todo junto está en el detalle.
     const pie = e.nota && (t.nivel === 'info' || !enMarcha(p)) ? tiempo('info', 'info', corto(e.nota), junto(e.nota, enMarcha(p) && t.texto)) : tiempo(t.nivel, 'clock', corto(t.texto), junto(t.texto, e.nota));
     const cargable = o.canManage() && !A.oferta(p) && !A.E.tomados[p.order_id], solo = cargable && !!C() && C().entraSolo(p), paraCargar = cargable && enMarcha(p) && !solo;
-    return fila(`data-inbound-id="${esc(p.order_id)}"`, ['pe-pedido', paraCargar && 'is-cargar', enMarcha(p) && (corre ? 'is-' + restante(vence, totalPedido(p)).nivel : urgente && 'is-danger')], {
+    return fila(`data-inbound-id="${esc(p.order_id)}"`, ['pe-pedido', (paraCargar || (A.enSubasta(p) && !p.gone)) && 'is-cargar', enMarcha(p) && (corre ? 'is-' + restante(vence, totalPedido(p)).nivel : urgente && 'is-danger')], {
       code: c => `<div class="sv-celda"><b class="os-service-code" title="${esc(junto(p.order_number, A.viaTexto(p.portal)))}">${esc(p.order_number)}</b></div>`,
       when: c => celdaFecha(llego),
       // En SOS la hora prometida se corre después de llegar: ahí sólo vale la llegada.

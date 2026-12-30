@@ -87,9 +87,12 @@ test('IKE: base, demora, peajes y móvil salen de la hoja, y la patente se compl
   assert.equal(Ike.patente('AE***CQ, 1-AD708SR'),'AE***CQ');assert.equal(Ike.patente('NLO***, 2054-NLO449'),'NLO449');
   assert.deepEqual(Ike.direccion('Av. Siempreviva 742, C1000AAA Cdad. Autónoma de Buenos Aires, Argentina'),{calle:'Av. Siempreviva 742',localidad:'Ciudad Autónoma de Buenos Aires',provincia:'',lugar:''});
   assert.equal(Ike.direccion('Calle 80, Provincia de Buenos Aires, Argentina').localidad,'');
-  assert.deepEqual(['Pendiente proveedor','Aceptado proveedor','En reparación','Finalizado','Anulado'].map(Ike.fase),['','curso','curso','terminado','']);
+  assert.deepEqual(['Pendiente proveedor','Aceptado proveedor','En reparación','Finalizado','Anulado'].map(Ike.fase),['subasta','curso','curso','terminado','']);
   assert.deepEqual(['Aceptado proveedor','Aceptado','Localizado'].map(estado=>P.enPortal({estado},'IKE')),['libre','asignado','llegada']);assert.equal(P.enPortal({estado:'ACEPTADO'},'SOS'),'libre');
   assert.deepEqual(['Ilimitada','Sin cobertura','Limitada a 57.163 $'].map(P.formatoPeajes),['provider_roundtrip','customer_roundtrip','']);
+  const s={portal:'IKE',order_id:'1',order_number:'1-1',company_id:'c',first_seen_at:'2026-12-30T13:00:00Z',data:{estado:'En subasta'}};
+  assert.equal(P.oferta(s),'cotizar');assert.equal(P.estado(s).label,'En subasta');assert.match(P.estado(s).nota,/demora en Nexus/);
+  assert.equal(P.oferta({...s,data:{estado:'Aceptado proveedor'}}),'');assert.equal(P.enSubasta({...s,portal:'SOS'}),false);
   const bases=[{base_id:1,name:'Base Pìñeyro'},{base_id:2,name:'Base La Plata'}];assert.equal(P.basePortal(bases,'Base Piñeyro').id,1);assert.equal(P.basePortal(bases,'Base Pinamar'),null);assert.equal(P.basePortal(bases,''),null);
   assert.equal(P.demoraPrometida({derived_at:p.derivado,data:d}),90);
 });
