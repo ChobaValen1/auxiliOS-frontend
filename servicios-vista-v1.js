@@ -65,7 +65,7 @@
   /* Sólo mientras el reloj corre: sin arribar y sin nada para revisar. */
   const relojDe = s => (['pending', 'assigned'].includes(clave(s)) && !porRevisar(s) ? venceEn(s) : NaN);
   const vencePedido = p => Date.parse((p.data || {}).prometida);
-  const relojPedido = p => (enMarcha(p) && P().enPortal(p.data || {}) !== 'llegada' ? vencePedido(p) : NaN);
+  const relojPedido = p => (enMarcha(p) && P().enPortal(p.data || {}, p.portal) !== 'llegada' ? vencePedido(p) : NaN);
   /* Demora otorgada, en minutos: contra ella se mide cuánto se pasó. NaN = no se sabe. */
   const totalDe = s => O().num(s.granted_delay_minutes) || (Date.parse(s.estimated_arrival_at) - Date.parse(s.scheduled_for)) / MIN;
   const totalPedido = p => (vencePedido(p) - Date.parse(p.derived_at || p.first_seen_at)) / MIN;
@@ -244,7 +244,7 @@
   /* Quién lo tiene según el portal, con nuestros nombres. Si el portal no usa nuestra numeración (SOS) o pone un usuario suyo
      («Operaciones» en Cardinal), no se muestra eso: para AuxiliOS sigue sin asignar. */
   function equipoPedido({ ve }, p, dicho) {
-    const A = P(), o = O(), d = p.data || {}, donde = A.nombrePortal(p.portal), ocupado = !!d.movil_asignado && A.enPortal(d) !== 'libre';
+    const A = P(), o = O(), d = p.data || {}, donde = A.nombrePortal(p.portal), ocupado = !!d.movil_asignado && A.enPortal(d, p.portal) !== 'libre';
     const t = ocupado && A.movilNuestro(p.portal, d.movil_asignado, o.S.trucks), chofer = t && t.active_driver_id && o.driver(t.active_driver_id);
     if (!t) return `<div class="sv-celda"><span class="sv-l sv-nada">Sin asignar</span>${ocupado && !dicho && !yaEnChofer(ve) ? linea(`Asignado en ${donde}`, 'is-2', `En ${donde} ya figura asignado. Falta elegir chofer y móvil en AuxiliOS.`) : ''}</div>`;
     const movil = 'Móvil ' + A.cifras(t.numero_interno), nota = `${movil} según ${donde}. Se confirma al cargar el pedido.`;
@@ -253,7 +253,7 @@
   }
   /* Pedido del portal: misma fila, con lo que el portal dice. */
   function filaPedido(p) {
-    const A = P(), o = O(), d = p.data || {}, e = A.estado(p), fase = A.enPortal(d), vence = vencePedido(p), corre = Number.isFinite(vence) && fase !== 'llegada', r0 = A.reloj(p, A.E.ahora), t = corre && fase === 'asignado' ? { nivel: 'info', texto: `Asignado en ${A.nombrePortal(p.portal)}` } : r0, urgente = pedidoUrgente(p), llego = p.derived_at || p.first_seen_at;
+    const A = P(), o = O(), d = p.data || {}, e = A.estado(p), fase = A.enPortal(d, p.portal), vence = vencePedido(p), corre = Number.isFinite(vence) && fase !== 'llegada', r0 = A.reloj(p, A.E.ahora), t = corre && fase === 'asignado' ? { nivel: 'info', texto: `Asignado en ${A.nombrePortal(p.portal)}` } : r0, urgente = pedidoUrgente(p), llego = p.derived_at || p.first_seen_at;
     const desde = A.sitio(d.origen, d.origen_localidad), hasta = A.sitio(d.destino, d.destino_localidad), tipo = A.tipoSegunPortal(d);
     const enLugar = tipo.nombre === 'UML', pide = d.movil ? titulo(d.movil) : '';
     const sitio = x => ({ calle: x.calle, localidad: x.localidad, completa: x.texto });

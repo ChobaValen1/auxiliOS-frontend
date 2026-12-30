@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.8.1",
-  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
+  "version": "0.9.0",
+  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, IKE, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
   "permissions": [
     "storage"
   ],
@@ -34,6 +34,17 @@
         "asistmanager-portal.js"
       ],
       "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://providers.nexus-365.com/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "ike-parser.js",
+        "ike-portal.js"
+      ],
       "run_at": "document_idle"
     },
     {

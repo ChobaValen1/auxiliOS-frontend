@@ -28,9 +28,9 @@
   /* El portal viaja en mayúsculas; en pantalla va como se lo nombra. */
   const nombrePortal = v => (String(v || '').length > 3 ? v[0] + v.slice(1).toLowerCase() : String(v || ''));
   /* Dónde abre el operador los pedidos de cada prestadora. */
-  const DONDE = { CARDINAL: 'el Asignador de AsistManager', '24SIETE': 'Asistencias de 24siete', WAYLA: 'Asistencias de Wayla' };
+  const DONDE = { CARDINAL: 'el Asignador de AsistManager', IKE: 'Servicios viales de Nexus', '24SIETE': 'Asistencias de 24siete', WAYLA: 'Asistencias de Wayla' };
   /* Portales que no todos los días están abiertos: sólo se avisa si se leyeron hace poco. */
-  const OCASIONAL = { '24SIETE': 12 * 36e5, WAYLA: 12 * 36e5 };
+  const OCASIONAL = { IKE: 12 * 36e5, '24SIETE': 12 * 36e5, WAYLA: 12 * 36e5 };
   /* 24siete primero pide cotización: hasta que la confirman no es un servicio nuestro. */
   function oferta(p) {
     const e = String((p.data || {}).estado || '');
@@ -77,14 +77,17 @@
     return [
       d.diagnostico && 'Diagnóstico: ' + d.diagnostico, d.movil && 'Móvil necesario: ' + d.movil, d.color && 'Color: ' + d.color, d.anio && 'Modelo: ' + d.anio,
       !destino.calle && destino.localidad && 'Destino informado: ' + destino.localidad,
-      d.peaje && 'Peaje: ' + d.peaje, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio:\n' + enRenglones(d.referencia_servicio), d.observaciones
+      d.peaje && 'Peaje: ' + d.peaje, d.zona && 'Base según el portal: ' + d.zona, d.importe && !/^0+([.,]0+)?$/.test(d.importe) && 'Importe a cobrar: ' + d.importe, d.programado && 'Programado: ' + d.programado, d.referencia, d.kms && !/^0*([.,]0*)?$/.test(d.kms) && 'Km informados por la prestadora: ' + d.kms, d.referencia_servicio && 'Referencia de servicio:\n' + enRenglones(d.referencia_servicio), d.observaciones
     ].filter(Boolean).join('\n');
   }
   /* ── Qué está pasando con el pedido en el portal ── */
 
   /* 'llegada', 'asignado' o 'libre'. '' = el portal no lo dijo. */
-  function enPortal(d) {
+  function enPortal(d, portal) {
     const e = String(d.estado || '');
+    // En IKE «Aceptado» es del chofer y «Aceptado proveedor», nuestro. En SOS «ACEPTADO» todavía no tiene móvil.
+    if (/^(localizado|en reparaci[oó]n|cargado|completado|finalizado)$/i.test(e)) return 'llegada';
+    if (portal === 'IKE' && /^(aceptado|iniciado)$/i.test(e)) return 'asignado';
     return /lleg|arrib/i.test(e) ? 'llegada' : /sin asig|acept|deriv|pend/i.test(e) ? 'libre' : /asig|camino/i.test(e) ? 'asignado' : '';
   }
   /* Minutos entre que lo derivaron y la hora prometida, de a 5. 0 = no se sabe. */
@@ -97,7 +100,7 @@
   function formatoPeajes(texto) {
     const t = plano(texto).replace(/s\.o\.s\.?/g, 'sos').replace(/\s+/g, ' ').trim();
     if (!t) return '';
-    const cliente = /(cargo|cuenta) del? (cliente|socio)/, nuestro = /sin cargo|(cargo|cuenta) de (?!l? ?(cliente|socio))/;
+    const cliente = /(cargo|cuenta) del? (cliente|socio)|^sin cobertura$/, nuestro = /sin cargo|^ilimitad|(cargo|cuenta) de (?!l? ?(cliente|socio))/;
     const partes = t.split('/').map(x => (cliente.test(x) || /cargo del cliente/.test(x) ? 'c' : nuestro.test(x) ? 'p' : '?'));
     if (partes.includes('?') || (cliente.test(t) && nuestro.test(t) && partes.length === 1)) return '';
     return partes.every(x => x === 'c') ? 'customer_roundtrip' : partes.every(x => x === 'p') ? 'provider_roundtrip' : 'mixed_manual';
@@ -107,9 +110,9 @@
   /* «Operaciones» es el usuario de la oficina en el portal, no un móvil. */
   const movilTexto = v => (/^\s*operaciones\s*$/i.test(v || '') ? '' : /^\d+$/.test(v) ? 'Móvil ' + v : v);
 
-  /* Nuestro móvil, según el portal. Cardinal usa la misma numeración que AuxiliOS («M116», «Movil 120»). SOS usa códigos propios
+  /* Nuestro móvil, según el portal. Cardinal e IKE usan la misma numeración que AuxiliOS («M116», «Movil 120»). SOS usa códigos propios
      que no siguen al móvil: ahí no se deduce nada. */
-  const MISMO_NUMERO = { CARDINAL: true };
+  const MISMO_NUMERO = { CARDINAL: true, IKE: true };
   const cifras = v => ((String(v || '').match(/^\s*(?:m[oó]vil|m)?\s*(\d+)\s*$/i) || [])[1] || '').replace(/^0+/, '');
   function movilNuestro(portal, texto, moviles) {
     const n = MISMO_NUMERO[portal] ? cifras(texto) : '', hay = n ? (moviles || []).filter(t => cifras(t.numero_interno) === n) : [];
@@ -167,6 +170,11 @@
     if (todas.some(b => !Number.isFinite(b.km))) return [];
     return todas.sort((a, b) => a.km - b.km);
   }
+  /* La base que nombra el portal, si está habilitada para la prestadora. IKE la informa en cada pedido y liquida los km desde ahí. */
+  function basePortal(bases, nombre) {
+    const k = v => plano(v).replace(/^base\s+/, '').trim(), hay = k(nombre) ? (bases || []).filter(b => k(b.name) === k(nombre)) : [];
+    return hay.length === 1 ? { id: hay[0].base_id, nombre: hay[0].name } : null;
+  }
   const baseCercana = (bases, lat, lng) => basesPorDistancia(bases, lat, lng)[0] || null;
   /* Etiqueta del campo Base. Con una sola base habilitada no hay nada que comparar. */
   function etiquetaBase(w) {
@@ -181,7 +189,7 @@
   async function origenListo(w) {
     const a = w && w.portalAuto, d = w && w.data;
     if (!a || (d.billing_base_id && d.billing_base_id !== a.base)) return;
-    const b = baseCercana(w.context && w.context.bases, d.origin_lat, d.origin_lng);
+    const bases = w.context && w.context.bases, b = basePortal(bases, a.zona) || baseCercana(bases, d.origin_lat, d.origin_lng);
     if (!b) return;
     a.base = b.id;
     if (d.billing_base_id !== b.id) await global.cambiarBaseServicio(b.id);
@@ -241,6 +249,7 @@
     if (/^Abrí/.test(falta[0] || '')) return { key: 'nuevo', label: 'Nuevo', nota: trayendo ? 'Trayendo los datos de SOS' : `Abrí «Servicio Completo» en ${nombrePortal(p.portal)}` };
     // El Asignador siempre muestra patente y vehículo; la dirección, sólo si el pedido está seleccionado o la columna visible.
     if (p.portal === 'CARDINAL' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: E.ahora - Date.parse(p.first_seen_at) < 3 * 60000 ? 'Trayendo la dirección de AsistManager' : 'Falta la dirección: abrí el Asignador de AsistManager' };
+    if (p.portal === 'IKE' && !(p.data || {}).completo) return { key: 'nuevo', label: 'Nuevo', nota: E.ahora - Date.parse(p.first_seen_at) < 3 * 60000 ? 'Trayendo los datos de IKE' : 'Faltan datos: abrí Servicios viales de Nexus' };
     // El destino y el titular sólo están en «Servicio Completo».
     if (p.portal === 'SOS' && !(p.data || {}).completo && falta.includes('dirección de destino')) return { key: 'listo', label: 'Listo para cargar', nota: trayendo ? 'Trayendo el destino de SOS' : 'Falta destino: abrí «Servicio Completo» en SOS' };
     // SOS tapa siempre la patente: decirlo en cada fila no distingue nada, se avisa en el formulario.
@@ -254,7 +263,7 @@
   }
   /* El reloj del pedido. Si el portal ya tiene móvil, lo que importa es la hora prometida; si no, cuánto hace que espera. */
   function reloj(p, ahora) {
-    const d = p.data || {}, fase = enPortal(d), donde = nombrePortal(p.portal), falta = Math.round((Date.parse(d.prometida) - ahora) / 60000);
+    const d = p.data || {}, fase = enPortal(d, p.portal), donde = nombrePortal(p.portal), falta = Math.round((Date.parse(d.prometida) - ahora) / 60000);
     // El móvil ya llegó y el servicio sigue sin cargar: es lo más atrasado de la lista.
     if (fase === 'llegada') return { nivel: 'danger', texto: `Arribado en ${donde}${d.llegada ? ' ' + d.llegada : ''}, sin cargar` };
     if (fase === 'asignado') {
@@ -400,7 +409,7 @@
   /* Al pedido le falta lo que sólo está en su hoja, y hay una extensión que puede traerlo ya. */
   function traible(p) {
     const portal = E.portales.find(x => x.portal === p.portal);
-    return /^(SOS|CARDINAL)$/.test(p.portal) && !(p.data || {}).completo && !p.gone && !!E.version && !!portal && portal.session_ok && E.ahora - Date.parse(portal.last_read_at) < VIEJA;
+    return /^(SOS|CARDINAL|IKE)$/.test(p.portal) && !(p.data || {}).completo && !p.gone && !!E.version && !!portal && portal.session_ok && E.ahora - Date.parse(portal.last_read_at) < VIEJA;
   }
   const TRAER = 8000, TOPE = 45000;
   async function traer(p, sigue) {
@@ -558,7 +567,7 @@
     const d = p.data || {}, desde = lugarDe(d, 'origen'), hasta = lugarDe(d, 'destino');
     if (desde.calle) global.osSetServicio('origin', desde.texto);
     if (hasta.calle) global.osSetServicio('destination', hasta.texto);
-    w.portalAuto = { portal: p.portal, donde: nombrePortal(p.portal), movil: d.movil_asignado && enPortal(d) !== 'libre' ? movilTexto(d.movil_asignado) : '', pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
+    w.portalAuto = { portal: p.portal, zona: d.zona || '', donde: nombrePortal(p.portal), movil: d.movil_asignado && enPortal(d, p.portal) !== 'libre' ? movilTexto(d.movil_asignado) : '', pistas: { origin: referenciaDe(d, 'origen'), destination: referenciaDe(d, 'destino') } };
     const peajes = formatoPeajes(d.peaje);
     if (peajes) o.setCommercialCoverage?.(peajes);
     const tipo = tipoSugerido(d, w.items);
@@ -626,7 +635,7 @@
     }, 15000);
   }
 
-  const api = { E, VENTANA, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
+  const api = { E, VENTANA, basePortal, avisarNuevos, movilNuestro, cifras, tipoSegunPortal, tomar, esquina, referenciaDe, lugarDe, tieneAltura, consultas, enZona, pista, oferta, sinValidar, traible, enPortal, demoraPrometida, formatoPeajes, reloj, direccionSegura, tipoSugerido, baseCercana, etiquetaBase, origenListo, notaAuto, render, cargar, abrir, campos, faltantes, observaciones, alertas, edad, patenteTapada, estado, espera, lista, guia, guiar, sitio, enElLugar, movilTexto, nombrePortal, textoPeajes, descartar, textoBusqueda, viaDe, viaTexto, viasDisponibles };
   global.AuxPedidosEntrantes = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

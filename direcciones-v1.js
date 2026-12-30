@@ -177,6 +177,13 @@
       return lugar(r, 'segura', 'Son las coordenadas del portal', q);
     }
     if (!sit.calle) return null;
+    // IKE escribe la dirección como la da Google, a veces sin localidad: «Calle 80, Provincia de Buenos Aires». Si Google contesta
+    // con esas mismas palabras es la misma, pero calles con ese nombre hay varias: la confirma una persona.
+    if (!texto && !probable && !sit.localidad && provincia) {
+      const q = armar(sit.calle, provincia), s = await mapa.buscar(q), igual = v => plano(v).replace(/,?\s*argentina$/, '').replace(/\s+/g, ' ').trim();
+      const n = s.findIndex(x => calleClave(x.mainText || '').join(' ') === calleClave(sit.calle).join(' ') || (esquina(sit.calle) && esquina(x.mainText || '') === esquina(sit.calle))), p = n < 0 ? null : await mapa.punto(s[n]);
+      if (p && igual(p.texto) === igual(q)) probable = lugar(p, 'probable', 'El portal no dice la localidad', q, s[n].placeId);
+    }
     let r = texto || probable;
     const cruzar = async (via, otra, exacta) => {
       const s = await mapa.buscar(armar(`${via} & ${otra}`, sit.localidad, provincia)), quiero = calleClave(otra), propia = calleClave(via);

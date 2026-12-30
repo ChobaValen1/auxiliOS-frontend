@@ -21,7 +21,7 @@
     if (e.source !== window || e.origin !== ORIGEN || !e.data || e.data.canal !== 'auxilios-pedidos' || !viva()) return;
     if (e.data.tipo === 'version?') version();
     // Traer un pedido puntual sin esperar la próxima lectura.
-    if (e.data.tipo === 'traer' && /^(SOS|CARDINAL)$/.test(e.data.portal) && /^[\dA-Za-z-]{4,30}$/.test(e.data.numero)) chrome.storage.local.set({ ['pedir:' + e.data.portal]: { numero: e.data.numero, cuando: Date.now() } }).catch(() => {});
+    if (e.data.tipo === 'traer' && /^(SOS|CARDINAL|IKE)$/.test(e.data.portal) && /^[\dA-Za-z-]{4,30}$/.test(e.data.numero)) chrome.storage.local.set({ ['pedir:' + e.data.portal]: { numero: e.data.numero, cuando: Date.now() } }).catch(() => {});
     if (e.data.tipo === 'listo') { lista = true; mandar().catch(() => {}); }
     if (e.data.tipo === 'guardados' && Array.isArray(e.data.guardados)) {
       const o = {};

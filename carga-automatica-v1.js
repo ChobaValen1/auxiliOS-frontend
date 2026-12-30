@@ -64,8 +64,8 @@
     const destino = uno ? origen : await conMapa(() => D().reconocer(hasta, d.destino_provincia, A2.referenciaDe(d, 'destino'), d.destino_geo, nuevoMapa()));
 
     const cerca = origen && A2.baseCercana(bases, origen.lat, origen.lng);
-    const base = cerca ? cerca.id : bases.length === 1 ? bases[0].base_id : await conMapa(() => baseAproximada(bases, desde, d.origen_provincia)) || bases[0].base_id;
-    if (!cerca && bases.length > 1) falta.push('base');
+    const dicha = A2.basePortal(bases, d.zona), base = dicha ? dicha.id : cerca ? cerca.id : bases.length === 1 ? bases[0].base_id : await conMapa(() => baseAproximada(bases, desde, d.origen_provincia)) || bases[0].base_id;
+    if (!dicha && !cerca && bases.length > 1) falta.push('base');
 
     let ruta = null;
     const modo = (ctx.billing && ctx.billing.route_mode) || 'base_origin_destination_base', b = bases.find(x => x.base_id === base);
@@ -109,7 +109,7 @@
     const d = p.data || {}, visto = Date.parse(p.first_seen_at), fallo = A.fallos[p.order_id];
     if (!A.prendida || !(visto >= A.desde) || p.gone || !p.company_id || p.loaded_in || P().oferta(p) || P().E.tomados[p.order_id] || P().E.abierto === p.order_id) return false;
     if (fallo && ahora < fallo.hasta) return false;
-    if (!d.completo && /^(SOS|CARDINAL)$/.test(p.portal) && ahora - visto < ESPERA_DATOS) return false;
+    if (!d.completo && /^(SOS|CARDINAL|IKE)$/.test(p.portal) && ahora - visto < ESPERA_DATOS) return false;
     return !!(d.origen || d.origen_localidad); // sólo con el número no hay servicio para armar
   }
 

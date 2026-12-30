@@ -9,6 +9,7 @@ const Sos=require('../extension-pedidos/sos-parser.js');
 const Asist=require('../extension-pedidos/asistmanager-parser.js');
 const SosC=require('../extension-pedidos/sos-completo.js');
 const Claims=require('../extension-pedidos/claims-parser.js');
+const Ike=require('../extension-pedidos/ike-parser.js');
 const Wayla=require('../extension-pedidos/wayla-parser.js');
 const {unir}=require('../extension-pedidos/pedidos-comun.js');
 
@@ -44,10 +45,12 @@ test('la extensión sólo entra a los portales y a AuxiliOS, y no hace clics ni 
   assert.deepEqual(m.permissions,['storage']);
   assert.equal(m.host_permissions,undefined);
   for(const s of m.content_scripts)for(const u of s.matches)assert.doesNotMatch(u,/\/\/\*|<all_urls>/);
-  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-parser','claims-parser','wayla-parser','wayla-portal'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
+  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-parser','claims-parser','wayla-parser','wayla-portal','ike-parser'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
   assert.doesNotMatch(read('extension-pedidos/sos-completo.js')+read('extension-pedidos/sos-portal.js'),/btnOpc|btnServicio|btnDemo|\.click\(|\.submit\(/,'no nombra ningún botón de SOS');
   // Dos clics en total: el que selecciona un pedido en AsistManager y el que cambia de solapa en 24siete.
   for(const [f,clic] of [['asistmanager-portal','celda.click()'],['claims-portal','a.click()']]){const s=read(`extension-pedidos/${f}.js`);assert.equal(s.split('.click(').length,2,f);assert.ok(s.includes(clic),f);assert.doesNotMatch(s,/fetch\(|\.submit\(|dispatchEvent|XMLHttpRequest/,f);}
+  // IKE: un solo lugar hace clic, y nunca nombra un botón que cambie el pedido.
+  const ike=read('extension-pedidos/ike-portal.js');assert.equal(ike.split('.click(').length,2);assert.doesNotMatch(ike,/fetch\(|\.submit\(|XMLHttpRequest|location\.(reload|assign)|aceptar|procesar|editar|nueva|rechazar|cancelar|guardia/i);
   assert.doesNotMatch(read('extension-pedidos/wayla-portal.js'),/fetch\(|location\.(reload|assign)/);
 });
 test('la descarga de AuxiliOS es la extensión tal cual, y la versión coincide',()=>{
@@ -72,6 +75,28 @@ test('24siete: una oferta no se carga hasta que la confirman, y las perdidas no 
   const ahora=Date.parse('2026-12-28T16:00:00Z');
   assert.equal(P.alertas([{portal:'WAYLA',session_ok:true,last_read_at:'2026-12-27T16:00:00Z'}],ahora).length,0);
   assert.equal(P.alertas([{portal:'WAYLA',session_ok:true,last_read_at:'2026-12-28T15:00:00Z'}],ahora).length,1);
+});
+test('IKE: base, demora, peajes y móvil salen de la hoja, y la patente se completa sólo si coincide',()=>{
+  const c={numero:'Nº EXP. 900101-1',vehiculo:'FORD KA 2019, NEGRO',matricula:'AD***SR, 2357-AD708SR',averia:'Remolque',asistido:'Ana Prueba',telefono:'+5492215550000',cobertura:'Extracciones: Sin cobertura Maniobras: Limitada a 57.163 $ Peajes: Ilimitada',
+    recogida:'C. 1 &amp; C. 2, B1900 La Plata, Provincia de Buenos Aires, Argentina',notaRecogida:'portón verde',entrega:'Taller Uno, Libertad 1772, B1602 Florida, Provincia de Buenos Aires, Argentina',
+    ejecucion:'Servicio carretero Origen depósito: Base Piñeyro Demora propuesta de 90 minutos Usuario: X',movil:'Grúa Movil 116 (M116)',pasos:[{cuando:'29/12/26 23:50',que:'En subasta'},{cuando:"23:55+8'",que:'Aceptado proveedor'},{cuando:'00:40',que:'Localizado'}],notas:['viaja sola'],formulario:[['¿Las ruedas giran? *','Sí'],['Comentarios (opcional)','']]};
+  const p=Ike.pedido(c),d=p.datos;
+  assert.deepEqual([p.portal,p.numero,p.derivado,d.prometida,d.llegada],['IKE','900101-1','2026-12-29T23:55:00-03:00','2026-12-30T04:25:00.000Z','00:40']);
+  assert.deepEqual([d.patente,d.vehiculo,d.anio,d.color,d.telefono,d.movil_asignado,d.zona,d.peaje],['AD708SR','FORD KA','2019','NEGRO','2215550000','M116','Base Piñeyro','Ilimitada']);
+  assert.deepEqual([d.origen,d.origen_localidad,d.destino,d.destino_localidad,d.referencia,d.referencia_servicio],['C. 1 & C. 2','La Plata','Libertad 1772','Florida','Origen: portón verde. Destino: Taller Uno','Las ruedas giran: Sí']);
+  assert.equal(Ike.patente('AE***CQ, 1-AD708SR'),'AE***CQ');assert.equal(Ike.patente('NLO***, 2054-NLO449'),'NLO449');
+  assert.deepEqual(Ike.direccion('Av. Siempreviva 742, C1000AAA Cdad. Autónoma de Buenos Aires, Argentina'),{calle:'Av. Siempreviva 742',localidad:'Ciudad Autónoma de Buenos Aires',provincia:'',lugar:''});
+  assert.equal(Ike.direccion('Calle 80, Provincia de Buenos Aires, Argentina').localidad,'');
+  assert.deepEqual(['Pendiente proveedor','Aceptado proveedor','En reparación','Finalizado','Anulado'].map(Ike.fase),['','curso','curso','terminado','']);
+  assert.deepEqual(['Aceptado proveedor','Aceptado','Localizado'].map(estado=>P.enPortal({estado},'IKE')),['libre','asignado','llegada']);assert.equal(P.enPortal({estado:'ACEPTADO'},'SOS'),'libre');
+  assert.deepEqual(['Ilimitada','Sin cobertura','Limitada a 57.163 $'].map(P.formatoPeajes),['provider_roundtrip','customer_roundtrip','']);
+  const bases=[{base_id:1,name:'Base Pìñeyro'},{base_id:2,name:'Base La Plata'}];assert.equal(P.basePortal(bases,'Base Piñeyro').id,1);assert.equal(P.basePortal(bases,'Base Pinamar'),null);assert.equal(P.basePortal(bases,''),null);
+  assert.equal(P.demoraPrometida({derived_at:p.derivado,data:d}),90);
+});
+test('IKE sin localidad: la dirección de Google se ofrece, pero la confirma una persona',async()=>{
+  const D=require('../direcciones-v1.js'),mapa=t=>({buscar:async()=>[{mainText:'Calle 80',secondaryText:'Provincia de Buenos Aires',placeId:'x'}],punto:async()=>({texto:t,id:'x',lat:-34.9,lng:-58})}),sit={calle:'Calle 80',localidad:'',texto:'Calle 80'};
+  assert.equal((await D.reconocer(sit,'Provincia de Buenos Aires','','',mapa('Calle 80, Provincia de Buenos Aires, Argentina'))).nivel,'probable');
+  assert.equal(await D.reconocer(sit,'Provincia de Buenos Aires','','',mapa('Calle 80, Necochea, Provincia de Buenos Aires, Argentina')),null);
 });
 test('Wayla: lee por títulos y no inventa',()=>{
   const p=Wayla.pedido({orden:'#A-10234',creacion:'28/12/2026 14:05',origen:'Calle 7 850, La Plata, Buenos Aires',destino:'---',km:'12 km',tipodeasistencia:'Remolque',vehiculo:'Ford Ka (AB 123 CD)',estado:'Asignada'});
