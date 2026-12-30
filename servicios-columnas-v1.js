@@ -60,13 +60,13 @@
   }
   const avisar = (texto, tono) => global.OperatorServices.notify(texto, tono);
   function aplicar(p) { actual = p || deFabrica(); dueno = usuario(); pedida = Promise.resolve(); guardarLocal(p); cerrar(); global.OperatorServices.renderServices(); }
-  async function guardar() {
-    const p = normalizar(borrador), uid = usuario();
+  async function guardar(cual) {
+    const p = normalizar(cual || borrador), uid = usuario();
     if (!p || !uid) return avisar('No se pudo identificar tu usuario', 'error');
     aplicar(p);
     const { error } = await _db.from('user_view_preferences').upsert({ user_id: uid, view_key: CLAVE, preferences: p, updated_at: new Date().toISOString() }, { onConflict: 'user_id,view_key' });
     if (error) return avisar('La vista quedó guardada en esta computadora, pero no en tu usuario', 'warning');
-    avisar('Vista guardada', 'success');
+    if (!cual) avisar('Vista guardada', 'success');
   }
   async function restaurar() {
     const uid = usuario();
@@ -91,7 +91,7 @@
       const detalle = datos.length > 1 ? `<div class="svc-datos">${datos.map(d => interruptor('dato', d, DATOS[d][0], v[d])).join('')}</div>` : `<small>${n ? 'Visible' : 'Oculta'}</small>`;
       return `<div class="os-view-row" data-drag-key="${k}">${agarre}<div><b>${nombre}</b>${detalle}</div>${datos.length > 1 ? '<i></i>' : interruptor('dato', datos[0], nombre, n, true)}<span>${flecha(k, nombre, -1, i === 0)}${flecha(k, nombre, 1, i === claves.length - 1)}</span></div>`;
     };
-    return `<section class="os-density-settings"><div><b>Vista</b><small>${amplia ? 'Amplia: una columna por dato. La tabla se desplaza de costado.' : 'Compacta: los datos que se leen juntos comparten columna y entra todo en la pantalla.'}</small></div><div class="ax-seg" role="radiogroup" aria-label="Vista">${[['compact', 'Compacta'], ['wide', 'Amplia']].map(([k, l]) => `<button type="button" role="radio" data-svc-vista="${k}" aria-checked="${borrador.density === k}" class="${borrador.density === k ? 'active is-active' : ''}">${l}</button>`).join('')}</div></section>`
+    return `<section class="os-density-settings"><div><b>Vista</b><small>${amplia ? 'Amplia: una columna por dato. La tabla se desplaza de costado.' : 'Compacta: los datos que se leen juntos comparten columna y entra todo en la pantalla.'}</small></div><div class="ax-seg" role="radiogroup" aria-label="Vista">${[['compact', 'Compacta'], ['wide', 'Amplia']].map(([k, l]) => `<button type="button" role="radio" data-svc-vista="${k}" aria-checked="${borrador.density === k}" aria-pressed="${borrador.density === k}" class="${borrador.density === k ? 'active is-active' : ''}">${l}</button>`).join('')}</div></section>`
       + `<section class="os-location-settings"><div><b>Origen y destino</b><small>Qué parte de la dirección se ve.</small></div>${Object.entries(LUGAR).map(([k, l]) => interruptor('lugar', k, l, borrador.location_detail[k])).join('')}</section>${claves.map(fila).join('')}`;
   }
   function pintar(foco) {
@@ -138,7 +138,20 @@
     if (m) { rotular(rotulo); m.hidden = true; m.classList.remove('open'); }
   }
 
-  const api = { DATOS, GRUPOS, deFabrica, normalizar, columnas, config, cargar, abrir, cerrar, guardar, restaurar, abierta: () => !!borrador, usar: p => { dueno = usuario(); actual = normalizar(p) || deFabrica(); } };
+  /* «Compacta | Amplia» en la barra: cambia la vista de un toque y queda guardada. */
+  function selector(ver) {
+    const s = document.getElementById('os-densidad');
+    if (!s) return;
+    s.hidden = !ver;
+    if (!ver) return;
+    if (!s.firstElementChild) {
+      s.innerHTML = '<button type="button" data-vista="compact" title="Los datos que se leen juntos comparten columna">Compacta</button><button type="button" data-vista="wide" title="Una columna por dato">Amplia</button>';
+      s.addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b && b.dataset.vista !== config().density) guardar({ ...config(), density: b.dataset.vista }); });
+    }
+    for (const b of s.children) { const si = String(b.dataset.vista === config().density); if (b.getAttribute('aria-pressed') !== si) b.setAttribute('aria-pressed', si); }
+  }
+
+  const api = { DATOS, GRUPOS, deFabrica, normalizar, columnas, config, cargar, abrir, cerrar, guardar, restaurar, selector, abierta: () => !!borrador, usar: p => { dueno = usuario(); actual = normalizar(p) || deFabrica(); } };
   global.AuxServiciosColumnas = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

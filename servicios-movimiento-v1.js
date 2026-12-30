@@ -57,23 +57,24 @@
     const arriba = alto && (cuerpo.closest('.os-table-wrap').__scroll || {}).top || 0, desde = Math.floor(arriba / (alto || 64)), hasta = desde + Math.ceil(global.innerHeight / 64) + 1;
     const lugar = new Map(ahora.filas.map((f, i) => [f.id, i])), aLaVista = id => { const i = lugar.get(id); return i >= desde - MAX_SALTO && i <= hasta + MAX_SALTO; };
     for (const p of pasos) {
-      if (p.que === 'aparecer') ahora.filas.slice(desde, hasta).forEach((f, i) => animar(() => de(f.id), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: Math.min(i, 14) * 22, easing: ENTRA }));
-      else if (p.que === 'columnas') ahora.filas.slice(desde, hasta).forEach(f => [...f.tr.cells].forEach((_, c) => animar(() => { const tr = de(f.id); return tr && tr.cells[c] && tr.cells[c].firstElementChild; }, [{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: c * 24, easing: ENTRA })));
+      if (p.que === 'aparecer') ahora.filas.slice(desde, hasta).forEach((f, i) => animar(() => de(f.id), [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: Math.min(i, 14) * 38, easing: ENTRA }));
+      else if (p.que === 'columnas') ahora.filas.slice(desde, hasta).forEach(f => [...f.tr.cells].forEach((_, c) => animar(() => { const tr = de(f.id); return tr && tr.cells[c] && tr.cells[c].firstElementChild; }, [{ opacity: 0, transform: 'translateX(36px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: c * 34, easing: ENTRA })));
       else if (!aLaVista(p.id)) continue;
-      else if (p.que === 'mueve') { if (alto) animar(() => de(p.id), [{ transform: `translateY(${p.salto * alto}px)` }, { transform: 'none' }], { duration: 420, easing: ENTRA }); }
+      else if (p.que === 'mueve') { if (alto) animar(() => de(p.id), [{ transform: `translateY(${p.salto * alto}px)` }, { transform: 'none' }], { duration: 620, easing: ENTRA }); }
       else if (p.que === 'entra') {
-        animar(() => de(p.id), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ENTRA });
+        animar(() => de(p.id), [{ opacity: 0, transform: 'translateY(-48px)' }, { opacity: 1, transform: 'none' }], { duration: 620, easing: ENTRA });
         // La marca ámbar se va apagando: alcanza para ubicar lo nuevo si se estaba mirando otra cosa.
-        animar(() => de(p.id), [{ backgroundColor: 'color-mix(in srgb, var(--ax-accent) 22%, transparent)', offset: 0 }], { duration: 2200, easing: 'ease-out' });
-      } else if (p.que === 'estado') animar(() => { const tr = de(p.id); return tr && tr.querySelector('td.col-status .os-status'); }, [{ transform: 'scale(.86)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: RESORTE });
-      else if (p.que === 'demora') animar(() => { const tr = de(p.id); return tr && tr.querySelector('.sv-vence b'); }, [{ transform: 'translateY(9px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: RESORTE });
+        animar(() => de(p.id), [{ backgroundColor: 'color-mix(in srgb, var(--ax-accent) 34%, transparent)', offset: 0 }], { duration: 3600, easing: 'ease-in' });
+      } else if (p.que === 'estado') animar(() => { const tr = de(p.id); return tr && tr.querySelector('td.col-status .os-status'); }, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: RESORTE });
+      if (p.que === 'estado' || p.que === 'demora') animar(() => de(p.id), [{ backgroundColor: 'color-mix(in srgb, var(--ax-text) 13%, transparent)', offset: 0 }], { duration: 2000, easing: 'ease-in' });
+      if (p.que === 'demora') animar(() => { const tr = de(p.id); return tr && tr.querySelector('.sv-vence b'); }, [{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: RESORTE });
     }
   }
   /* El número de una pestaña que cambió rueda hacia arriba si subió y hacia abajo si bajó. */
   let cuentas = null;
   function contar() {
     const botones = [...document.querySelectorAll('#os-status-tabs [data-os-tab]')], n = new Map(botones.map(b => [b.dataset.osTab, Number((b.querySelector('b') || {}).textContent)]));
-    if (cuentas && !quieto.matches) botones.forEach(b => { const a = cuentas.get(b.dataset.osTab), x = n.get(b.dataset.osTab), el = b.querySelector('b'); if (a !== undefined && a !== x && el && el.animate) el.animate([{ transform: `translateY(${x > a ? 9 : -9}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: ENTRA }); });
+    if (cuentas && !quieto.matches) botones.forEach(b => { const a = cuentas.get(b.dataset.osTab), x = n.get(b.dataset.osTab), el = b.querySelector('b'); if (a !== undefined && a !== x && el && el.animate) el.animate([{ transform: `translateY(${x > a ? 14 : -14}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, easing: ENTRA }); });
     cuentas = n;
   }
   function alDibujar(ev) {

@@ -178,6 +178,7 @@ test('personalizar: orden, datos ocultos, detalle de dirección y vista amplia m
 
 test('la vista activa y la del Historial se guardan por separado', () => {
   assert.match(read('servicios-columnas-v1.js'), /CLAVE = 'operator_services_mesa_v1'/);
+  assert.match(read('operator-services.js'), /id="os-densidad"/); assert.match(read('operator-services.js'), /AuxServiciosColumnas\?\.selector\(!h&&!!view\(\)\)/);
   for (const f of [/openPersonalizer\(\)\{if\(view\(\)&&mesaColumnas\(\)\)/, /savePersonal\(\)\{if\(mesaColumnas\(\)\?\.abierta/, /AuxServiciosColumnas\?\.cargar\(\)/, /custom\.hidden=false/]) assert.match(read('operator-services.js'), f);
 });
 

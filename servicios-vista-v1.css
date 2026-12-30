@@ -15,6 +15,14 @@
 #screen-operaciones .os-filter-chip.is-todos { border-color: transparent; color: var(--ax-text-2); text-decoration: underline; text-underline-offset: 3px; }
 #screen-operaciones .sv-orphan:focus-visible { outline: none; box-shadow: var(--ax-focus); }
 
+/* Compacta | Amplia, al lado de los remitos. En el celular la vista es siempre compacta. */
+#screen-operaciones .sv-densidad { box-sizing: border-box; flex: 0 0 auto; height: var(--ax-h); margin-left: auto; background: var(--ax-surface-2); }
+#screen-operaciones .sv-densidad button { height: 28px; font-size: var(--ax-fs-sm); transition: background var(--ax-dur) var(--ax-ease), color var(--ax-dur) var(--ax-ease); }
+#screen-operaciones .sv-densidad button:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+#screen-operaciones .sv-densidad:not([hidden]) ~ .sv-orphan { margin-left: 0; }
+#screen-operaciones .sv-densidad[hidden] { display: none; }
+@media (max-width: 720px) { #screen-operaciones .sv-densidad { display: none; } }
+
 /* Pestañas y Lista/Mapa: mismo alto que los botones, una sola superficie marcada. */
 @media (min-width: 721px) {
   #screen-operaciones .sv-tabs-line .os-status-tabs { height: var(--ax-h); padding: 3px; gap: 2px; box-sizing: border-box; }
