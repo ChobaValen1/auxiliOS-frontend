@@ -97,7 +97,7 @@ async function openFinalize(id,readOnly=false){
     ?`<div class="osl-warning"><b>Servicio con relevo sin entregar</b><span>El vehículo todavía no pasó a ${esc(rel.to_driver_name||'el segundo chofer')}. Si finalizás ahora, ${esc(rel.to_driver_name||'el segundo chofer')} no suma este servicio. Si el vehículo ya se entregó, marcalo antes en el ícono de relevo de la tabla.</span></div>`
     :rel&&!rel.delivered
     ?`<div class="osl-warning"><b>Relevo sin entrega en destino</b><span>${esc(rel.to_driver_name||'El segundo chofer')} todavía no marcó que dejó el vehículo en el destino. Si ya lo entregó, podés finalizar igual.</span></div>`:'';
-  const m=openModal(shell('¿Finalizar servicio?','Queda cerrado para Operaciones y pasa a Facturación.',resumenCierre(s)+avisoRelevo+aviso+obs+(window.AuxiliosFinishTime?.field?.()||''),'Finalizar servicio'),id);
+  const m=openModal(shell('¿Finalizar servicio?','Queda cerrado para Operaciones y pasa a Facturación.',resumenCierre(s)+avisoRelevo+aviso+obs+(window.AuxiliosFinishTime?.field?.({service:id})||''),'Finalizar servicio'),id);
   if(readOnly)markReadOnly(m);
   m.querySelector('#osl-form').addEventListener('submit',async e=>{
     e.preventDefault();if(readOnly)return;if(rejectStaleContext())return;
@@ -124,7 +124,7 @@ async function openSignedFinalize(s,readOnly=false){
   try{check=await review.quickFinalizeCheck(id)}catch(e){return O()?.openSignedRemito?.(id)}
   if(check.pending>0){notify(check.pending===1?'El remito tiene 1 diferencia para revisar antes de finalizar.':`El remito tiene ${check.pending} diferencias para revisar antes de finalizar.`,'info');/* En un particular las diferencias se resuelven en «Revisión y cierre»: su formulario no las tiene. */return isPrivateService(s)&&review.open?review.open(id):O()?.openSignedRemito?.(id)}
   const aviso='<div class="osl-warning ok"><b>Remito firmado sin diferencias</b><span>Al confirmar, se aprueba el remito y el servicio pasa a Facturación.</span></div>';
-  const m=openModal(shell('¿Finalizar servicio?','Queda cerrado para Operaciones y pasa a Facturación.',resumenCierre(s)+aviso+(window.AuxiliosFinishTime?.field?.()||''),'Finalizar servicio'),id);
+  const m=openModal(shell('¿Finalizar servicio?','Queda cerrado para Operaciones y pasa a Facturación.',resumenCierre(s)+aviso+(window.AuxiliosFinishTime?.field?.({service:id})||''),'Finalizar servicio'),id);
   if(readOnly)markReadOnly(m);
   m.querySelector('#osl-form').addEventListener('submit',async e=>{
     e.preventDefault();if(readOnly||state.busy||rejectStaleContext())return;

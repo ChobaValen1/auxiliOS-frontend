@@ -255,3 +255,5 @@
 #os-lifecycle-modal .osl-rx-modal footer button.primary .ax-icon { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 @media (prefers-reduced-motion: reduce) { #os-lifecycle-modal .osl-rx-skeleton span { animation: none; } }
 @media (max-width: 640px) { #os-lifecycle-modal .osl-rx-crew { width: 100%; margin-left: 0; padding-top: var(--ax-sp-2); border-top: 1px solid var(--ax-border); } }
+#os-lifecycle-modal .osl-finish-time .ax-finish-ahora, #ax-finish-ask .ax-finish-ahora { height: auto; padding: 0; border: 0; background: none; color: var(--ax-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+#os-lifecycle-modal .osl-finish-time input { padding-left: var(--ax-sp-3); }

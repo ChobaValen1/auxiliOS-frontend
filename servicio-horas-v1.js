@@ -55,14 +55,14 @@
     for (const id of ['osv4-arrival', 'osv4-finish']) { const i = document.getElementById(id); if (i) { i.disabled = false; i.title = ''; } }
     for (const id of ['osv4-arrival-nota', 'osv4-finish-nota', 'osv4-delay-nota']) document.getElementById(id)?.remove();
   }
-  /* La fila de la lista tiene las horas; si el servicio se abrió desde otra pantalla, se leen una vez. */
+  /* La fila de la lista tiene las horas; si el servicio se abrió desde Facturación, se leen una vez. */
   function fila(w) {
     const s = O()?.service?.(w.serviceId);
     if (s) return s;
     if (!w.horasPedidas && typeof _db !== 'undefined') {
       w.horasPedidas = true;
-      Promise.resolve(_db.from('operator_services').select('status,arrived_at,completed_at').eq('service_id', w.serviceId).maybeSingle())
-        .then(r => { if (r?.data) { w.horasLeidas = r.data; if (O()?.S?.wizard === w) sync(w); } }).catch(() => {});
+      Promise.resolve(_db.rpc('get_operator_billing_export_rows_v1', { p_service_ids: [w.serviceId] }))
+        .then(r => { const x = r?.data?.rows?.[0]; if (x) { w.horasLeidas = { status: w.serviceStatus, arrived_at: x.arrived_at, completed_at: x.completed_at }; if (O()?.S?.wizard === w) sync(w); } }).catch(() => {});
     }
     return w.horasLeidas || null;
   }

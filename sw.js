@@ -1,8 +1,8 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v821-servicios';
+const CACHE_NAME='auxilios-v822-servicios';
 // Tiene que ser igual a AUXILIOS_BUILD_ID (config.js): es la versión con la que la app pide sus archivos.
-const BUILD_ID='servicios-v821-20261230';
+const BUILD_ID='servicios-v822-20261230';
 const REVISAR_CADA_MS=10*60*1000;
 const conVersion=ruta=>/\.(js|css)$/.test(ruta)?ruta+'?v='+BUILD_ID:ruta;
 const PRECACHE_ASSETS=[
