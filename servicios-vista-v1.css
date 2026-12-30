@@ -20,7 +20,10 @@
   #screen-operaciones .sv-tabs-line .os-status-tabs { height: var(--ax-h); padding: 3px; gap: 2px; box-sizing: border-box; }
   #screen-operaciones .sv-tabs-line .os-status-tabs button { height: 28px; min-height: 0; }
   #screen-operaciones .sv-tabs-line .os-status-tabs button.active { box-shadow: none; }
-  #screen-operaciones .sv-tabs-line .ax-motion-tab-ink { opacity: 0 !important; } /* la pestaña activa ya se pinta sola */
+  /* La marca de la pestaña activa se desliza de una a otra (la mueve ui/motion). */
+  #screen-operaciones .sv-tabs-line .ax-motion-tab-ink { box-sizing: border-box; border-radius: 6px; }
+  :root[data-theme="light"] #screen-operaciones .sv-tabs-line .ax-motion-tab-ink { border-color: var(--ax-text); background: var(--ax-text); }
+  body.ax-motion #screen-operaciones .sv-tabs-line .os-status-tabs:has(> .ax-motion-tab-ink:not([hidden])) button.active { background: transparent; transition: color var(--ax-dur) var(--ax-ease); }
   #screen-operaciones:not(.os-map-mode) .osm-view-switch { height: var(--ax-h); padding: 3px; gap: 2px; box-sizing: border-box; border-color: var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; }
   #screen-operaciones:not(.os-map-mode) .osm-view-switch button { height: 28px; min-height: 0; border-radius: 6px; box-shadow: none; }
   #screen-operaciones:not(.os-map-mode) .os-actions { align-self: center; height: var(--ax-h); padding-left: 0; border-left: 0; }
@@ -113,7 +116,7 @@
 
 @media (min-width: 721px) {
   #screen-operaciones .sv-table { table-layout: fixed; }
-  #screen-operaciones .os-table-wrap:has(> .sv-table) { overflow-x: hidden; }
+  #screen-operaciones .os-table-wrap:has(> .sv-table:not(.is-amplia)) { overflow-x: hidden; }
   #screen-operaciones .sv-table th { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 44px; padding: 0 8px; border-bottom: 1px solid var(--ax-border-strong); background: var(--ax-surface); color: var(--ax-text-3); font: var(--ax-fw-semibold) var(--ax-fs-xs) var(--ax-font); text-align: left; white-space: nowrap; }
   #screen-operaciones .sv-table th.col-code { width: 10.5%; }
   #screen-operaciones .sv-table th.col-when { width: 5.5%; }
@@ -142,6 +145,38 @@
   #screen-operaciones .sv-table tr.is-grave > td:first-child { box-shadow: inset 3px 0 var(--ax-late-deep); }
   #screen-operaciones .sv-table tr.is-danger > td:first-child { box-shadow: inset 3px 0 var(--ax-late); }
 }
+
+/* Amplia: una columna por dato, con desplazamiento de costado. El código y las acciones quedan siempre a la vista. */
+@media (min-width: 721px) {
+  #screen-operaciones .sv-table.is-amplia th { width: 130px; }
+  #screen-operaciones .sv-table.is-amplia th.de-code { width: 158px; }
+  #screen-operaciones .sv-table.is-amplia th:is(.de-datetime, .de-km) { width: 88px; }
+  #screen-operaciones .sv-table.is-amplia th:is(.de-client, .de-vehicle, .de-driver) { width: 156px; }
+  #screen-operaciones .sv-table.is-amplia th:is(.de-origin, .de-destination) { width: 220px; }
+  #screen-operaciones .sv-table.is-amplia th.de-status { width: 184px; }
+  #screen-operaciones .sv-table.is-amplia th.de-actions { width: 84px; }
+  #screen-operaciones .sv-table.is-amplia td { height: 56px; }
+  #screen-operaciones .sv-table.is-amplia :is(td, th):is(:first-child, .de-actions) { position: sticky; z-index: 2; background: var(--ax-surface-2); }
+  #screen-operaciones .sv-table.is-amplia th:is(:first-child, .de-actions) { z-index: 4; background: var(--ax-surface); }
+  #screen-operaciones .sv-table.is-amplia :is(td, th):first-child { left: 0; }
+  #screen-operaciones .sv-table.is-amplia :is(td, th).de-actions { right: 0; border-left: 1px solid var(--ax-border); }
+  #screen-operaciones .sv-table.is-amplia tr.is-cargar > td:is(:first-child, .de-actions) { background: color-mix(in srgb, var(--ax-accent) 5%, var(--ax-surface-2)); }
+  #screen-operaciones .sv-table.is-amplia tbody tr:is(:hover, .os-row-selected) > td:is(:first-child, .de-actions) { background: var(--ax-surface-3); }
+  #screen-operaciones .is-scrolled > .sv-table.is-amplia :is(td, th):first-child { border-right: 1px solid var(--ax-border-strong); }
+}
+#screen-operaciones .sv-celda:not(.sv-ruta) > .sv-km { padding-left: 0; line-height: 20px; }
+/* Un dato solo en su columna va con el color principal. */
+#screen-operaciones .sv-table td:not(.col-due, .col-pay) .sv-celda > .sv-l.is-2:only-child:not(.is-revisar-dato) { color: var(--ax-text); }
+
+/* «Cargando»: el pedido se está guardando solo. Un brillo recorre la pastilla mientras dura. */
+#screen-operaciones .sv-table .os-status.is-tomado { position: relative; overflow: hidden; }
+#screen-operaciones .sv-table .os-status.is-tomado::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 25%, color-mix(in srgb, var(--ax-info) 34%, transparent) 50%, transparent 75%); transform: translateX(-100%); animation: sv-brillo 1.4s linear infinite; }
+@keyframes sv-brillo { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { #screen-operaciones .sv-table .os-status.is-tomado::after { animation: none; content: none; } }
+
+/* «Personalizar columnas»: los datos que comparten columna se prenden y apagan ahí mismo. */
+#os-view-settings .svc-datos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 6px; }
+#os-view-settings .svc-datos .ax-switch { color: var(--ax-text-2); font-size: var(--ax-fs-sm); }
 
 /* Pantallas de 1280 a 1400: once columnas entran con menos aire y el número un punto más chico. */
 @media (min-width: 721px) and (max-width: 1400px) {

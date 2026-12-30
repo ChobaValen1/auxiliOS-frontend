@@ -12,10 +12,10 @@ function mesa(rol = 'operador') {
     localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} }, matchMedia: () => ({ matches: false, addEventListener() {} }), MutationObserver: class { observe() {} }, PERFIL_USUARIO: { roles: { name: rol } }, asignarServicioRapido() {}, telefonoWhatsApp: t => '549' + String(t).replace(/\D/g, ''),
     document: { addEventListener() {}, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: null, head: null, readyState: 'loading', createElement: nada, documentElement: nada() } };
   w.window = w; vm.createContext(w);
-  for (const f of ['servicios-texto-v1.js', 'ui/table-sort-v1.js', 'operator-intake-match-v1.js', 'operator-services.js', 'direcciones-v1.js', 'pedidos-entrantes-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) vm.runInContext(read(f), w, { filename: f });
+  for (const f of ['servicios-texto-v1.js', 'ui/table-sort-v1.js', 'operator-intake-match-v1.js', 'operator-services.js', 'direcciones-v1.js', 'pedidos-entrantes-v1.js', 'servicios-columnas-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) vm.runInContext(read(f), w, { filename: f });
   w.asignarServicioRapido = () => {};
   w.OperatorServices.S.drivers = [{ user_id: 'd', full_name: 'JOSÉ prueba' }]; w.OperatorServices.S.trucks = [{ truck_id: 't', numero_interno: '12' }];
-  return { w, O: w.OperatorServices, V: w.AuxServiciosVista, P: w.AuxPedidosEntrantes, D: w.AuxServiciosDetalle, R: w.AuxRemitosSinServicio, T: w.AuxTexto.toTitleCase };
+  return { w, O: w.OperatorServices, V: w.AuxServiciosVista, P: w.AuxPedidosEntrantes, K: w.AuxServiciosColumnas, D: w.AuxServiciosDetalle, R: w.AuxRemitosSinServicio, T: w.AuxTexto.toTitleCase };
 }
 const hace = min => new Date(Date.now() - min * 60000).toISOString();
 const con = { assigned_driver_id: 'd', assigned_truck_id: 't' };
@@ -118,7 +118,7 @@ test('la tabla entra sin desplazarse y la mesa se carga con sus módulos', () =>
   assert.match(css, /#screen-operaciones \.sv-table \{ table-layout: fixed; \}/);
   const anchos = [...css.matchAll(/\.sv-table th\.col-\w+ \{ width: ([\d.]+)%; \}/g)].map(m => Number(m[1])); assert.equal(anchos.length, 11); assert.equal(anchos.reduce((a, b) => a + b), 100);
   assert.deepEqual([...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/#[0-9a-f]{3,8}\b(?![\w-])/gi)].map(m => m[0]), [], 'sólo tokens de color');
-  for (const f of ['servicios-texto-v1.js', 'servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js', 'servicios-vista-v1.css']) { assert.ok(cfg.includes('/' + f), f); assert.ok(sw.includes('/' + f), f); }
+  for (const f of ['servicios-texto-v1.js', 'servicios-columnas-v1.js', 'servicios-vista-v1.js', 'servicios-movimiento-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js', 'servicios-vista-v1.css']) { assert.ok(cfg.includes('/' + f), f); assert.ok(sw.includes('/' + f), f); }
   assert.doesNotMatch(read('operator-services.js'), /os-driver-intakes|Servicios creados por el chofer/);
   const sprite = new Set([...read('ui/icons.svg').matchAll(/<symbol id="([a-z0-9-]+)"/g)].map(m => m[1]));
   for (const f of ['servicios-vista-v1.js', 'servicios-detalle-v1.js', 'servicios-remitos-v1.js']) for (const m of read(f).matchAll(/\bico\('([a-z0-9-]+)'/g)) assert.ok(sprite.has(m[1]), `${f}: ${m[1]}`);
@@ -155,4 +155,37 @@ test('dentro de cada grupo va primero lo que vence antes', () => {
   assert.ok(s({ scheduled_for: hace(10), granted_delay_minutes: 30 }) < s({ scheduled_for: hace(40), granted_delay_minutes: 120 }));
   const l = V.mezclar([S('b', { scheduled_for: hace(0), granted_delay_minutes: 60 }), S('sin')], [pedido('c', 5, { prometida: hace(-90) }), pedido('a', 5, { prometida: hace(-20) })], false, 'asc').map(x => (x.pedido || x.servicio)[x.pedido ? 'order_id' : 'service_id']);
   assert.deepEqual(JSON.parse(JSON.stringify(l)), ['a', 'b', 'c', 'sin']);
+});
+
+test('personalizar: orden, datos ocultos, detalle de dirección y vista amplia mandan sobre la tabla', () => {
+  const { V, K, P } = mesa(); P.E.ahora = Date.now();
+  const usar = (o = {}) => { const d = K.deFabrica(); K.usar({ ...d, ...o, column_visibility: { ...d.column_visibility, ...o.ve }, location_detail: { ...d.location_detail, ...o.dir } }); };
+  const s = S('77', { status: 'assigned', ...con, company_name: 'SOS', billing_base_name: 'LA PLATA', customer_name: 'ANA prueba', vehicle_plate: 'AB123CD', vehicle_make_model: 'FIAT UNO', concept_name: 'Liviano', origin: 'x', origin_address: 'Calle 1 20', origin_city: 'Gonnet', origin_province: 'Buenos Aires', destination: 'y', destination_address: 'Calle 2 30', destination_city: 'Berisso', estimated_distance_km: 12, granted_delay_minutes: 60 });
+  const titulos = () => texto(V.encabezado(null)).trim(), celdas = h => (h.match(/<td /g) || []).length;
+  assert.equal(titulos(), 'Código Fecha Cliente Vehículo Recorrido Prestadora Chofer y móvil Demora restante Estado Por cobrar Acciones'); assert.equal(V.claseTabla(), 'sv-table');
+  usar({ column_order: ['status', 'code'], ve: { km: false, base: false, driver: false, amount_due: false, type: false } });
+  assert.match(titulos(), /^Estado Código Fecha/); assert.match(titulos(), / Móvil /); assert.doesNotMatch(titulos(), /Por cobrar|Chofer/);
+  for (const h of [V.filaServicio(s), V.filaPedido(pedido('9', 5, { cliente: 'EVA prueba' }))]) assert.equal(celdas(h), 10);
+  const t = texto(V.filaServicio(s)); assert.match(t, /Móvil 12/); assert.doesNotMatch(t, /12 km|La Plata|José|Liviano/);
+  usar({ dir: { address: false, province: true } }); assert.match(texto(V.filaServicio(s)), /Gonnet, Buenos Aires/); assert.doesNotMatch(texto(V.filaServicio(s)), /Calle 1 20/);
+  usar({ density: 'wide' }); assert.equal(V.claseTabla(), 'sv-table is-amplia'); assert.equal(celdas(V.filaServicio(s)), 16); assert.equal(celdas(V.filaPedido(pedido('9', 5))), 16);
+  assert.match(titulos(), /Vehículo Tipo de servicio Origen Destino Km Prestadora Base Chofer Móvil Demora restante/); assert.match(texto(V.filaServicio(s)), /Calle 1 20 Gonnet Calle 2 30 Berisso 12 km SOS La Plata José Prueba Móvil 12/);
+  usar({ ve: Object.fromEntries(Object.keys(K.DATOS).map(k => [k, false])) }); assert.equal(titulos(), 'Código', 'nunca queda vacía');
+  // Lo guardado por otra versión no rompe: lo desconocido se descarta y lo nuevo aparece.
+  const n = K.normalizar({ column_order: ['km', 'viejo', 'km'], column_visibility: { km: 'x' } }); assert.equal(n.column_order[0], 'km'); assert.equal(n.column_order.length, 16); assert.equal(n.column_visibility.km, true); assert.equal(K.normalizar({}), null);
+  const css = read('servicios-vista-v1.css'); for (const m of css.matchAll(/\.de-([a-z_]+)/g)) assert.ok(m[1] in K.DATOS, m[1]);
+});
+
+test('la vista activa y la del Historial se guardan por separado', () => {
+  assert.match(read('servicios-columnas-v1.js'), /CLAVE = 'operator_services_mesa_v1'/);
+  for (const f of [/openPersonalizer\(\)\{if\(view\(\)&&mesaColumnas\(\)\)/, /savePersonal\(\)\{if\(mesaColumnas\(\)\?\.abierta/, /AuxServiciosColumnas\?\.cargar\(\)/, /custom\.hidden=false/]) assert.match(read('operator-services.js'), f);
+});
+
+test('movimiento: sólo se anima lo que cambió', () => {
+  const { plan } = require('../servicios-movimiento-v1.js'), f = (id, estado = 'Asignado', nivel = '') => ({ id, estado, nivel }), d = (filas, contexto = 'a', vista = 'v') => ({ filas, contexto, vista });
+  const a = d([f('1'), f('2'), f('3')]), que = (x, y) => plan(x, y).map(p => p.que + (p.id || '') + (p.salto || '')).join();
+  assert.equal(que(a, d([f('1'), f('2'), f('3')])), ''); assert.equal(que(null, a), 'aparecer'); assert.equal(que(a, { ...a, contexto: 'b' }), 'aparecer'); assert.equal(que(a, { ...a, vista: 'w' }), 'columnas');
+  assert.equal(que(a, d([f('4'), f('1'), f('2'), f('3')])), 'entra4,mueve1-1,mueve2-1,mueve3-1'); assert.equal(que(a, d([f('1', 'Arribado'), f('2', 'Asignado', 'danger'), f('3')])), 'estado1,demora2');
+  assert.equal(que(a, d([f('2'), f('3')])), 'mueve21,mueve31'); assert.equal(que(a, d([])), '');
+  assert.match(read('servicios-movimiento-v1.js'), /prefers-reduced-motion/); assert.doesNotMatch(read('servicios-movimiento-v1.js'), /getBoundingClientRect|offset(Top|Height|Width)|clientHeight/);
 });

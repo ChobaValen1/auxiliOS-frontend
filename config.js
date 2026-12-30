@@ -86,7 +86,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'servicios-v807-20261229';
+window.AUXILIOS_BUILD_ID = 'servicios-v808-20261230';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -188,7 +188,9 @@ async function loadCriticalAuxiliosModules() {
     loadAuxiliosModule('auxilios-intake-match-v1', '/operator-intake-match-v1.js'),
     // Mesa de Servicios activos: pestañas, tabla de seis columnas y paneles laterales.
     loadAuxiliosModule('auxilios-servicios-texto-v1', '/servicios-texto-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-columnas-v1', '/servicios-columnas-v1.js'),
     loadAuxiliosModule('auxilios-servicios-vista-v1', '/servicios-vista-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-movimiento-v1', '/servicios-movimiento-v1.js'),
     loadAuxiliosModule('auxilios-servicios-detalle-v1', '/servicios-detalle-v1.js'),
     loadAuxiliosModule('auxilios-servicios-remitos-v1', '/servicios-remitos-v1.js'),
     // Orden de tablas al tocar el título: lo usan Servicios, Historial y Facturación.
