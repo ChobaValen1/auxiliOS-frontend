@@ -136,7 +136,7 @@
   const sinTraslado = sola => { const h = '<span class="sv-l is-2" title="Se repara donde está el vehículo: no hay traslado">Sin traslado</span>'; return sola ? `<div class="sv-celda">${h}</div>` : h; };
   /* La prestadora y, debajo, la base. En ámbar si la base falta validar. */
   function celdaPrestadora({ ve }, empresa, base, duda) {
-    return `<div class="sv-celda">${ve.provider ? `<b class="sv-l${empresa ? '' : ' sv-nada'}" title="${esc(empresa || 'Sin prestadora')}">${esc(empresa || 'Sin prestadora')}</b>` : ''}${ve.base && (base || duda || !ve.provider) ? `<span class="sv-l is-2${duda ? ' is-revisar-dato' : ''}" title="${esc(duda ? (base ? `Base ${base}, sugerida: confirmala` : 'Falta la base') : 'Base ' + base)}">${esc(base || 'Sin base')}</span>` : ''}</div>`;
+    return `<div class="sv-celda">${ve.provider ? `<b class="sv-l${empresa ? '' : ' sv-nada'}" title="${esc(empresa || 'Sin prestadora')}">${esc(empresa || 'Sin prestadora')}</b>` : ''}${ve.base && !ve.provider && !base && !duda ? '<span class="sv-nada">—</span>' : ''}${ve.base && (base || duda) ? `<span class="sv-l is-2${duda ? ' is-revisar-dato' : ''}" title="${esc(duda ? (base ? `Base ${base}, sugerida: confirmala` : 'Falta la base') : 'Base ' + base)}">${esc(base || 'Sin base')}</span>` : ''}</div>`;
   }
   const momento = v => (O().fmtDay(v) === O().fmtDay(new Date().toISOString()) ? O().fmtTime(v) : `${O().fmtDay(v).slice(0, 5)} ${O().fmtTime(v)}`);
   /* La fecha arriba y la hora abajo. */
@@ -186,11 +186,13 @@
     if (cola && !cola.started) return { tono: meta.tone, texto: meta.label, pie: tiempo('info', 'list-checks', `En cola, ${cola.pos}.º${cola.next ? ' y sigue' : ''}`) };
     return { tono: meta.tone, texto: meta.label, pie: '' };
   }
+  // En la vista amplia, lo que ya dice la columna Chofer no se repite en Móvil.
+  const yaEnChofer = ve => !ve.driver && K().config().column_visibility.driver;
   function asignacion({ ve }, s) {
     const o = O();
     if (tercerizado(s)) return `<div class="sv-celda">${!ve.driver ? '' : s.outsourced_provider_name ? `<b class="sv-l" title="${esc(s.outsourced_provider_name)}">${esc(titulo(s.outsourced_provider_name))}</b>` : `<b class="sv-nada">${s._outsourcedNameUnavailable ? 'Nombre no disponible' : 'Sin elegir'}</b>`}${ve.mobile ? '<span class="sv-l is-2">Tercerizado</span>' : ''}</div>`;
     const d = o.crewValue(s, 'driver'), m = o.crewValue(s, 'mobile'), movil = m.missing || /^m[oó]vil\b/i.test(m.label) ? m.label : 'Móvil ' + m.label;
-    if (d.missing && m.missing) return `<div class="sv-celda">${puedeAsignar(s) ? `<button type="button" class="sv-asignar" data-sv="asignar" aria-label="Asignar chofer y móvil al servicio ${esc(numero(s))}">${ico('plus')}Asignar</button>` : '<span class="sv-l sv-nada">Sin asignar</span>'}</div>`;
+    if (d.missing && m.missing) return `<div class="sv-celda">${puedeAsignar(s) && !yaEnChofer(ve) ? `<button type="button" class="sv-asignar" data-sv="asignar" aria-label="Asignar chofer y móvil al servicio ${esc(numero(s))}">${ico('plus')}Asignar</button>` : '<span class="sv-l sv-nada">Sin asignar</span>'}</div>`;
     return `<div class="sv-celda">${ve.driver ? `<b class="sv-l${d.missing ? ' sv-nada' : ''}" title="${esc(d.label)}">${esc(d.missing ? d.label : titulo(d.label))}</b>` : ''}${ve.mobile ? `<span class="sv-l is-2" title="${esc(movil)}"><span${m.missing ? ' class="is-falta"' : ''}>${esc(movil)}</span></span>` : ''}</div>`;
   }
   const numero = s => String(s.service_order_number || s.service_number || '—');
@@ -244,7 +246,7 @@
   function equipoPedido({ ve }, p, dicho) {
     const A = P(), o = O(), d = p.data || {}, donde = A.nombrePortal(p.portal), ocupado = !!d.movil_asignado && A.enPortal(d) !== 'libre';
     const t = ocupado && A.movilNuestro(p.portal, d.movil_asignado, o.S.trucks), chofer = t && t.active_driver_id && o.driver(t.active_driver_id);
-    if (!t) return `<div class="sv-celda"><span class="sv-l sv-nada">Sin asignar</span>${ocupado && !dicho ? linea(`Asignado en ${donde}`, 'is-2', `En ${donde} ya figura asignado. Falta elegir chofer y móvil en AuxiliOS.`) : ''}</div>`;
+    if (!t) return `<div class="sv-celda"><span class="sv-l sv-nada">Sin asignar</span>${ocupado && !dicho && !yaEnChofer(ve) ? linea(`Asignado en ${donde}`, 'is-2', `En ${donde} ya figura asignado. Falta elegir chofer y móvil en AuxiliOS.`) : ''}</div>`;
     const movil = 'Móvil ' + A.cifras(t.numero_interno), nota = `${movil} según ${donde}. Se confirma al cargar el pedido.`;
     if (!ve.driver || !ve.mobile) { const uno = ve.driver ? chofer && titulo(chofer.full_name) : movil; return `<div class="sv-celda">${uno ? `<b class="sv-l" title="${esc(nota)}">${esc(uno)}</b>${linea(`Según ${donde}`, 'is-2', nota)}` : '<span class="sv-l sv-nada">Sin chofer</span>'}</div>`; }
     return `<div class="sv-celda">${chofer ? `<b class="sv-l" title="${esc(nota)}">${esc(titulo(chofer.full_name))}</b>${linea(`${movil}, según ${donde}`, 'is-2', nota)}` : `<b class="sv-l" title="${esc(nota)}">${esc(movil)}</b>${linea(`Según ${donde}`, 'is-2', nota)}`}</div>`;

@@ -64,7 +64,7 @@
       else if (p.que === 'entra') {
         animar(() => de(p.id), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: ENTRA });
         // La marca ámbar se va apagando: alcanza para ubicar lo nuevo si se estaba mirando otra cosa.
-        animar(() => de(p.id), [{ backgroundColor: 'color-mix(in srgb, var(--ax-accent) 22%, transparent)' }], { duration: 2200, easing: 'ease-out' });
+        animar(() => de(p.id), [{ backgroundColor: 'color-mix(in srgb, var(--ax-accent) 22%, transparent)', offset: 0 }], { duration: 2200, easing: 'ease-out' });
       } else if (p.que === 'estado') animar(() => { const tr = de(p.id); return tr && tr.querySelector('td.col-status .os-status'); }, [{ transform: 'scale(.86)', opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: RESORTE });
       else if (p.que === 'demora') animar(() => { const tr = de(p.id); return tr && tr.querySelector('.sv-vence b'); }, [{ transform: 'translateY(9px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: RESORTE });
     }
