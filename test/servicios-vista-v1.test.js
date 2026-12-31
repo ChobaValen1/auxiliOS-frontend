@@ -67,13 +67,21 @@ test('orden por defecto: entrante vencido, sin asignar, atrasado, resto', () => 
 });
 
 test('la fila tiene once celdas y no muestra teléfono, documento, diagnóstico ni importes en cero', () => {
-  const { V } = mesa();
+  const { V, O } = mesa(); O.role = () => 'administracion';
   const h = V.filaServicio(S('4463673-1', { vehicle_plate: 'ab123cd', vehicle_make_model: 'peugeot PARTNER', customer_name: 'ANA prueba', company_name: 'SOS', customer_phone: '1155550100', customer_document: '20111111113', diagnosis: 'No arranca', customer_amount_due: 0, planned_total: 0 })), t = texto(h);
   assert.equal((h.match(/<td /g) || []).length, 11); assert.match(t, /4463673-1 \d\d\/\d\d \d\d:\d\d Ana Prueba AB123CD Peugeot Partner Sin tipo /); assert.doesNotMatch(t, /1155550100|20111111113|No arranca|\$|Planificado/);
   assert.match(h, /class="sv-asignar" data-sv="asignar"/); assert.match(t, /Sin asignar/); assert.equal((h.match(/os-more/g) || []).length, 1); assert.doesNotMatch(h, /sv-accion/);
   const r = V.filaServicio(S('5', { ...remito, customer_amount_due: 18500, remito_toll_count: 2 }));
   assert.match(V.primeroDelMenu(S('5', remito)), /data-sv-menu="remito"/); assert.equal(V.primeroDelMenu(S('4')), ''); assert.match(r, /<button[^>]*data-sv="remito"[^>]*>.*Remito firmado/); assert.doesNotMatch(r + h, /os-remito-ico/); assert.match(texto(r), /\$ ?18\.500 2 peajes/); assert.match(texto(r), /José Prueba Móvil 12/); assert.doesNotMatch(r, /sv-asignar/);
   assert.match(texto(V.filaServicio(S('6', { status: 'assigned', ...con, estimated_arrival_at: hace(35) }))), / -35 min/);
+});
+
+test('para el operador «Remito firmado» es sólo un aviso; Administración lo abre', () => {
+  const { V, O } = mesa(), s = S('5', remito);
+  O.role = () => 'operador';
+  const h = V.filaServicio(s); assert.match(h, /<small class="os-alert-time is-warn"[^>]*Finalizar[^>]*>.*Remito firmado/); assert.doesNotMatch(h, /data-sv="remito"/); assert.equal(V.primeroDelMenu(s), '');
+  O.role = () => 'administracion';
+  assert.match(V.filaServicio(s), /<button[^>]*data-sv="remito"/); assert.match(V.primeroDelMenu(s), /Ver remito/);
 });
 
 test('cada dato en su columna: código solo, fecha y hora, prestadora y base, chofer y móvil, demora', () => {

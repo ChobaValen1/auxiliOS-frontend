@@ -171,6 +171,8 @@
   const tiempo = (nivel, icono, texto, title) => (texto ? `<small class="os-alert-time is-${nivel}" title="${esc(title || texto)}">${ico(icono)}<span>${esc(texto)}</span></small>` : '');
   const fila = (atributo, clases, celdas) => `<tr ${atributo} class="${clases.filter(Boolean).join(' ')}" tabindex="0">${columnas().map(c => `<td class="${c.clase}" data-label="${c.label}">${celdas[c.k](c)}</td>`).join('')}</tr>`;
 
+  /* El remito completo (cliente, encuesta, fotos y firma) no lo abre el operador desde la tabla: finaliza desde Estado. */
+  const abreRemito = () => O().role?.() !== 'operador';
   function estadoDe(s) {
     const o = O(), activado = o.isDriverActivated(s) && !['completed', 'cancelled'].includes(s.status);
     if (activado) return { tono: 'amber', texto: 'Activado', pie: tiempo('warn', 'triangle-alert', 'Falta decidir el cierre', s.cancellation_reason_detail || s.cancellation_reason || '') };
@@ -181,8 +183,8 @@
     const meta = o.statusMeta[clave(s)] || o.statusMeta.pending;
     if (porRevisar(s)) {
       const texto = o.pendingRemitoReview(s) && s.document_status !== 'observed' ? 'Remito firmado' : 'Documento observado', ayuda = texto === 'Remito firmado' ? 'El chofer ya hizo firmar el remito. Tocá para verlo y controlar los cargos antes de finalizar' : 'Documento observado: abrir el remito firmado';
-      // Con remito firmado, el aviso es el botón que lo abre.
-      return { tono: meta.tone, texto: meta.label, pie: o.hasSignedRemito(s) ? `<button type="button" class="os-alert-time is-warn sv-ver-remito" data-sv="remito" title="${esc(ayuda)}">${ico('file-check')}<span>${esc(texto)}</span></button>` : tiempo('warn', 'file-check', texto === 'Remito firmado' ? 'Remito para revisar' : texto) };
+      // Para Administración el aviso es el botón que abre el remito; para el operador es sólo texto.
+      return { tono: meta.tone, texto: meta.label, pie: o.hasSignedRemito(s) && !abreRemito() ? tiempo('warn', 'file-check', texto, texto === 'Remito firmado' ? 'El chofer ya hizo firmar el remito. Para cerrarlo, tocá Estado y elegí Finalizar' : 'El remito tiene una observación') : o.hasSignedRemito(s) ? `<button type="button" class="os-alert-time is-warn sv-ver-remito" data-sv="remito" title="${esc(ayuda)}">${ico('file-check')}<span>${esc(texto)}</span></button>` : tiempo('warn', 'file-check', texto === 'Remito firmado' ? 'Remito para revisar' : texto) };
     }
     const a = o.serviceAlert(s), cola = o.queueInfo(s);
     // Lo que ya dice «Vence» no se repite en Estado.
@@ -214,7 +216,7 @@
   const pendiente = s => falta(s).length > 0 && O().canManage() && !['completed', 'cancelled'].includes(s.status);
   function primeroDelMenu(s) {
     const id = esc(s.service_id), uno = (que, icono, texto, detalle) => `<button type="button" role="menuitem" class="sv-primero" data-sv-menu="${que}" data-id="${id}">${ico(icono)}<span>${texto}${detalle ? `<small>${esc(detalle)}</small>` : ''}</span></button>`;
-    const h = (pendiente(s) ? uno('completar', 'pencil', 'Completar', 'Falta validar ' + C().textoFalta(s.service_id)) : '') + (O().hasSignedRemito(s) ? uno('remito', 'file-check', 'Ver remito', '') : '');
+    const h = (pendiente(s) ? uno('completar', 'pencil', 'Completar', 'Falta validar ' + C().textoFalta(s.service_id)) : '') + (O().hasSignedRemito(s) && abreRemito() ? uno('remito', 'file-check', 'Ver remito', '') : '');
     return h && h + '<hr>';
   }
   function celdaEstado(s, e) {
