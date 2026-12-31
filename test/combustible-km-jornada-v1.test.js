@@ -12,6 +12,13 @@ test('la jornada que manda es la de la fecha del ticket',()=>{
   assert.equal(N.jornadaDe(HSF,'2026-12-01'),null);assert.equal(N.jornadaDe([],'2026-12-31'),null);
   assert.equal(N.jornadaDe([{...HSF[0],status:'voided'}],'2026-12-31'),null);
 });
+test('si la jornada siguió después de medianoche, decide el km',()=>{
+  // Carga #714: ticket del 27/12, hecho a las 00:04 en la jornada del 26, que cerró 00:25.
+  const l=[{log_id:2,log_date:'2026-12-27',km_inicio:234301,km_final:234603,status:'closed',closed_at:'2026-12-28T00:10:00Z'},{log_id:1,log_date:'2026-12-26',km_inicio:233394,km_final:234301,status:'closed',closed_at:'2026-12-27T03:25:04Z'}];
+  assert.equal(N.jornadaDe(l,'2026-12-27',234297).log_id,1);assert.equal(N.jornadaDe(l,'2026-12-27',234500).log_id,2);
+  assert.equal(N.jornadaDe(l,'2026-12-27').log_id,2);assert.equal(N.jornadaDe(l,'2026-12-27',987898).log_id,2);
+  const s=N.jornadaDe(HSF,'2026-12-30',31500);assert.equal(s.log_id,1508);assert.equal(s.cubre,false);assert.deepEqual(N.revisarKmJornada(31500,s),{},'no trabajó ese día: el camión pudo moverse');
+});
 test('el km del ticket que no es el de la jornada no pasa ni insistiendo',()=>{
   const j=N.jornadaDe(HSF,'2026-12-31');
   for(const km of [808124,1234,987898,31590,33142])assert.match(N.revisarKmJornada(km,j).error,/mismo odómetro que fotografiás/,String(km));
@@ -42,13 +49,17 @@ test('servidor: guarda la carga sin km si no es el de la jornada, y las cargas n
   await db.exec(mig('20261231140000_combustible_km_de_jornada_v1.sql'));
   await assert.rejects(db.exec(mig('20261231140000_combustible_km_de_jornada_v1.sql')),/no es la versión esperada/);await db.exec('rollback');
   await db.exec(`insert into trucks values(2,31391,null,0);
-   insert into daily_logs(log_id,truck_id,driver_id,log_date,km_inicio,km_final,status) values(1508,2,auth.uid(),'2026-12-28',30590,31391,'closed'),(1532,2,auth.uid(),'2026-12-31',31641,null,'open');`);
+   insert into daily_logs(log_id,truck_id,driver_id,log_date,km_inicio,km_final,status,closed_at) values(1500,2,auth.uid(),'2026-12-26',30124,30590,'closed','2026-12-27 03:25Z'),(1504,2,auth.uid(),'2026-12-27',30590,30700,'closed','2026-12-27 23:00Z'),(1508,2,auth.uid(),'2026-12-28',30700,31391,'closed','2026-12-29 01:00Z'),(1532,2,auth.uid(),'2026-12-31',31641,null,'open',null);`);
   let n=0;const cargar=async(fecha,km)=>{await db.query('select create_driver_fuel_record_v1($1::jsonb)',[JSON.stringify({truck_id:2,log_id:1532,fuel_date:fecha,liters:50,price_per_liter:2700,km_at_load:km,payment_method:'efectivo',created_at_device:`2026-12-31T10:00:${String(n++).padStart(2,'0')}Z`})]);return (await db.query('select km_at_load k from fuel_records order by fuel_id desc limit 1')).rows[0].k};
   assert.equal(await cargar('2026-12-31',808124),null);assert.equal(await cargar('2026-12-31',31700),31700);
   assert.equal(await cargar('2026-12-28',31391),31391);assert.equal(await cargar('2026-12-28',808425),null);
   assert.equal(await cargar('2026-12-31',31590),null);assert.equal(await cargar('2026-12-31',31591),31591);assert.equal(await cargar('2026-12-31',33141),33141);assert.equal(await cargar('2026-12-31',33142),null);
   assert.equal(await cargar('2026-12-01',5000),5000,'sin jornada con qué comparar no se descarta');
-  assert.equal(n,9);
+  const log=async(fecha,km)=>{await cargar(fecha,km);return (await db.query('select log_id l from fuel_records order by fuel_id desc limit 1')).rows[0].l};
+  assert.equal(await log('2026-12-28',31000),1508,'va a la jornada del ticket aunque el teléfono mande la abierta');
+  assert.equal(await log('2026-12-27',30580),1500,'pasó la medianoche: decide el km');assert.equal(await log('2026-12-27',30650),1504);assert.equal(await log('2026-12-27',null),1504);
+  assert.equal(await log('2026-12-30',31500),1508,'no trabajó ese día: la última anterior');assert.equal(await log('2026-12-31',31700),1532);
+  assert.equal(n,15);
   await db.exec('update fuel_records set km_at_load=987898 where fuel_id=1');
   assert.equal((await db.query('select app_private.recompute_truck_odometer_after_correction(2,null) k')).rows[0].k,31641);
 });

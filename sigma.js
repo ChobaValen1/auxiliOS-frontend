@@ -307,7 +307,7 @@ function openFuelModal() {
   selectPayBtn('cb', '');
   document.querySelectorAll('.app-btn2').forEach(el => { el.setAttribute('aria-pressed','false'); el.style.borderColor='var(--border)'; el.style.background='var(--bg)'; });
   _actualizarEstadoConexion();
-  if (!_truckActual?.truck_id) { toast('No hay un camión activo para esta jornada', 'error'); return; }
+  if (!_truckActual?.truck_id) { void _fuelAbrirSinJornada(); return; }
   const info = document.getElementById('cb-camion-info');
   if (info) info.textContent = _truckActual.plate || '—'; // sólo el dominio: la fila con la fecha queda compacta
   const fecha = document.getElementById('cb-fecha');
@@ -334,6 +334,13 @@ function openFuelModal() {
   _fuelMarcar(null);
   openModal('modal-combustible');
   _fuelBorradorAplicar(_fuelBorradorLeer()); // quedó una carga sin terminar: se retoma
+}
+// La carga no depende de tener una jornada abierta: va a la jornada de la fecha del ticket, con el último camión que manejó.
+async function _fuelAbrirSinJornada() {
+  const camion = PERFIL_USUARIO?.roles?.name === 'chofer' ? await cargarUltimoCamion().catch(() => null) : null;
+  if (!camion) { toast(navigator.onLine ? 'Todavía no tenés jornadas para asociar la carga' : 'Sin señal no podemos buscar tu camión. Probá de nuevo con señal.', 'error'); return; }
+  if (!_truckActual?.truck_id) _truckActual = camion;
+  openFuelModal();
 }
 async function openPlanModal() {
   // 1. Verificamos que ya haya un camión seleccionado en la jornada
@@ -3899,7 +3906,7 @@ function _renderCamionSinJornada() {
     <div class="card" style="text-align:center;padding:30px;color:var(--muted)">
       <div style="margin-bottom:16px">Iniciá una jornada para ver el camión activo</div>
       <button class="btn btn-primary" onclick="abrirModalNuevaJornada()">Iniciar jornada</button>
-      ${PERFIL_USUARIO?.roles?.name === 'chofer' && window.AuxHistorialCargas ? `<button type="button" class="hc-entrada" onclick="_abrirSubCamion('camion-sub-combustible')">Ver mis cargas de combustible</button>` : ''}
+      ${PERFIL_USUARIO?.roles?.name === 'chofer' && window.AuxHistorialCargas ? `<button type="button" class="hc-entrada" onclick="_abrirSubCamion('camion-sub-combustible')">Cargar combustible o ver mis cargas</button>` : ''}
     </div>`;
   _volverCamionMain();
 }
@@ -4933,6 +4940,7 @@ async function fuelRetomarBorrador() {
   goTo('camion'); // carga _truckActual
   for (let i = 0; i < 60; i++) {
     if (Number(_truckActual?.truck_id) === Number(b.truck_id)) break;
+    if (i === 12 && !_truckActual?.truck_id) { const c = await cargarUltimoCamion().catch(() => null); if (!_truckActual?.truck_id) _truckActual = c; } // sin jornada abierta
     await new Promise(r => setTimeout(r, 250));
   }
   if (Number(_truckActual?.truck_id) !== Number(b.truck_id)) return; // otra jornada u otro camión
@@ -5181,17 +5189,18 @@ async function _fuelCargarJornadas(truckId) {
   } catch (e) { /* sin señal: queda la jornada abierta que ya está en memoria */ }
 }
 // La jornada con la que se controla la carga, según la fecha del ticket.
-function _fuelJornadaRef() {
+function _fuelJornadaRef(conKm = true) {
   const deEste = (_jornadasAbiertasCache || []).filter(j => Number(j?.truck_id) === Number(_truckActual?.truck_id));
   const vistas = new Set(_fuelJornadasKm.map(j => j.log_id));
-  return window.AuxFuelNumbers.jornadaDe([..._fuelJornadasKm, ...deEste.filter(j => !vistas.has(j.log_id))], document.getElementById('cb-fecha')?.value);
+  return window.AuxFuelNumbers.jornadaDe([..._fuelJornadasKm, ...deEste.filter(j => !vistas.has(j.log_id))], document.getElementById('cb-fecha')?.value,
+    conKm ? window.AuxFuelNumbers.km(document.getElementById('cb-km')?.value) : null);
 }
 // Ticket de un día ya cerrado: el chofer no puede mirar ese tablero, vale el km final de esa jornada.
 function _fuelKmDeJornada() {
   const campo = document.getElementById('cb-km');
   if (!campo || (campo.value && campo.value !== _fuelKmAuto)) return; // lo escribió el chofer
-  const j = document.getElementById('cb-fecha')?.value ? _fuelJornadaRef() : null;
-  campo.value = _fuelKmAuto = j?.cerrada ? window.AuxFuelNumbers.miles(j.ultimo) : '';
+  const j = document.getElementById('cb-fecha')?.value ? _fuelJornadaRef(false) : null;
+  campo.value = _fuelKmAuto = j?.cerrada && j.cubre ? window.AuxFuelNumbers.miles(j.ultimo) : '';
 }
 let _fuelKmConfirmado = null;    // odómetro dudoso que el chofer ya confirmó tocando Guardar otra vez
 function _setFuelBusy(state) {
@@ -5266,7 +5275,7 @@ async function guardarCombustible() {
   if (!_fuelCreatedAtDevice) _fuelCreatedAtDevice = new Date().toISOString();
   const datos = {
     truck_id:        _truckActual.truck_id,
-    log_id:          jornadaCombustible?.log_id || null,
+    log_id:          jornadaKm?.log_id || jornadaCombustible?.log_id || null, // la de la fecha del ticket; el servidor vuelve a comprobarla
     fuel_date:       fecha,
     liters:          Math.round(litros * 1000) / 1000,
     price_per_liter: Math.round(precio * 100) / 100,
@@ -5324,7 +5333,7 @@ async function guardarCombustible() {
     await aLaCola();
     return;
   }
-  avisarGuardada('Carga registrada', `${N.texto(litros, 3)} litros guardados con el ticket.`, 'success', 2200);
+  avisarGuardada('Carga registrada', `${N.texto(litros, 3)} litros guardados${jornadaKm?.cubre && jornadaKm.fecha !== _fuelHoy() ? ' en la jornada del ' + jornadaKm.fecha.split('-').reverse().slice(0, 2).join('/') : ' con el ticket'}.`, 'success', 2200);
   cerrarOk();
   // Si cargó desde el historial, se queda ahí y ve la carga nueva; si no, se actualiza el camión.
   if (window.AuxHistorialCargas?.visible()) window.AuxHistorialCargas.recargar();

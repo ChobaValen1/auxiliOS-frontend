@@ -70,7 +70,7 @@
   }
   function pregunta(paso) {
     var N = root.AuxFuelNumbers, l = root._fuelLectura || {}, litros = valor('cb-litros');
-    var jornada = paso === 'cb-km' ? _fuelJornadaRef() : null, ultimo = jornada ? jornada.ultimo : Number(_truckActual && _truckActual.current_km) || 0;
+    var jornada = paso === 'cb-km' ? _fuelJornadaRef(false) : null, ultimo = jornada ? jornada.ultimo : Number(_truckActual && _truckActual.current_km) || 0;
     switch (paso) {
       case 'escanear': return ['Empezá por el ticket', $('cb-scan-hint').textContent];
       case 'leyendo': return ['Leyendo el ticket', 'Tarda unos segundos.'];
