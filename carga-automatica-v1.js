@@ -179,15 +179,14 @@
     const f = A.fallos[p.order_id];
     return f && f.motivo && A.prendida ? { key: 'listo', label: 'Listo para cargar', nota: `No se cargó solo: ${f.motivo}` } : null;
   }
-  function render() {
-    const caja = document.getElementById('sv-auto'), S = O() && O().S;
-    if (!caja) return;
-    caja.hidden = !A.activo || !P().E.leido || !S || S.view !== 'active' || S.status !== 'inbound' || !O().canManage() || (!A.prendida && O().role() !== 'administracion');
-    if (caja.hidden) return;
-    const admin = O().role() === 'administracion';
-    const html = `<div><b>Carga automática ${A.prendida ? 'prendida' : 'apagada'}</b><span>${A.prendida ? 'Los pedidos nuevos entran solos como «Sin asignar».' : 'Cada pedido espera como «Sin cargar» a que alguien lo toque.'}</span></div>${admin ? `<button type="button" class="sv-auto-boton" role="switch" aria-checked="${A.prendida}" aria-label="Carga automática" data-sv-auto><i aria-hidden="true"></i></button>` : ''}`;
-    if (caja.__html !== html) { caja.innerHTML = html; caja.__html = html; }
+  /* El ajuste vive en Configuración · Servicios. Sólo Administración lo cambia; se guarda al confirmar. */
+  const fecha = ms => new Date(ms).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Argentina/Buenos_Aires' });
+  function ajuste() {
+    if (!A.activo) return '';
+    const admin = !!O() && O().role() === 'administracion', desde = A.prendida && Number.isFinite(A.desde) ? ` desde el ${fecha(A.desde)}` : '';
+    return `<div class="smc-row"><span><b>${A.prendida ? 'Prendida' : 'Apagada'}${desde}</b><small>${A.prendida ? 'Los pedidos nuevos entran solos como «Sin asignar».' : 'Cada pedido espera en Entrantes como «Sin cargar» a que alguien lo toque.'}</small></span><button type="button" class="sv-auto-boton" role="switch" aria-checked="${A.prendida}" aria-label="Carga automática" data-sv-auto ${admin ? '' : 'disabled'}><i aria-hidden="true"></i></button></div>`;
   }
+  const pintarAjuste = () => { const c = global.AuxiliosServiceModuleConfiguration; if (c && c.state.tab === 'auto') c.render(); };
   async function cambiar() {
     const pedir = global.OperatorServiceLifecycleV2 && global.OperatorServiceLifecycleV2.confirmAction, prender = !A.prendida;
     if (!pedir) return O().notify('No se pudo abrir la confirmación.', 'error');
@@ -197,7 +196,7 @@
     if (!si) return;
     const { error } = await _db.rpc('set_inbound_auto_load_v1', { p_enabled: prender });
     if (error) return O().notify(error.message || 'No se pudo cambiar', 'error');
-    await leer();
+    await leer(); pintarAjuste();
     if (O().renderServices) O().renderServices();
     O().notify(prender ? 'Carga automática prendida' : 'Carga automática apagada', 'success');
   }
@@ -213,7 +212,7 @@
     document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-sv-auto]')) cambiar(); });
   }
 
-  const api = { A, nuevoMapa, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, entraSolo, estado, render, cambiar, revisado, SIN_DATO };
+  const api = { A, nuevoMapa, armar, apto, procesar, leer, de, falta, notasDe, textoFalta, entraSolo, estado, ajuste, pintarAjuste, cambiar, revisado, SIN_DATO };
   global.AuxCargaAutomatica = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else iniciar();

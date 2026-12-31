@@ -438,7 +438,7 @@
       + area('Empresa y documentos','Identidad de la empresa y documentos emitidos.','▤',
           (admin ? link('Datos de empresa y firma','Razón social, CUIT, contacto y firma institucional.','CompanyDocuments.open()') : '<p class="aux-area-note">Los datos de empresa los configura Administración.</p>'))
       + area('Operación','Formularios, flujo y recursos de trabajo.','⚙',
-          route('Servicios','Columnas, formulario y flujo operativo.','config-services')
+          route('Servicios','Formulario, flujo operativo y carga automática.','config-services')
           + (manage ? legacy('Camiones','Alta, edición y baja de vehículos. Los planes de service están en Mantenimiento › Configuración.','tab-flota') : ''))
       + area('Catálogos','Conceptos compartidos por toda la operación.','▦',
           route('Tipos de servicio','Alta y definición de servicios.','config-service-types')+route('Tipos de tarifa','Modalidades de cálculo.','config-tariff-types')+route('Peajes','Catálogo e importes vigentes.','peajes')+route('Bases geográficas','Ubicaciones operativas.','bases-geograficas'))

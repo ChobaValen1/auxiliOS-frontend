@@ -168,10 +168,11 @@ test('con la función apagada o sin la migración, no aparece nada', async () =>
   assert.match(read('operator-service-wizard.js'), /if\(wasEdit\)void window\.AuxCargaAutomatica\?\.revisado\?\.\(w\.serviceId\)/);
   assert.ok(read('config.js').indexOf('/carga-automatica-v1.js') < read('config.js').indexOf("'/pedidos-entrantes-v1.js'")); assert.ok(read('sw.js').includes("'/carga-automatica-v1.js'"));
 });
-test('el interruptor aparece en Entrantes y sólo Administración puede moverlo', () => {
-  const { C } = mundo(), caja = { hidden: true, innerHTML: '' }, ver = (rol, status, prendida) => { caja.__html = ''; caja.innerHTML = ''; global.OperatorServices.role = () => rol; global.OperatorServices.S = { view: 'active', status }; C.A.prendida = prendida; C.render(); return caja.hidden ? '' : caja.innerHTML; };
-  global.document.getElementById = id => (id === 'sv-auto' ? caja : null);
-  assert.match(ver('administracion', 'inbound', false), /apagada.*data-sv-auto/); assert.match(ver('administracion', 'inbound', true), /aria-checked="true"/);
-  assert.equal(ver('administracion', 'all', true), ''); assert.equal(ver('operador', 'inbound', false), '');
-  const op = ver('operador', 'inbound', true); assert.match(op, /prendida/); assert.doesNotMatch(op, /data-sv-auto/);
+test('el interruptor está en Configuración y no en Entrantes, y sólo Administración puede moverlo', () => {
+  const { C } = mundo(), ver = (rol, prendida) => { global.OperatorServices.role = () => rol; C.A.prendida = prendida; C.A.desde = Date.parse('2026-12-31T13:50:00Z'); return C.ajuste(); };
+  assert.match(ver('administracion', false), /Apagada<.*aria-checked="false"/); assert.match(ver('administracion', true), /Prendida desde el 31\/12, 10:50.*aria-checked="true"/); assert.doesNotMatch(ver('administracion', true), /disabled/);
+  assert.match(ver('supervision', true), /data-sv-auto disabled/);
+  C.A.activo = false; assert.equal(ver('administracion', true), '');
+  assert.doesNotMatch(read('operator-services.js'), /sv-auto|AuxCargaAutomatica/);
+  const cfg = read('service-module-configuration.js'); assert.match(cfg, /\['auto','Carga automática','download'\]/); assert.match(cfg, /AuxCargaAutomatica\?\.ajuste\(\)/);
 });

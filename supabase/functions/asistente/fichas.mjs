@@ -287,6 +287,11 @@ Copiar semana repite esta semana en la siguiente. Generar mes siguiente copia el
 3. Indicá qué se hizo.
 4. Completá el estado, el taller y el costo.
 5. Revisá y tocá Guardar arreglo.`),
+  f("ad-carga-automatica", ADMIN, "Prender o apagar la carga automática de pedidos", "automatico pedidos portal entrantes sos cardinal ike solos cargar prender apagar interruptor",
+    `1. Entrá a Configuración › Servicios y abrí la pestaña Carga automática.
+2. Tocá el interruptor y confirmá.
+Prendida, los pedidos nuevos de los portales se guardan solos como «Sin asignar». Nunca asigna chofer ni móvil, y lo que no se pudo validar queda en ámbar para completar. Los que ya estaban en Entrantes se siguen cargando a mano.
+Funciona mientras haya un AuxiliOS abierto y los portales estén abiertos en Chrome.`),
   f("ad-configuracion", ADMIN, "Dónde se configura cada cosa", "configurar cambiar tarifa precio prestadora peaje base camion alta tipo de servicio firma empresa campos obligatorios tercerizado",
     `Está todo en Configuración, abajo en el menú:
 - Camiones: alta, edición y baja de vehículos.
