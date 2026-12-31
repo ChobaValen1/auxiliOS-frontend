@@ -237,7 +237,7 @@
 #screen-operaciones .os-payment-method { color: var(--ax-text-3) !important; font-size: var(--ax-fs-xs) !important; }
 #screen-operaciones .os-empty { padding: 40px 16px; color: var(--ax-text-2); font-size: var(--ax-fs-md); }
 /* Remito por revisar: marca roja a la izquierda de la fila. */
-#screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: inset 3px 0 var(--ax-danger); }
+#screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: inset 3px 0 var(--ax-warn); }
 
 /* Estado: punto + texto (lo abre el menú rápido de estado). */
 #screen-operaciones .os-status { display: inline-flex !important; gap: 7px; width: auto; padding: 2px 0; background: none !important; color: var(--ax-text); font-size: var(--ax-fs-sm) !important; font-weight: var(--ax-fw-semibold); text-decoration: none; }
@@ -336,7 +336,7 @@
   #screen-operaciones .os-table td.col-origin, #screen-operaciones .os-table td.col-destination { grid-column: 1 / -1; }
   #screen-operaciones .os-table td.actions { position: absolute; top: 8px; right: 8px; }
   #screen-operaciones .os-table td.actions .os-more { width: 40px; height: 40px; }
-  #screen-operaciones .os-table tr.os-remito-awaiting-review { box-shadow: inset 3px 0 var(--ax-danger); }
+  #screen-operaciones .os-table tr.os-remito-awaiting-review { box-shadow: inset 3px 0 var(--ax-warn); }
   #screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: none; }
 }
 
@@ -671,24 +671,21 @@ body.ax-motion #screen-operaciones .os-commandbar.os-commandbar .os-actions .os-
 #screen-operaciones.os-is-history .os-status-tabs { margin-bottom: var(--ax-sp-2); }
 
 /* ── Alertas visibles en Servicios (2026-12) ──────────────────────────────────────────────
-   Cada estado es una pastilla con su color (Arribado en violeta, distinto del azul de Asignado),
-   debajo va cuánto hace que arribó o cuánto viene atrasado, y la fila lleva una barra del mismo color. */
+   El color de cada estado está en «Jerarquía de color», al final;
+   debajo va cuánto hace que arribó o cuánto viene atrasado. */
 #screen-operaciones .os-table td.col-status .os-status:is(.amber, .blue, .violet, .green) { padding: 3px 9px 3px 8px; border-radius: var(--ax-radius-pill); }
 #screen-operaciones .os-table td.col-status .os-status.amber { background: var(--ax-warn-soft) !important; color: var(--ax-warn); }
 #screen-operaciones .os-table td.col-status .os-status.blue { background: var(--ax-info-soft) !important; color: var(--ax-info); }
-#screen-operaciones .os-table td.col-status .os-status.violet { background: var(--ax-arrived-soft) !important; color: var(--ax-arrived); }
 #screen-operaciones .os-table td.col-status .os-status.green { background: var(--ax-ok-soft) !important; color: var(--ax-ok); }
-#screen-operaciones .os-table td.col-status .os-status.violet::before { background: var(--ax-arrived); box-shadow: 0 0 0 3px var(--ax-arrived-soft); }
 /* Con desplegable de estado, la pastilla conserva su color y el hover sólo marca el borde. */
 #screen-operaciones .os-table td.col-status .os-status:is(.amber, .blue, .violet, .green)[role="button"] { border-radius: var(--ax-radius-pill); }
 #screen-operaciones .os-table td.col-status .os-status:is(.amber, .blue, .violet, .green)[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: currentColor; }
 #screen-operaciones .os-table td.col-status .os-status.amber[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-warn-soft) !important; }
 #screen-operaciones .os-table td.col-status .os-status.blue[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-info-soft) !important; }
-#screen-operaciones .os-table td.col-status .os-status.violet[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-arrived-soft) !important; }
 #screen-operaciones .os-table td.col-status .os-status.green[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-ok-soft) !important; }
 
 /* Tiempo: «Arribó hace 38 min», «Llegada atrasada 12 min», «Sin asignar · 20 min tarde». */
-#screen-operaciones .os-alert-time { display: flex !important; width: fit-content; align-items: center; gap: 5px; margin-top: 5px !important; color: var(--ax-arrived) !important; font-size: var(--ax-fs-xs) !important; font-weight: var(--ax-fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#screen-operaciones .os-alert-time { display: flex !important; width: fit-content; align-items: center; gap: 5px; margin-top: 5px !important; color: var(--ax-text-2) !important; font-size: var(--ax-fs-xs) !important; font-weight: var(--ax-fw-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #screen-operaciones .os-alert-time .ax-icon { width: 13px; height: 13px; flex: 0 0 13px; }
 #screen-operaciones .os-alert-time.is-warn { color: var(--ax-warn) !important; }
 #screen-operaciones .os-alert-time.is-danger { padding: 2px 7px; border-radius: var(--ax-radius-pill); background: var(--ax-danger-soft); color: var(--ax-danger) !important; }
@@ -696,26 +693,46 @@ body.ax-motion #screen-operaciones .os-commandbar.os-commandbar .os-actions .os-
 @keyframes os-alert-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #screen-operaciones .os-alert-time .ax-icon { animation: none !important; } }
 
-/* Barra a la izquierda de la fila del mismo color que la pastilla de estado (la de remito a revisar sigue en rojo y manda). */
-#screen-operaciones .os-table tr.os-alert-arrived > td:first-child { box-shadow: inset 4px 0 var(--ax-arrived); }
-#screen-operaciones .os-table tr.os-alert-unassigned > td:first-child { box-shadow: inset 4px 0 var(--ax-warn); }
-#screen-operaciones .os-table tr.os-alert-late > td:first-child { box-shadow: inset 4px 0 var(--ax-info); }
-#screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: inset 4px 0 var(--ax-danger); }
+/* Barra a la izquierda: remito a revisar. Las demás, en «Jerarquía de color». */
+#screen-operaciones .os-table tr.os-remito-awaiting-review > td:first-child { box-shadow: inset 4px 0 var(--ax-warn); }
 
-/* Pestaña «Arribados» con servicios: en violeta, como la pastilla. */
-#screen-operaciones .os-status-tabs button.is-arrived { border-color: color-mix(in srgb, var(--ax-arrived) 50%, transparent); color: var(--ax-text); }
-#screen-operaciones .os-status-tabs button.is-arrived b { color: var(--ax-arrived); }
-#screen-operaciones .os-status-tabs button.is-arrived::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ax-arrived); }
-#screen-operaciones .os-status-tabs button.is-arrived.active { border-color: var(--ax-arrived); background: var(--ax-arrived-soft); }
 
 @media (max-width: 720px) {
-  #screen-operaciones .os-table tr.os-alert-arrived { box-shadow: inset 4px 0 var(--ax-arrived); }
-  #screen-operaciones .os-table tr.os-alert-unassigned { box-shadow: inset 4px 0 var(--ax-warn); }
-  #screen-operaciones .os-table tr.os-alert-late { box-shadow: inset 4px 0 var(--ax-info); }
-  #screen-operaciones .os-table tr.os-remito-awaiting-review { box-shadow: inset 4px 0 var(--ax-danger); }
+  #screen-operaciones .os-table tr.os-remito-awaiting-review { box-shadow: inset 4px 0 var(--ax-warn); }
   #screen-operaciones .os-table tr:is(.os-alert-arrived, .os-alert-late, .os-alert-unassigned, .os-remito-awaiting-review) > td:first-child { box-shadow: none; }
 }
 /* El aviso de tiempo va siempre en un renglón y la pastilla de estado no se recorta. */
 #screen-operaciones .os-table td.col-status small.os-alert-time, #screen-operaciones .os-table td.col-status small.os-alert-time * { max-width: none; white-space: nowrap; }
 #screen-operaciones .os-table td.col-status .os-status:is(.amber, .blue, .violet, .green) .os-status-label { overflow: visible; text-overflow: clip; }
 @media (min-width: 721px) and (max-width: 1600px) { #screen-operaciones .os-table td.col-status { max-width: 196px; } }
+
+/* ── Jerarquía de color (2026-12-28) ───────────────────────────────────────────────────────
+   Un color por significado, para que lo que resalta sea lo que hay que mirar:
+     ámbar = le toca al operador (entrante, sin asignar, remito a revisar, se pasó un poco)
+     rojo  = urgente (muy atrasado o esperando de más)
+     azul  = en curso, sin nada que hacer; relleno sólo cuando el chofer ya está en el lugar
+     gris  = informa (cerrado, programado, vía, recorrido, remito en orden)
+   Un solo botón lleno por pantalla: «Nuevo servicio». La barra de la fila aparece sólo en ámbar o rojo. */
+#screen-operaciones .os-table td.col-status .os-status:is(.blue, .green, .programmed) { padding: 3px 9px 3px 8px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-pill); background: transparent !important; color: var(--ax-text-2); }
+#screen-operaciones .os-table td.col-status .os-status.violet { background: var(--ax-info-soft) !important; color: var(--ax-info); }
+#screen-operaciones .os-table td.col-status .os-status:is(.blue, .violet)::before { background: var(--ax-info); box-shadow: none; }
+#screen-operaciones .os-table td.col-status .os-status.green::before { background: var(--ax-text-3); }
+#screen-operaciones .os-table td.col-status .os-status.programmed::before { border-color: var(--ax-text-3) !important; }
+#screen-operaciones .os-table td.col-status .os-status:is(.blue, .green)[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-surface-3) !important; color: var(--ax-text); }
+#screen-operaciones .os-table td.col-status .os-status.violet[role="button"]:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--ax-info-soft) !important; }
+#screen-operaciones .os-alert-time.is-danger { padding: 0; border-radius: 0; background: none; }
+#screen-operaciones .os-remito-ico:is(.is-ok, .is-draft), #screen-operaciones .os-remito-ico.is-action.is-ok:is(:hover, :focus-visible) { border-color: var(--ax-border-strong); background: transparent; color: var(--ax-text-2); }
+#screen-operaciones .os-remito-ico.is-review, #screen-operaciones .os-remito-ico.is-action.is-review:is(:hover, :focus-visible), #screen-operaciones .os-document-state.awaiting-review { border-color: var(--ax-warn); background: var(--ax-warn-soft); color: var(--ax-warn); }
+#screen-operaciones .os-hist-place.to > i { border-color: var(--ax-text-2); background: var(--ax-text-2); }
+#screen-operaciones .os-table .os-unassigned, #screen-operaciones .os-table td.col-crew small.os-unassigned { color: var(--ax-text-3); }
+#screen-operaciones .os-queue-chip:is(.is-current, .is-next) { background: var(--ax-surface-3); color: var(--ax-text); }
+#screen-operaciones .os-status-tabs button.warning[data-os-tab="remito_review"]::before { background: var(--ax-warn); }
+#screen-operaciones .os-intakes { border-color: var(--ax-border-strong); background: var(--ax-surface-2); }
+@media (min-width: 721px) {
+  #screen-operaciones .os-table tr:is(.os-alert-unassigned, .os-alert-warn) > td:first-child { box-shadow: inset 4px 0 var(--ax-warn); }
+  #screen-operaciones .os-table tr.os-alert-danger > td:first-child { box-shadow: inset 4px 0 var(--ax-danger); }
+}
+@media (max-width: 720px) {
+  #screen-operaciones .os-table tr:is(.os-alert-unassigned, .os-alert-warn) { box-shadow: inset 4px 0 var(--ax-warn); }
+  #screen-operaciones .os-table tr.os-alert-danger { box-shadow: inset 4px 0 var(--ax-danger); }
+}

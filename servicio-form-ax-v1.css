@@ -651,3 +651,10 @@
  #modal-operador-wizard .osv4-reactive .osv4-concept-row :is(input,select),#modal-operador-wizard .osv4-reactive .osca-excess-card :is(input,select){height:44px!important}
  #modal-operador-wizard .osv4-reactive .osv4-concept-row>button,#modal-operador-wizard .osv4-reactive .osca-excess-card .osca-remove{width:32px;height:44px}
 }
+
+/* Cercanía de la base al origen: gris informa; ámbar, sólo si es la más lejana. */
+#modal-operador-wizard .osv4-reactive .osv4-base-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#modal-operador-wizard .osv4-reactive .osv4-base-badge { margin: -2px 0; padding: 1px 7px; border-radius: 999px; background: var(--ax-surface-3); color: var(--ax-text-2); font-size: 11px; font-style: normal; font-weight: 600; line-height: 16px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+#modal-operador-wizard .osv4-reactive .osv4-base-badge[data-nivel="cerca"] { color: var(--ax-text); }
+#modal-operador-wizard .osv4-reactive .osv4-base-badge[data-nivel="lejos"] { background: var(--ax-warn-soft); color: var(--ax-warn); }
+#modal-operador-wizard .osv4-reactive .osv4-base-badge[hidden] { display: none; }

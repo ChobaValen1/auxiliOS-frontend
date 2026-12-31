@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "AuxiliOS · Pedidos entrantes",
+  "version": "0.6.0",
+  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
+  "permissions": [
+    "storage"
+  ],
+  "icons": {
+    "192": "icon-192.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://traficoweb.redsos.com.ar/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "sos-parser.js",
+        "sos-completo.js",
+        "sos-portal.js"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://portal.dosalinfinito.com.ar/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "asistmanager-parser.js",
+        "asistmanager-portal.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://24siete.claimservices.com.ar/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "claims-parser.js",
+        "claims-portal.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://empresas.wayla.net/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "wayla-parser.js",
+        "wayla-portal.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://auxilios-arg.vercel.app/*",
+        "https://auxilios-frontend-git-pedidos-entrantes-sos-auxili-os.vercel.app/*"
+      ],
+      "js": [
+        "auxilios-puente.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

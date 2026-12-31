@@ -83,7 +83,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'asistente-v829-20261231';
+window.AUXILIOS_BUILD_ID = 'servicios-v831-20261231';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -231,6 +231,12 @@ async function loadCriticalAuxiliosModules() {
   await loadAuxiliosModule('auxilios-service-price-calculator-v1', '/ui/service-price-calculator-v1.js');
   loadAuxiliosStyle('auxilios-private-service-v1-css', '/private-service-v1.css');
   await loadAuxiliosModule('auxilios-private-service-v1', '/private-service-v1.js');
+  // Pedidos entrantes: lo que la extensión lee en el portal de la prestadora.
+  loadAuxiliosStyle('auxilios-pedidos-entrantes-v1-css', '/pedidos-entrantes-v1.css');
+  await loadAuxiliosModule('auxilios-pedidos-entrantes-v1', '/pedidos-entrantes-v1.js');
+  // «Instalar extensión»: botón de la barra y del menú del usuario.
+  loadAuxiliosStyle('auxilios-extension-instalar-v1-css', '/extension-instalar-v1.css');
+  await loadAuxiliosModule('auxilios-extension-instalar-v1', '/extension-instalar-v1.js');
   // Registrar cobro de un particular desde el menú ⋯ del servicio.
   loadAuxiliosStyle('auxilios-private-payments-v1-css', '/private-payments-v1.css');
   await loadAuxiliosModule('auxilios-private-payments-v1', '/private-payments-v1.js');
