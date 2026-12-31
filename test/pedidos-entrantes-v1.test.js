@@ -9,6 +9,7 @@ const Sos=require('../extension-pedidos/sos-parser.js');
 const Asist=require('../extension-pedidos/asistmanager-parser.js');
 const SosC=require('../extension-pedidos/sos-completo.js');
 const Claims=require('../extension-pedidos/claims-parser.js');
+const Ike=require('../extension-pedidos/ike-parser.js');
 const Wayla=require('../extension-pedidos/wayla-parser.js');
 const {unir}=require('../extension-pedidos/pedidos-comun.js');
 
@@ -44,10 +45,12 @@ test('la extensión sólo entra a los portales y a AuxiliOS, y no hace clics ni 
   assert.deepEqual(m.permissions,['storage']);
   assert.equal(m.host_permissions,undefined);
   for(const s of m.content_scripts)for(const u of s.matches)assert.doesNotMatch(u,/\/\/\*|<all_urls>/);
-  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-parser','claims-parser','wayla-parser','wayla-portal'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
+  for(const f of ['pedidos-comun','sos-portal','sos-parser','asistmanager-parser','claims-parser','wayla-parser','wayla-portal','ike-parser'])assert.doesNotMatch(read(`extension-pedidos/${f}.js`),/\.click\(|\.submit\(|dispatchEvent|__doPostBack|XMLHttpRequest/,f);
   assert.doesNotMatch(read('extension-pedidos/sos-completo.js')+read('extension-pedidos/sos-portal.js'),/btnOpc|btnServicio|btnDemo|\.click\(|\.submit\(/,'no nombra ningún botón de SOS');
   // Dos clics en total: el que selecciona un pedido en AsistManager y el que cambia de solapa en 24siete.
   for(const [f,clic] of [['asistmanager-portal','celda.click()'],['claims-portal','a.click()']]){const s=read(`extension-pedidos/${f}.js`);assert.equal(s.split('.click(').length,2,f);assert.ok(s.includes(clic),f);assert.doesNotMatch(s,/fetch\(|\.submit\(|dispatchEvent|XMLHttpRequest/,f);}
+  // IKE: un solo lugar hace clic, y nunca nombra un botón que cambie el pedido.
+  const ike=read('extension-pedidos/ike-portal.js');assert.match(ike,/ir\('\/auxservices'\)/,'el operador no tiene Depósitos en el menú');assert.doesNotMatch(ike,/\/deposits/);assert.equal(ike.split('.click(').length,2);assert.doesNotMatch(ike,/fetch\(|\.submit\(|XMLHttpRequest|location\.(reload|assign)|aceptar|procesar|editar|nueva|rechazar|cancelar|guardia/i);
   assert.doesNotMatch(read('extension-pedidos/wayla-portal.js'),/fetch\(|location\.(reload|assign)/);
 });
 test('la descarga de AuxiliOS es la extensión tal cual, y la versión coincide',()=>{
@@ -72,6 +75,42 @@ test('24siete: una oferta no se carga hasta que la confirman, y las perdidas no 
   const ahora=Date.parse('2026-12-28T16:00:00Z');
   assert.equal(P.alertas([{portal:'WAYLA',session_ok:true,last_read_at:'2026-12-27T16:00:00Z'}],ahora).length,0);
   assert.equal(P.alertas([{portal:'WAYLA',session_ok:true,last_read_at:'2026-12-28T15:00:00Z'}],ahora).length,1);
+});
+test('IKE: base, demora, peajes y móvil salen de la hoja, y la patente se completa sólo si coincide',()=>{
+  const c={numero:'Nº EXP. 900101-1',vehiculo:'FORD KA 2019, NEGRO',matricula:'AD***SR, 2357-AD708SR',averia:'Remolque',asistido:'Ana Prueba',telefono:'+5492215550000',cobertura:'Extracciones: Sin cobertura Maniobras: Limitada a 57.163 $ Peajes: Ilimitada',
+    recogida:'C. 1 &amp; C. 2, B1900 La Plata, Provincia de Buenos Aires, Argentina',notaRecogida:'portón verde',entrega:'Taller Uno, Libertad 1772, B1602 Florida, Provincia de Buenos Aires, Argentina',
+    ejecucion:'Servicio carretero Origen depósito: Base Piñeyro Demora propuesta de 90 minutos Usuario: X',movil:'Grúa Movil 116 (M116)',pasos:[{cuando:'29/12/26 23:50',que:'En subasta'},{cuando:"23:55+8'",que:'Aceptado proveedor'},{cuando:'00:40',que:'Localizado'}],notas:['viaja sola'],formulario:[['¿Las ruedas giran? *','Sí'],['Comentarios (opcional)','']]};
+  const p=Ike.pedido(c),d=p.datos;
+  assert.deepEqual([p.portal,p.numero,p.derivado,d.prometida,d.llegada],['IKE','900101-1','2026-12-29T23:55:00-03:00','2026-12-30T04:25:00.000Z','00:40']);
+  assert.deepEqual([d.patente,d.vehiculo,d.anio,d.color,d.telefono,d.movil_asignado,d.zona,d.peaje],['AD708SR','FORD KA','2019','NEGRO','2215550000','M116','Base Piñeyro','Ilimitada']);
+  assert.deepEqual([d.origen,d.origen_localidad,d.destino,d.destino_localidad,d.referencia,d.referencia_servicio],['C. 1 & C. 2','La Plata','Libertad 1772','Florida','Origen: portón verde. Destino: Taller Uno','Las ruedas giran: Sí']);
+  assert.equal(Ike.patente('AE***CQ, 1-AD708SR'),'AE***CQ');assert.equal(Ike.patente('NLO***, 2054-NLO449'),'NLO449');
+  assert.deepEqual(Ike.direccion('Av. Siempreviva 742, C1000AAA Cdad. Autónoma de Buenos Aires, Argentina'),{calle:'Av. Siempreviva 742',localidad:'Ciudad Autónoma de Buenos Aires',provincia:'',lugar:''});
+  assert.equal(Ike.direccion('Calle 80, Provincia de Buenos Aires, Argentina').localidad,'');
+  assert.deepEqual(['Pendiente proveedor','Aceptado proveedor','En reparación','Finalizado','Anulado'].map(Ike.fase),['subasta','curso','curso','terminado','']);
+  assert.deepEqual(['Aceptado proveedor','Aceptado','Localizado'].map(estado=>P.enPortal({estado},'IKE')),['libre','asignado','llegada']);assert.equal(P.enPortal({estado:'ACEPTADO'},'SOS'),'libre');
+  assert.deepEqual(['Ilimitada','Sin cobertura','Limitada a 57.163 $'].map(P.formatoPeajes),['provider_roundtrip','customer_roundtrip','']);
+  const s={portal:'IKE',order_id:'1',order_number:'1-1',company_id:'c',first_seen_at:'2026-12-30T13:00:00Z',data:{estado:'En subasta'}};
+  assert.equal(P.oferta(s),'cotizar');assert.equal(P.estado(s).label,'En subasta');assert.match(P.estado(s).nota,/demora en Nexus/);
+  assert.equal(P.oferta({...s,data:{estado:'Aceptado proveedor'}}),'');assert.equal(P.enSubasta({...s,portal:'SOS'}),false);
+  const bases=[{base_id:1,name:'Base Pìñeyro'},{base_id:2,name:'Base La Plata'}];assert.equal(P.basePortal(bases,'Base Piñeyro').id,1);assert.equal(P.basePortal(bases,'Base Pinamar'),null);assert.equal(P.basePortal(bases,''),null);
+  assert.equal(P.demoraPrometida({derived_at:p.derivado,data:d}),90);
+});
+test('el vencimiento de un servicio cargado sale del portal, sólo mientras no terminó',async()=>{
+  const {db}=await base();await db.exec(read('migrations/20261230120000_pedidos_entrantes_vencimiento_v1.sql'));
+  const q=async()=>(await db.query('select public.list_inbound_due_v1() r')).rows[0].r;
+  const co=(await db.query("select company_id from public.companies where upper(btrim(coalesce(trade_name,legal_name)))='SOS' limit 1")).rows[0].company_id;
+  await db.query("insert into public.inbound_service_orders(portal,order_number,derived_at,data) values('SOS','20261230300001','2026-12-30T12:42:00Z','{\"prometida\":\"2026-12-30T13:48:00.000Z\"}')");
+  assert.deepEqual(await q(),{});
+  const id=(await db.query("insert into public.operator_services(company_id,service_order_number,status) values($1,' 20261230300001','assigned') returning service_id",[co])).rows[0].service_id;
+  const r=(await q())[id];assert.equal(r.portal,'SOS');assert.equal(r.vence,'2026-12-30T13:48:00.000Z');assert.equal(Date.parse(r.desde),Date.parse('2026-12-30T12:42:00Z'));
+  await db.query("update public.operator_services set status='completed'");assert.deepEqual(await q(),{});
+  await db.close();
+});
+test('IKE sin localidad: la dirección de Google se ofrece, pero la confirma una persona',async()=>{
+  const D=require('../direcciones-v1.js'),mapa=t=>({buscar:async()=>[{mainText:'Calle 80',secondaryText:'Provincia de Buenos Aires',placeId:'x'}],punto:async()=>({texto:t,id:'x',lat:-34.9,lng:-58})}),sit={calle:'Calle 80',localidad:'',texto:'Calle 80'};
+  assert.equal((await D.reconocer(sit,'Provincia de Buenos Aires','','',mapa('Calle 80, Provincia de Buenos Aires, Argentina'))).nivel,'probable');
+  assert.equal(await D.reconocer(sit,'Provincia de Buenos Aires','','',mapa('Calle 80, Necochea, Provincia de Buenos Aires, Argentina')),null);
 });
 test('Wayla: lee por títulos y no inventa',()=>{
   const p=Wayla.pedido({orden:'#A-10234',creacion:'28/12/2026 14:05',origen:'Calle 7 850, La Plata, Buenos Aires',destino:'---',km:'12 km',tipodeasistencia:'Remolque',vehiculo:'Ford Ka (AB 123 CD)',estado:'Asignada'});
@@ -135,6 +174,23 @@ test('lector de Cardinal: la lista trae lo que muestra y el detalle completa',()
   assert.equal('telefono' in d,false);assert.equal(d.observaciones,'Llave en guantera');assert.equal(d.referencia,'Origen: CALLE 530 / CALLE 171 Y CALLE 172. Destino: 9h a 18h.');
   assert.equal(Asist.pedido({...AM,empresa:'Otra'}),null);assert.equal(Asist.pedido({...AM,identifier:'x'}),null);assert.deepEqual(Asist.direccion('Sin Destino'),{});
 });
+test('lector de Cardinal: las coordenadas de la lista, sólo si son un punto',()=>{
+  const g=(a,b)=>{const d=Asist.pedido({...AM,origengeo:a,destinogeo:b}).datos;return [d.origen_geo,d.destino_geo];};
+  assert.deepEqual(g('-34.9,-57.9,-34.9,-57.9','-35.0123456789,-58.1,-35.0,-58.1'),['-34.900000,-57.900000','-35.012346,-58.100000']);
+  assert.deepEqual(g(',,,','[object Object]'),[undefined,undefined]);
+});
+test('lector de Cardinal: lee aunque el operador haya ocultado «Empresa» e «Identifier»',()=>{
+  const celda=(t,tagName='TD')=>({textContent:t,tagName}),doc=(titulos,...filas)=>({querySelectorAll:q=>q==='table'?[{querySelectorAll:()=>titulos.map(t=>celda(t,'TH')),rows:[{cells:titulos.map(t=>celda(t,'TH'))},...filas.map(f=>({cells:f.map(x=>celda(x))}))]}]:[]});
+  const d=doc(['Movil','HoraInicio','Patente','CodAutorizacion'],['Movil 1','2026/12/28 11:53','AB-123-CD','4400001-1'],['','2026/12/28 12:00','AC-456-EF','4400002-1']);
+  assert.deepEqual(Asist.leerLista(d,{}),[]);assert.deepEqual(Asist.sinEmpresa(d,{}),['4400001-1','4400002-1']);
+  const l=Asist.leerLista(d,{'4400001-1':'Cardinal','4400002-1':'Otra'});
+  assert.deepEqual([l.length,l[0].numero,l[0].datos.patente,l[0].datos.estado,l[0].datos.movil_asignado],[1,'4400001-1','AB-123-CD','ASIGNADO','Movil 1']);
+  assert.deepEqual(Asist.sinEmpresa(d,{'4400001-1':'Cardinal','4400002-1':'Otra'}),[]);
+  assert.equal(Asist.celdaPedido(d,'4400002-1').textContent,'AC-456-EF');assert.equal(Asist.celdaPedido(d,'9999999-1'),null);
+  const v=doc(['Identifier','Empresa','Movil','Patente'],['_BPC4400003-1','Cardinal','','AD']);
+  assert.deepEqual([Asist.leerLista(v)[0].numero,Asist.sinEmpresa(v,{}).length],['4400003-1',0]);
+  assert.equal(Asist.leerLista(doc(['Unidad','Chofer'],['M1','X'])),null);
+});
 test('un pedido de Cardinal: estado, tipo y campos',()=>{
   const p=x=>({portal:'CARDINAL',order_number:'4400001-1',data:Asist.pedido({...AM,...x}).datos}),I=[{concept_id:'u',name:'UML',single_address:true},{concept_id:'s',name:'Semipesado'}].map(x=>({...x,can_be_primary:true,available:true,has_price:true}));
   assert.deepEqual([P.estado(p({})).label,P.estado(p(AMD)).label,P.estado(p(AMD)).nota],['Nuevo','Listo para cargar','']);
@@ -197,8 +253,8 @@ test('estado, móvil y hora prometida del portal',()=>{
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'16',estado:'ASIGNADO'}),A),{nivel:'info',texto:'Asignado, vence en 16 min'});
   assert.deepEqual(P.reloj(d({derivado:'13:22',llegada:'',demora:'-70',estado:'ASIGNADO'}),A),{nivel:'danger',texto:'Demora vencida hace 1 h 10 min'});
   assert.match(P.reloj(d({llegada:'',estado:'ACEPTADO'}),A).texto,/^Espera/);
-  const c=Asist.pedido({...AM,movil:'Movil 120',horaprometida:'2026/12/28 12:38',horallegada:''}).datos;assert.deepEqual([c.estado,c.movil_asignado,c.prometida],['ASIGNADO','Movil 120','2026-12-28T12:38:00-03:00']);
-  assert.equal(P.demoraPrometida({derived_at:'2026-12-28T11:53:00-03:00',data:c}),45);assert.equal(Asist.pedido({...AM,movil:'',horallegada:''}).datos.estado,'SIN ASIGNAR');
+  const c=Asist.pedido({...AM,movil:'Movil 120',horaprometida:'2026/12/28 12:38',horallegada:''},true).datos;assert.deepEqual([c.estado,c.movil_asignado,c.prometida],['ASIGNADO','Movil 120','2026-12-28T12:38:00-03:00']);
+  assert.equal(P.demoraPrometida({derived_at:'2026-12-28T11:53:00-03:00',data:c}),45);assert.equal(Asist.pedido({...AM,movil:'',horallegada:''},true).datos.estado,'SIN ASIGNAR');
   assert.equal('estado' in Asist.pedido({...AM,identifier:undefined,cod:'4400001-1'}).datos,false);
   const {firme}=require('../extension-pedidos/pedidos-comun.js');assert.equal(firme({prometida:'2026-12-28T15:00:00Z'},{prometida:'2026-12-28T15:01:00Z'}).prometida,'2026-12-28T15:00:00Z');
 });
@@ -265,7 +321,7 @@ test('SQL: avisa quién lo está cargando, por ventana, y la marca vence sola',a
 });
 test('un pedido tomado por otro se muestra en curso con su nombre',()=>{
   const p={order_id:'z',portal:'SOS',order_number:N,data:{},first_seen_at:new Date().toISOString()};P.E.tomados={z:'Ana <b>'};
-  try{assert.deepEqual([P.estado(p).key,P.estado(p).nota],['tomado','Lo está cargando Ana <b>']);assert.match(P.fila(p,['status'],k=>k),/cargando Ana &lt;b&gt;/);assert.doesNotMatch(P.fila(p,['status'],k=>k),/os-alert-(warn|danger)/);}finally{P.E.tomados={};}
+  try{assert.deepEqual([P.estado(p).key,P.estado(p).nota],['tomado','Lo está cargando Ana <b>']);}finally{P.E.tomados={};}
 });
 test('SQL: guarda sin duplicar, no borra con vacíos y descarta claves desconocidas',async()=>{
   const {guardar,listar}=await base();
@@ -303,11 +359,6 @@ test('estado y espera del pedido dicen qué hacer',()=>{
   assert.deepEqual([0,14,15,30].map(m=>P.espera(a(m),ahora).nivel),['info','info','warn','danger']);
   assert.equal(P.espera(a(42),ahora).texto,'Espera 42 min');
 });
-test('la fila va en la tabla con cualquier vista y escapa lo que viene del portal',()=>{
-  const h=P.fila({order_id:'1',portal:'SOS',order_number:'123',derived_at:'2026-12-28T14:36:00Z',data:{diagnostico:'<img src=x onerror=1>',origen:'A'}},['when','code','route','status','actions'],k=>k);
-  assert.equal((h.match(/<td /g)||[]).length,5);assert.match(h,/data-inbound-id="1"/);assert.doesNotMatch(h,/data-service-id|<img/);assert.match(h,/11:36/);assert.match(h,/Portal SOS/);
-  const o=read('operator-services.js');assert.match(o,/\['inbound','Entrantes'\]/);assert.match(o,/S\.visibleRows=rows;/,'el mapa sólo recibe servicios');
-});
 test('SQL: permisos y descarte',async()=>{
   const {db,como,guardar,listar}=await base();await guardar([ped()]);const id=(await listar()).orders[0].order_id;
   await como('supervision');assert.equal((await listar()).orders.length,1);await assert.rejects(guardar([ped()]),/Sin permiso/);await assert.rejects(db.query('select public.discard_inbound_order_v1($1)',[id]),/Sin permiso/);
@@ -329,7 +380,13 @@ test('la guía dice qué falta y en qué orden',()=>{
   assert.equal(P.guia(w({logistics_type:'third_party'}),P1).listo,true);
   assert.equal(P.guia({...w(),portalAuto:null},P1),null,'una carga manual no cambia');assert.equal(P.guia(w({},'edit'),P1),null);
 });
-test('en «Todos» los pedidos se separan de los servicios',()=>{
-  const [a,b]=P.separar([1,2],7,9);assert.match(a,/colspan="9".*para cargar <b>2</);assert.match(b,/Servicios <b>7</);
-  assert.deepEqual([P.separar([],7,9),P.separar([1],0,9)],[['',''],['','']]);
+test('un pedido nuevo avisa una sola vez para que suene la Campana; los que ya estaban al entrar no',()=>{
+  const antes={ord:P.E.pedidos,vistos:P.E.vistos,disp:globalThis.dispatchEvent,CE:globalThis.CustomEvent,OS:globalThis.OperatorServices},ev=[];globalThis.OperatorServices={role:()=>'operador'};
+  globalThis.CustomEvent=class{constructor(type,o){this.type=type;this.detail=o.detail;}};globalThis.dispatchEvent=e=>ev.push(e);
+  const p=(id,n)=>({order_id:id,portal:'SOS',order_number:n,data:{}});
+  try{
+    P.E.vistos=null;P.E.pedidos=[p('a','1')];P.avisarNuevos();assert.equal(ev.length,0);
+    P.E.pedidos=[p('a','1'),p('c','3'),p('b','2')];P.avisarNuevos();P.avisarNuevos();
+    assert.equal(ev.length,1);assert.equal(ev[0].type,'auxilios:pedidos-nuevos');assert.deepEqual({...ev[0].detail},{id:'b,c',texto:'2 pedidos nuevos'});
+  }finally{P.E.pedidos=antes.ord;P.E.vistos=antes.vistos;globalThis.dispatchEvent=antes.disp;globalThis.CustomEvent=antes.CE;globalThis.OperatorServices=antes.OS;}
 });

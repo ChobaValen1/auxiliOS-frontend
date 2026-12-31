@@ -156,7 +156,7 @@
         const sort = active ? (state.dir === 'asc' ? 'ascending' : 'descending') : 'none';
         const next = nextState(state, key, defaults);
         const hint = next.key === defaults.key && next.dir === defaults.dir && key !== defaults.key
-          ? 'Volver al orden por fecha'
+          ? `Volver al orden ${options.defaultLabel || 'por fecha'}`
           : `Ordenar por ${describe(next)}`;
         const thCls = ` class="${esc([className, 'ax-sort-th', active ? 'is-sorted' : ''].filter(Boolean).join(' '))}"`;
         return `<th${thCls} aria-sort="${sort}"${attrs ? ' ' + attrs : ''}><button type="button" class="ax-sort-btn" data-ax-sort="${esc(id)}" data-ax-sort-key="${esc(key)}" title="${esc(hint)}"><span class="ax-sort-label">${esc(label)}</span><span class="ax-sort-ico${active ? '' : ' is-idle'}">${ARROWS[active ? state.dir : 'none']}</span></button></th>`;

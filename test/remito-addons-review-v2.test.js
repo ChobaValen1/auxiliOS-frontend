@@ -175,7 +175,7 @@ test('offline conserva líneas y archivos estables para reintentos',()=>{
 test('Servicios abre la revisión desde cada servicio y no duplica una bandeja de remitos',()=>{
   assert.doesNotMatch(review,/Remitos recibidos|os-remito-inbox|renderInbox/);
   assert.match(services,/Remitos a revisar/);
-  assert.match(services,/S\.status==='remito_review'\?pendingRemitoReview\(s\)/);
+  assert.match(services,/remito_review:pendingRemitoReview/);
   assert.match(review,/Planificado/);
   assert.match(review,/Informado/);
   assert.match(services,/DNI\/CUIT/);
@@ -185,7 +185,7 @@ test('Servicios abre la revisión desde cada servicio y no duplica una bandeja d
   assert.match(review,/reportedExcessPayment/);
   assert.match(review,/AuxiliosFinishTime\.finalize/);
   assert.match(review,/Elegí Rechazar, Modificar o Aprobar/);
-  const menu=services.split('function openRowMenu')[1].split('function closeRowMenu')[0];
+  const menu=services.split('function rowMenuHtml')[1].split('function closeRowMenu')[0];
   assert.match(menu,/Ver servicio/);
   assert.match(read("operator-service-commercial-addons-v1.js"),/Ver remito firmado/);
   assert.doesNotMatch(menu,/Aprobar remito/);

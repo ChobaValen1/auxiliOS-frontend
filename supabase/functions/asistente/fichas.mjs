@@ -157,7 +157,7 @@ Si no le anda a nadie, avisá a Administración en el momento. Mientras tanto an
 4. Cargá el origen y el destino, y elegí el formato de cobro de peajes.
 5. Si ya sabés quién va, elegí el chofer y el móvil. Si no, dejalos en Sin asignar.
 6. Tocá Crear servicio.
-Los campos con asterisco son obligatorios. Antes de cargarlo, buscá el número: si el chofer ya lo creó, aparece en Servicios creados por el chofer y se resuelve desde ahí.
+Los campos con asterisco son obligatorios. Antes de cargarlo, buscá el número: si el chofer ya lo creó, aparece en Remitos sin servicio, al lado de las pestañas, y se resuelve desde ahí.
 Si paga el cliente y no una prestadora, elegí Particular en el primer paso.`),
   f("of-crear-particular", OFICINA, "Cargar un servicio particular", "crear nuevo particular cliente presupuesto precio sena pago anticipado sin prestadora",
     `1. En Servicios › Servicios, tocá Nuevo servicio y elegí Particular.
@@ -167,10 +167,10 @@ Si paga el cliente y no una prestadora, elegí Particular en el primer paso.`),
 5. Si pagó algo antes, elegí Seña o Pago total y el medio de pago. Abajo ves cuánto queda para cobrar en el lugar.
 6. El móvil y el chofer son opcionales. Tocá Crear servicio.`),
   f("of-buscar-servicio", OFICINA, "Buscar un servicio o ver uno viejo", "encontrar donde esta historial finalizado anulado anterior patente numero cliente no lo encuentro ver",
-    `1. En Servicios › Servicios, escribí en el buscador el código, la patente, el cliente, el chofer o la dirección.
+    `1. En Servicios › Servicios, tocá la lupa y escribí el código, la patente, el cliente, el chofer o la dirección.
 2. También podés filtrar por prestadora, chofer o móvil.
 3. Los finalizados y los anulados no están en esa lista: tocá el reloj de arriba a la derecha, Historial de servicios.
-Para ver todo el detalle, tocá los tres puntos de la fila y Ver servicio.`),
+Para ver todo el detalle, tocá la fila.`),
   f("of-editar-servicio", OFICINA, "Corregir los datos de un servicio", "editar modificar cambiar direccion origen destino patente cliente hora equivocado mal cargado",
     `1. En Servicios › Servicios, tocá los tres puntos de la fila y Editar.
 2. Corregí el dato y tocá Guardar cambios.
@@ -186,7 +186,7 @@ Las demás opciones están en los tres puntos, a la derecha.
 Un servicio pasa por Sin asignar, Asignado, Arribado y Finalizado.`),
   f("of-finalizar", OFICINA, "Finalizar un servicio", "cerrar terminar revision y cierre diferencias peaje excedente sin remito firmado cobro particular",
     `1. Tocá el estado en la fila y elegí Finalizar.
-2. Con remito firmado y sin diferencias, confirmá.
+2. Con remito firmado y sin diferencias, revisá el resumen y la hora de fin, que viene estimada y se puede corregir, y confirmá.
 3. Con diferencias se abre «Revisión y cierre»: decidí cada peaje y excedente y quién lo paga, y tocá Guardar y finalizar.
 4. Sin remito firmado, pedíselo primero al chofer. Si no es posible, usá «Cierre sin remito firmado» y explicá el motivo en Observaciones.
 Si es un particular y no pagó, usá primero Registrar cobro.
@@ -287,6 +287,11 @@ Copiar semana repite esta semana en la siguiente. Generar mes siguiente copia el
 3. Indicá qué se hizo.
 4. Completá el estado, el taller y el costo.
 5. Revisá y tocá Guardar arreglo.`),
+  f("ad-carga-automatica", ADMIN, "Prender o apagar la carga automática de pedidos", "automatico pedidos portal entrantes sos cardinal ike solos cargar prender apagar interruptor",
+    `1. Entrá a Configuración › Servicios y abrí la pestaña Carga automática.
+2. Tocá el interruptor y confirmá.
+Prendida, los pedidos nuevos de los portales se guardan solos como «Sin asignar». Nunca asigna chofer ni móvil, y lo que no se pudo validar queda en ámbar para completar. Los que ya estaban en Entrantes se siguen cargando a mano.
+Funciona mientras haya un AuxiliOS abierto y los portales estén abiertos en Chrome.`),
   f("ad-configuracion", ADMIN, "Dónde se configura cada cosa", "configurar cambiar tarifa precio prestadora peaje base camion alta tipo de servicio firma empresa campos obligatorios tercerizado",
     `Está todo en Configuración, abajo en el menú:
 - Camiones: alta, edición y baja de vehículos.

@@ -131,7 +131,7 @@ test('correcciones de la prueba QA: clic en fila, nota sin prompt, cobro en el p
   const mig=read('migrations/20260926160000_remito_service_info_v1.sql');
   assert.match(mig,/array\['administracion','supervision','facturacion'\]/);
   assert.match(read('operator-service-bridge.js'),/\$\{s\.single_address\?'':`<div class="p3-fact-row"><span>Destino<\/span>/);
-  assert.match(read('operator-service-lifecycle.js'),/\['Tipo',s\.service_name\|\|s\.concept_name\|\|O\(\)\?\.concept\?\.\(s\.primary_concept_id\)\?\.name\|\|'—'\]/);
+  assert.match(read('operator-service-lifecycle.js'),/\['Tipo',\[s\.service_name\|\|s\.concept_name\|\|O\(\)\?\.concept\?\.\(s\.primary_concept_id\)\?\.name,/);
 });
 
 test('panel del remito: pestañas Detalle | Encuesta | Cambios',()=>{

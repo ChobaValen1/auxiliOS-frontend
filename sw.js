@@ -1,6 +1,10 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v831-pedidos';
+const CACHE_NAME='auxilios-v834-servicios';
+// Tiene que ser igual a AUXILIOS_BUILD_ID (config.js): es la versión con la que la app pide sus archivos.
+const BUILD_ID='servicios-v834-20261231';
+const REVISAR_CADA_MS=10*60*1000;
+const conVersion=ruta=>/\.(js|css)$/.test(ruta)?ruta+'?v='+BUILD_ID:ruta;
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -8,7 +12,7 @@ const PRECACHE_ASSETS=[
   '/ui/completed-journey-services-v1.js',
   '/ui/efficiency-loader-v1.js','/ui/motion/efficiency-v1.js','/ui/motion/efficiency-v1.css',
   '/ui/history-tolls-list-v1.js','/ui/history-tolls-list-v1.css','/ui/history-detail-panel-v1.js','/ui/history-detail-panel-v1.css',
-  '/runtime-config.js','/ui/motion/motion-v1.js','/ui/motion/motion-v1.css','/ui/tooltip-v1.js','/ui/tooltip-v1.css','/driver-account-v1.js','/driver-account-v1.css','/driver-mobile-v2.js','/driver-mobile-v2.css','/ui/count-v1.js','/ui/scroll-fab-v1.js','/ui/scroll-fab-v1.css','/ui/sort-flip-v1.js','/solo.html','/solo/solo-ui.js','/solo/solo.js','/solo/solo-ops.js','/solo/solo-pwa.js','/solo/solo-facturacion.js','/solo/solo-numeros.js','/solo/solo-offline.js','/solo/solo-config.js','/solo/solo.css','/solo-manifest.json','/assets/logo-auxilios-main.png',
+  '/runtime-config.js','/librerias-v1.js','/pantalla-activa-v1.js','/ui/motion/motion-v1.js','/ui/motion/motion-v1.css','/ui/tooltip-v1.js','/ui/tooltip-v1.css','/driver-account-v1.js','/driver-account-v1.css','/driver-mobile-v2.js','/driver-mobile-v2.css','/ui/count-v1.js','/ui/scroll-fab-v1.js','/ui/scroll-fab-v1.css','/ui/sort-flip-v1.js','/solo.html','/solo/solo-ui.js','/solo/solo.js','/solo/solo-ops.js','/solo/solo-pwa.js','/solo/solo-facturacion.js','/solo/solo-numeros.js','/solo/solo-offline.js','/solo/solo-config.js','/solo/solo.css','/solo-manifest.json','/assets/logo-auxilios-main.png',
   '/ui/service-price-calculator-v1.js','/ui/service-price-calculator-v1.css',
   '/ui/react-lazy-v1.js','/ui/customer-payment-v1.js','/ui/customer-payment-v1.css','/vendor/react-18.3.1.production.min.js','/vendor/d3-shape-3.2.1.min.js','/dashboard-compact-v1.js','/dashboard-compact-v1.css','/vendor/react-dom-18.3.1.production.min.js','/vendor/htm-3.1.1.umd.js',
   '/ui/service-improvements-v1.js','/ui/service-improvements-v1.css','/ui/export-picker-v1.js','/ui/export-picker-v1.css','/ui/drag-sort-v1.js','/ui/drag-sort-v1.css','/ui/theme-v1.js','/ui/theme-light-v1.css',
@@ -21,7 +25,7 @@ const PRECACHE_ASSETS=[
   '/service-module-configuration.js','/service-module-configuration.css',
   
   '/jornadas-admin-tools-v1.css','/jornadas-admin-tools-v1.js',
-  '/operator-services.css','/operator-services.js','/pedidos-entrantes-v1.css','/pedidos-entrantes-v1.js','/extension-instalar-v1.css','/extension-instalar-v1.js','/private-service-v1.css','/private-service-v1.js','/private-payments-v1.css','/private-payments-v1.js','/private-view-v1.css','/private-view-v1.js','/fleet-control-v1.css','/fleet-control-v1.js','/fleet-truck-detail-v1.css','/fleet-truck-detail-v1.js','/maintenance-v2.css','/maintenance-v2.js','/fuel-fleet-v1.css','/fuel-fleet-v1.js','/maintenance-resumen-v3.css','/maintenance-flota-v3.css','/maintenance-config-v1.css','/maintenance-config-v1.js','/maintenance-resumen-v3.js','/fleet-type-plans-v1.js','/truck-doc-reader-v1.js',
+  '/operator-services.css','/operator-services.js','/servicios-texto-v1.js','/servicios-columnas-v1.js','/servicios-anchos-v1.js','/servicios-buscador-v1.js','/servicio-horas-v1.js','/servicios-vista-v1.js','/servicios-movimiento-v1.js','/carga-automatica-v1.js','/direcciones-v1.js','/servicio-esqueleto-v1.js','/servicio-esqueleto-v1.css','/servicios-vista-v1.css','/servicios-detalle-v1.js','/servicios-remitos-v1.js','/pedidos-entrantes-v1.css','/pedidos-entrantes-v1.js','/extension-instalar-v1.css','/extension-instalar-v1.js','/private-service-v1.css','/private-service-v1.js','/private-payments-v1.css','/private-payments-v1.js','/private-view-v1.css','/private-view-v1.js','/fleet-control-v1.css','/fleet-control-v1.js','/fleet-truck-detail-v1.css','/fleet-truck-detail-v1.js','/maintenance-v2.css','/maintenance-v2.js','/fuel-fleet-v1.css','/fuel-fleet-v1.js','/maintenance-resumen-v3.css','/maintenance-flota-v3.css','/maintenance-config-v1.css','/maintenance-config-v1.js','/maintenance-resumen-v3.js','/fleet-type-plans-v1.js','/truck-doc-reader-v1.js',
   '/auxilios-filters-v1.css','/auxilios-filters-v1.js','/auxilios-date-inputs-v1.css','/auxilios-date-inputs-v1.js','/remitos-admin-panel-v1.css','/remitos-admin-panel-v1.js','/remitos-filtros-sheet-v1.css','/remitos-filtros-sheet-v1.js','/remito-pdf-v2.js','/remitos-calidad-v1.css','/remitos-calidad-v1.js','/operator-billing.css','/operator-billing.js','/operator-billing-export.js','/excel-export.js','/fuel-efficiency-v1.js',
   '/operator-invoices.css','/operator-invoices.js','/billing-breakdown-v1.js','/table-columns-v1.js','/ui/table-sort-v1.js','/ui/table-sort-v1.css','/ui/truck-types-v1.js','/ui/trucks/grua.jpg','/ui/trucks/pickup.jpg','/ui/trucks/uml.jpg','/address-parts-v1.js','/km-rounding-v1.js','/operator-intake-match-v1.js',
   '/operator-service-workspace-reactive-v1.css','/operator-service-workspace-reactive-v1.js',
@@ -43,7 +47,7 @@ const PRECACHE_ASSETS=[
 
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(CACHE_NAME)
-    .then(cache=>cache.addAll(PRECACHE_ASSETS))
+    .then(cache=>cache.addAll(PRECACHE_ASSETS.map(conVersion)))
     .then(()=>self.skipWaiting())
 ));
 
@@ -85,10 +89,28 @@ self.addEventListener('fetch',event=>{
     return;
   }
 
-  // Config y módulos visuales usan red primero para reflejar el commit actual.
+  const esModulo=url.pathname.endsWith('.js')||url.pathname.endsWith('.css');
+
+  // Un archivo pedido con su versión no cambia hasta la próxima: sale de lo guardado, sin esperar a la red.
+  // Si la copia tiene más de 10 minutos se revisa por detrás, así una corrección sin cambio de versión llega en la carga siguiente.
+  if(esModulo&&url.searchParams.has('v')){
+    event.respondWith(caches.open(CACHE_NAME).then(async cache=>{
+      const guardado=await cache.match(event.request);
+      const traer=()=>fetch(event.request).then(response=>{
+        if(response?.status===200)return cache.put(event.request,response.clone()).then(()=>response,()=>response);
+        return response;
+      });
+      if(!guardado)return traer().catch(async()=>await caches.match(event.request,{ignoreSearch:true})||Response.error());
+      if(!(Date.now()-Date.parse(guardado.headers.get('date'))<REVISAR_CADA_MS))event.waitUntil(traer().catch(()=>{}));
+      return guardado;
+    }));
+    return;
+  }
+
+  // Config y los módulos sin versión usan red primero para reflejar el commit actual.
   if(
     url.pathname==='/config.js'||
-    ((url.pathname.endsWith('.js')||url.pathname.endsWith('.css'))&&url.origin===self.location.origin)
+    esModulo
   ){
     event.respondWith(
       fetch(event.request)
@@ -99,7 +121,7 @@ self.addEventListener('fetch',event=>{
           }
           return response;
         })
-        .catch(()=>caches.match(event.request))
+        .catch(()=>caches.match(event.request,{ignoreSearch:true}))
     );
     return;
   }

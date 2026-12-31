@@ -3,10 +3,11 @@
    La versión la dice la propia extensión (auxilios-puente.js). VERSION tiene que ser la del manifest: lo revisa un test. */
 (function (global) {
   'use strict';
-  const VERSION = '0.6.0', ZIP = '/descargas/auxilios-extension.zip';
+  const VERSION = '0.9.2', ZIP = '/descargas/auxilios-extension.zip';
   const PORTALES = [
     ['SOS', 'https://traficoweb.redsos.com.ar/Trafico.aspx', 'Dejá abierta la pantalla de Tráfico.'],
     ['Cardinal', 'https://portal.dosalinfinito.com.ar/', 'Dejá abierto el Asignador.'],
+    ['IKE', 'https://providers.nexus-365.com/services', 'Dejá abiertos los Servicios viales en una pestaña aparte.'],
     ['24siete', 'https://24siete.claimservices.com.ar/asistencias/prestador', 'Dejá abiertas las Asistencias.'],
     ['Wayla', 'https://empresas.wayla.net/trips', 'Dejá abiertas las Asistencias en curso.']
   ];

@@ -658,3 +658,8 @@
 #modal-operador-wizard .osv4-reactive .osv4-base-badge[data-nivel="cerca"] { color: var(--ax-text); }
 #modal-operador-wizard .osv4-reactive .osv4-base-badge[data-nivel="lejos"] { background: var(--ax-warn-soft); color: var(--ax-warn); }
 #modal-operador-wizard .osv4-reactive .osv4-base-badge[hidden] { display: none; }
+/* Arribo, Fin y Demora: de dónde sale la hora, o qué falta para tenerla. */
+#modal-operador-wizard .osv4-reactive .osv4-hora-nota { display: block; margin-top: 2px; color: var(--ax-text-3); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-medium); line-height: 1.35; font-variant-numeric: tabular-nums; }
+#modal-operador-wizard .osv4-reactive .osv4-hora-nota[hidden] { display: none; }
+#modal-operador-wizard .osv4-reactive .osv4-hora-nota.is-aviso { color: var(--ax-warn); }
+#modal-operador-wizard .osv4-reactive .osv4-hora-nota button { padding: 0; border: 0; background: none; color: var(--ax-text); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

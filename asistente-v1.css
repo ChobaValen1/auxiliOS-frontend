@@ -3,7 +3,7 @@
 #ayu-bot { --ayu-abajo: 20px; position: fixed; z-index: 19; right: 20px; bottom: var(--ayu-abajo); width: 60px; height: 60px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 30%, #ffd58a, #f5a623 75%); box-shadow: 0 6px 20px rgba(0, 0, 0, .28); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.2, .8, .2, 1), bottom .2s ease; }
 #ayu-bot[hidden] { display: none !important; }
 /* El remito ocupa toda la pantalla y tiene su propia ayuda. */
-body:has(#remitos-nuevo.active) #ayu-bot { display: none; }
+body.ayu-en-remito #ayu-bot { display: none; }
 #ayu-bot:hover { transform: scale(1.06); }
 #ayu-bot:active { transform: scale(.95); }
 #ayu-bot:focus-visible { outline: 3px solid var(--ax-text); outline-offset: 3px; }
@@ -12,7 +12,7 @@ body:has(#remitos-nuevo.active) #ayu-bot { display: none; }
 .ayu-ojos { transform-origin: 50% 37.8%; }
 .ayu-brazo { transform-origin: 73.6% 66.2%; }
 /* Lugar al final de la página para que no tape lo último. Sólo donde ya hay scroll (.ayu-largo): nunca lo agrega. */
-body:has(#ayu-bot:not([hidden])) .content.ayu-largo::after { content: ""; display: block; height: 56px; }
+body.ayu-visible .content.ayu-largo::after { content: ""; display: block; height: 56px; }
 /* La cabeza asoma por arriba del círculo y el cuerpo se recorta con su borde de abajo. */
 #ayu-bot .ayu-figura { position: absolute; left: -4px; top: -16px; width: 72px; height: 76px; aspect-ratio: auto; overflow: hidden; clip-path: inset(0 round 0 0 34px 34px); pointer-events: none; }
 #ayu-bot .ayu-figura img { height: auto; bottom: auto; }
@@ -103,7 +103,7 @@ body:has(#ayu-bot:not([hidden])) .content.ayu-largo::after { content: ""; displa
 #ayu-globo [data-ayu-si] { background: #f5a623; color: #1a1203; font-weight: 600; }
 #ayu-globo button:focus-visible { outline: 2px solid #f5a623; outline-offset: 2px; }
 #ayu-globo.ayu-se-va { opacity: 0; transform: scale(.3); pointer-events: none; }
-body:has(#remitos-nuevo.active) #ayu-globo { display: none; }
+body.ayu-en-remito #ayu-globo { display: none; }
 
 /* ── Presentación ── */
 .ayu-presenta { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0 20px 18px; overflow: hidden auto; touch-action: pan-y; font-size: 15px; line-height: 1.5; }
@@ -178,18 +178,18 @@ body:has(#remitos-nuevo.active) #ayu-globo { display: none; }
 
 @media (max-width: 767px) {
   #ayu-globo { right: 16px; bottom: calc(var(--dm-nav-h, 58px) + var(--dm-nav-gap, 8px) + 106px); }
-  body:has(.screen.active :is(.ax-scroll-fab:not(.is-role-hidden, .p3-driver-remitos *), .oh-fab, .doc-fab:not([style*="none"])), .dtr-fab) #ayu-globo { bottom: calc(var(--dm-nav-h, 58px) + var(--dm-nav-gap, 8px) + 190px); }
+  body.ayu-con-boton #ayu-globo { bottom: calc(var(--dm-nav-h, 58px) + var(--dm-nav-gap, 8px) + 190px); }
   .ayu-presenta { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
   #ayu-hoja { inset: 0; width: 100vw; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; }
   #ayu-hoja header { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
   .ayu-nota { margin-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
   #ayu-bot { --ayu-abajo: calc(var(--dm-nav-h, 58px) + var(--dm-nav-gap, 8px) + 14px); z-index: 141; right: 16px; }
   /* Donde ya hay un botón flotante, el bot va arriba. */
-  body:has(.screen.active :is(.ax-scroll-fab:not(.is-role-hidden, .p3-driver-remitos *), .oh-fab, .doc-fab:not([style*="none"])), .dtr-fab) #ayu-bot { bottom: calc(var(--ayu-abajo) + 84px); }
-  body:has(.oh-fab) .content.ayu-largo::after, body:has(.ax-scroll-fab) .content.ayu-largo::after { height: 120px !important; }
+  body.ayu-con-boton #ayu-bot { bottom: calc(var(--ayu-abajo) + 84px); }
+  body.ayu-boton-abajo .content.ayu-largo::after { height: 120px !important; }
 }
 /* Con el teclado abierto taparía los campos. */
-@media (pointer: coarse) { body:has(:is(input, textarea, select):focus) #ayu-bot { visibility: hidden; } }
+@media (pointer: coarse) { body.ayu-escribiendo #ayu-bot { visibility: hidden; } }
 @media (prefers-reduced-motion: no-preference) {
   .ayu-ojos { animation: ayu-pestanea 5s infinite; }
   #ayu-bot:hover .ayu-brazo { animation: ayu-saluda .9s ease-in-out infinite; }

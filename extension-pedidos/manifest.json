@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AuxiliOS · Pedidos entrantes",
-  "version": "0.6.0",
-  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
+  "version": "0.9.2",
+  "description": "Lee los pedidos de los portales que ya tenés abiertos (SOS, Cardinal, IKE, 24siete y Wayla) y los pasa a AuxiliOS. Abre cada pedido para leerlo completo. No acepta, asigna, cotiza ni cierra nada.",
   "permissions": [
     "storage"
   ],
@@ -38,6 +38,17 @@
     },
     {
       "matches": [
+        "https://providers.nexus-365.com/*"
+      ],
+      "js": [
+        "pedidos-comun.js",
+        "ike-parser.js",
+        "ike-portal.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
         "https://24siete.claimservices.com.ar/*"
       ],
       "js": [
@@ -61,7 +72,8 @@
     {
       "matches": [
         "https://auxilios-arg.vercel.app/*",
-        "https://auxilios-frontend-git-pedidos-entrantes-sos-auxili-os.vercel.app/*"
+        "https://auxilios-frontend-git-pedidos-entrantes-sos-auxili-os.vercel.app/*",
+        "https://auxilios-frontend-git-servicios-vista-operativa-auxili-os.vercel.app/*"
       ],
       "js": [
         "auxilios-puente.js"

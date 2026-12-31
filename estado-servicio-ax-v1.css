@@ -155,19 +155,12 @@
 }
 
 /* Hora de fin: campo dentro del modal de Estado y cuadro chico al cerrar desde la revisión del remito. */
-#os-lifecycle-modal .osl-finish-time small { display: block; margin-top: 4px; color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
 #ax-finish-ask { position: fixed; inset: 0; z-index: 20003; display: grid; place-items: center; padding: var(--ax-sp-5); background: rgba(0, 0, 0, .6); animation: ax-fade-in var(--ax-dur) var(--ax-ease-out) both; }
 #ax-finish-ask > form { display: grid; gap: var(--ax-sp-3); width: min(380px, 94vw); padding: var(--ax-sp-5); border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-xl); background: var(--ax-surface-2); box-shadow: var(--ax-shadow-modal); color: var(--ax-text); font-family: var(--ax-font); }
 #ax-finish-ask b { font-size: var(--ax-fs-lg); font-weight: var(--ax-fw-bold); }
-#ax-finish-ask p { margin: 0; color: var(--ax-text-2); font-size: var(--ax-fs-md); }
-#ax-finish-ask label { display: grid; gap: 4px; }
-#ax-finish-ask label > span { color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); }
-#ax-finish-ask input { height: var(--ax-h); padding: 0 var(--ax-sp-3); border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: var(--ax-bg); color: var(--ax-text); font: inherit; }
-#ax-finish-ask input:focus { outline: none; border-color: var(--ax-accent); box-shadow: var(--ax-focus); }
-#ax-finish-ask small { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
-#ax-finish-ask form > div { display: flex; justify-content: flex-end; gap: var(--ax-sp-2); }
-#ax-finish-ask button { height: var(--ax-h); padding: 0 var(--ax-sp-4); border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font-weight: var(--ax-fw-semibold); cursor: pointer; }
-#ax-finish-ask button.primary { border-color: var(--ax-accent); background: var(--ax-accent); color: var(--ax-bg); font-weight: var(--ax-fw-bold); }
+#ax-finish-ask form > div:last-child { display: flex; justify-content: flex-end; gap: var(--ax-sp-2); }
+#ax-finish-ask form > div:last-child button { height: var(--ax-h); padding: 0 var(--ax-sp-4); border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font-weight: var(--ax-fw-semibold); cursor: pointer; }
+#ax-finish-ask form > div:last-child button.primary { border-color: var(--ax-accent); background: var(--ax-accent); color: var(--ax-bg); font-weight: var(--ax-fw-bold); }
 
 /* Asignar: Chofer y móvil | Tercerizado */
 #os-lifecycle-modal .osl-assign-mode { display: flex; width: 100%; margin: 0 0 var(--ax-sp-3); }
@@ -255,3 +248,59 @@
 #os-lifecycle-modal .osl-rx-modal footer button.primary .ax-icon { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 @media (prefers-reduced-motion: reduce) { #os-lifecycle-modal .osl-rx-skeleton span { animation: none; } }
 @media (max-width: 640px) { #os-lifecycle-modal .osl-rx-crew { width: 100%; margin-left: 0; padding-top: var(--ax-sp-2); border-top: 1px solid var(--ax-border); } }
+
+/* ── Finalizar: qué se cierra, a qué hora terminó y lo que conviene saber ──
+   La hora es lo único que se decide, así que es lo único grande y con borde. */
+#os-lifecycle-modal .osl-cierre-modal { width: min(500px, 100%); }
+#os-lifecycle-modal .osl-cierre-modal > header { padding-bottom: 0; border-bottom: 0; }
+#os-lifecycle-modal .osl-cierre-modal > header p { color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
+#os-lifecycle-modal .osl-cierre-modal .osl-body { display: grid; gap: var(--ax-sp-5); padding-top: var(--ax-sp-5); padding-bottom: var(--ax-sp-5); }
+#os-lifecycle-modal .osl-cierre-modal .osl-warning { margin-top: 0; }
+#os-lifecycle-modal .osl-cierre-modal .rto-resumen { margin: 0; }
+#os-lifecycle-modal .osl-pie { margin-right: auto; align-self: center; color: var(--ax-text-3); font-size: var(--ax-fs-sm); line-height: 1.35; }
+#os-lifecycle-modal .ax-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#os-lifecycle-modal .osl-cierre { display: grid; gap: var(--ax-sp-3); min-width: 0; }
+#os-lifecycle-modal .osl-cierre-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+#os-lifecycle-modal .osl-cierre-auto b { color: var(--ax-text); font-size: var(--ax-fs-lg); font-weight: var(--ax-fw-semibold); }
+#os-lifecycle-modal .osl-cierre-patente { padding: 1px 7px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius-sm); color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); letter-spacing: .04em; }
+#os-lifecycle-modal .osl-cierre-ruta { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#os-lifecycle-modal .osl-cierre-ruta li { position: relative; padding-left: 20px; color: var(--ax-text-2); font-size: var(--ax-fs-md); line-height: 20px; overflow-wrap: anywhere; }
+#os-lifecycle-modal .osl-cierre-ruta li::before { content: ""; position: absolute; left: 2px; top: 6px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--ax-text-3); border-radius: 50%; }
+#os-lifecycle-modal .osl-cierre-ruta li:nth-child(2)::before { background: var(--ax-text-3); }
+#os-lifecycle-modal .osl-cierre-ruta li:first-child:not(:last-child)::after { content: ""; position: absolute; left: 5.5px; top: 16px; bottom: -10px; width: 1px; background: var(--ax-border-strong); }
+#os-lifecycle-modal .osl-cierre-ruta li.is-vacio { color: var(--ax-text-3); }
+#os-lifecycle-modal .osl-cierre-datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px var(--ax-sp-4); margin: 0; }
+#os-lifecycle-modal .osl-cierre-datos div { min-width: 0; }
+#os-lifecycle-modal .osl-cierre-datos dt { color: var(--ax-text-3); font-size: var(--ax-fs-xs); }
+#os-lifecycle-modal .osl-cierre-datos dd { margin: 1px 0 0; color: var(--ax-text); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-medium); line-height: 1.35; overflow-wrap: anywhere; }
+#os-lifecycle-modal .osl-cierre-aviso { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.45; }
+#os-lifecycle-modal .osl-cierre-aviso b { color: var(--ax-text); font-weight: var(--ax-fw-semibold); }
+#os-lifecycle-modal .osl-cierre-aviso .ax-icon { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; }
+#os-lifecycle-modal .osl-cierre-aviso.is-ok .ax-icon { color: var(--ax-ok, var(--ax-text-2)); }
+#os-lifecycle-modal .osl-cierre-aviso.is-atencion .ax-icon { color: var(--ax-warn); }
+
+/* Arribo ──── 28 min ──── Fin. Sirve en Finalizar, en Activado y en el cuadro de la revisión. */
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin { display: grid; gap: 8px; padding: var(--ax-sp-4); border-radius: var(--ax-radius-lg); background: var(--ax-bg); font-family: var(--ax-font); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-linea { display: flex; align-items: flex-end; gap: var(--ax-sp-3); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-punta { display: grid; gap: 6px; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-punta > span, :is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-punta > label { color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-weight: var(--ax-fw-semibold); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-punta > b { height: 44px; color: var(--ax-text); font-size: 24px; font-weight: var(--ax-fw-semibold); line-height: 44px; font-variant-numeric: tabular-nums; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-tramo { position: relative; display: grid; place-items: center; flex: 1 1 0; min-width: 48px; height: 44px; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-tramo::before { content: ""; position: absolute; inset: 50% 0 auto; border-top: 1px solid var(--ax-border-strong); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-tramo output { position: relative; padding: 0 8px; background: var(--ax-bg); color: var(--ax-text-2); font-size: var(--ax-fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-tramo output:empty { display: none; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-campos { display: flex; gap: 6px; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin input[data-fin-hora]:not([type=checkbox]):not([type=radio]) { box-sizing: border-box; width: 104px; height: 44px; padding: 0 10px; border: 1px solid var(--ax-accent); border-radius: var(--ax-radius); background: var(--ax-surface); color: var(--ax-text); font-family: var(--ax-font); font-size: 24px; font-weight: var(--ax-fw-semibold); font-variant-numeric: tabular-nums; text-align: center; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin input[data-fin-hora]:focus { outline: none; box-shadow: var(--ax-focus); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin input[data-fin-hora][aria-invalid="true"]:not([type=checkbox]):not([type=radio]) { border-color: var(--ax-danger-strong); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin select { box-sizing: border-box; width: auto; height: 44px; padding: 0 8px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background-color: var(--ax-surface); color: var(--ax-text); font-family: var(--ax-font); font-size: var(--ax-fs-md); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-nota { min-height: 18px; margin: 0; color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 18px; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-nota.is-mal { color: var(--ax-danger); }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-nota button { padding: 0; border: 0; background: none; color: var(--ax-text); font: inherit; font-weight: var(--ax-fw-medium); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+:is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-nota button:focus-visible { outline: none; border-radius: 4px; box-shadow: var(--ax-focus); }
+#ax-finish-ask > form { width: min(420px, 94vw); }
+@media (max-width: 480px) {
+  #os-lifecycle-modal .osl-cierre-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #os-lifecycle-modal .osl-pie { flex: 1 0 100%; }
+  :is(#os-lifecycle-modal, #ax-finish-ask) .ax-fin .ax-fin-linea { flex-wrap: wrap; row-gap: 8px; }
+}

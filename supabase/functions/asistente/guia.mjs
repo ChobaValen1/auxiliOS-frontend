@@ -36,7 +36,7 @@ Ante la duda, no anules ni reabras: sacá una captura y consultá.`),
   f("g-rutina", ADMIN, "Qué revisar todos los días", "rutina diaria manana tarde control tareas dia empezar cubrir reemplazo vacaciones pendientes",
     `A la mañana:
 1. En Personal › Jornadas, mirá las abiertas. Si quedó una del día anterior, preguntale al chofer si terminó. Muchas siguen de noche y no es un error.
-2. En Servicios › Servicios, resolvé los Servicios creados por el chofer, los que están sin asignar y los atrasados.
+2. En Servicios › Servicios, resolvé los Remitos sin servicio, los que están sin asignar y los atrasados.
 3. Abrí la campana: lo urgente está arriba.
 A la tarde:
 1. En Camiones › Combustible, revisá la pestaña Para revisar.

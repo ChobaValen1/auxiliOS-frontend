@@ -16,9 +16,10 @@ const running = new Map<HTMLElement, ReturnType<typeof animate>>();
 const ease = { type: spring, duration: .48, bounce: .16 };
 const visible = (el: HTMLElement) => !el.hidden && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
+// Callers check visibility first, so a batch reads the layout once instead of once per element.
 function enter(el: HTMLElement, from = 'translateY(14px) scale(.98)', delay = 0) {
   running.get(el)?.cancel();
-  if (reduced.matches || !visible(el)) return;
+  if (reduced.matches) return;
   const control = animate(el, { opacity: [.25, 1], transform: [from, 'none'] }, { ...ease, delay });
   running.set(el, control);
   void control.then(() => {
@@ -97,7 +98,8 @@ function navigation() {
     if (nextKey === key) return;
     const first = !key; key = nextKey;
     pillMotion?.stop();
-    pillMotion = animate(pill, { left: `${next[0]}px`, top: `${next[1]}px`, width: `${next[2]}px`, height: `${next[3]}px` }, reduced.matches || first ? { duration: 0 } : ease);
+    const motion = pillMotion = animate(pill, { left: `${next[0]}px`, top: `${next[1]}px`, width: `${next[2]}px`, height: `${next[3]}px` }, reduced.matches || first ? { duration: 0 } : ease);
+    void motion.then(() => { if (pillMotion === motion) pillMotion = undefined; }); // Stopping a finished motion forces a style pass.
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(position); }
   function peek() {
@@ -238,7 +240,8 @@ function tabs(box: HTMLElement) {
     ink.hidden = false;
     if (key === next) return;
     const first = !key; key = next; control?.stop();
-    control = animate(ink, { left: `${x}px`, width: `${a.width}px`, height: `${a.height}px`, top: `${a.top - b.top}px` }, reduced.matches || first ? { duration: 0 } : ease);
+    const motion = control = animate(ink, { left: `${x}px`, width: `${a.width}px`, height: `${a.height}px`, top: `${a.top - b.top}px` }, reduced.matches || first ? { duration: 0 } : ease);
+    void motion.then(() => { if (control === motion) control = undefined; });
   }
   function schedule() { if (!frame) frame = requestAnimationFrame(update); }
   new MutationObserver(() => { if (!box.contains(ink)) box.append(ink); schedule(); })
@@ -295,7 +298,8 @@ function install() {
   const states = new WeakMap<HTMLElement, string>();
   const selector = '.screen, .ax-backdrop, .modal-backdrop, .psv-backdrop, .ax-stateful, .ax-toasts, .ax-theme-menu, .os-status-tabs, .os-commandbar, .rsm-kpi, .rsm-card, #dash-view-analitica, .dashx-body';
   const pending = new Set<HTMLElement>(); let frame = 0;
-  function inspect(el: HTMLElement) {
+  // Reads the layout and returns what to animate; every write waits until the whole batch was read.
+  function inspect(el: HTMLElement): (() => void) | void {
     if (!el.isConnected) return;
     if (el.matches('.os-commandbar')) {
       if (!initialized.has(el) && el.querySelector('#os-q')) { initialized.add(el); enhanceServiceToolbar(el); }
@@ -310,7 +314,7 @@ function install() {
       if (states.get(el) !== state) {
         states.set(el, state);
         const label = el.querySelector<HTMLElement>('.ax-state-label');
-        if (label) enter(label, 'translateY(7px)');
+        if (label && visible(label)) return () => enter(label, 'translateY(7px)');
       }
       return;
     }
@@ -319,16 +323,25 @@ function install() {
     if (!open || was) return;
     if (el.matches('.screen, #dash-view-analitica, .dashx-body')) {
       const cards = el.querySelectorAll<HTMLElement>('.dashx-kpi, .dashx-card, .dashx-metric, .rsm-kpi, .rsm-card, .os-commandbar, .os-status-tabs');
-      Array.from(cards).filter(visible).slice(0, 12).forEach((card, i) => enter(card, 'translateY(16px)', i * .035));
+      const seen = Array.from(cards).filter(visible).slice(0, 12);
+      return () => seen.forEach((card, i) => enter(card, 'translateY(16px)', i * .035));
     } else {
       const panel = el.querySelector<HTMLElement>('.ax-modal, .modal-box, .psv-dialog') || el;
-      panel.classList.add('ax-motion-panel');
-      enter(panel, mobile.matches ? 'translateY(30px)' : 'translateY(20px) scale(.96)');
+      const show = visible(panel);
+      return () => {
+        panel.classList.add('ax-motion-panel');
+        if (show) enter(panel, mobile.matches ? 'translateY(30px)' : 'translateY(20px) scale(.96)');
+      };
     }
   }
   function queue(el: HTMLElement) {
     pending.add(el);
-    if (!frame) frame = requestAnimationFrame(() => { frame = 0; pending.forEach(inspect); pending.clear(); });
+    if (!frame) frame = requestAnimationFrame(() => { 
+      frame = 0;
+      const batch = Array.from(pending); pending.clear();
+      const animations = batch.map(inspect);
+      animations.forEach(run => run?.());
+    });
   }
   function scan(el: HTMLElement) {
     if (el.matches(selector)) queue(el);

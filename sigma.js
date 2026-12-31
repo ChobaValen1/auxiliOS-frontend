@@ -6952,7 +6952,7 @@ function _restaurarJornadaDesdeStorage() {
   } catch (e) { _jornadaActivaLocal = null; }
 }
 
-window.addEventListener('load', () => {
+document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
   console.log("Iniciando FleetLog...");
 
   _restaurarJornadaDesdeStorage();
@@ -6977,7 +6977,7 @@ window.addEventListener('load', () => {
    else {
     console.warn("No se encontró el input de búsqueda en #remitos-lista. La función de búsqueda no estará disponible.");
    }
-});
+}, 0));
 
 // ── WhatsApp del remito ────────────────────────────────────────
 // Teléfono argentino → número internacional para wa.me (549 + área + número).

@@ -37,6 +37,9 @@
   --ax-danger: #f0716b;        /* vencido, mal, error; 5,8:1 como texto */
   --ax-danger-strong: #e2504a; /* fondos de botón peligroso */
   --ax-danger-soft: rgba(226, 80, 74, .14);
+  --ax-late: #f2456a;          /* demora vencida: carmesí, como texto */
+  --ax-late-deep: #8c1023;     /* se pasó más de la mitad de la demora: relleno rojo oscuro */
+  --ax-late-deep-text: #ffe4e8;
   --ax-ok: #27c47a;            /* guardado, cobrado, completo */
   --ax-ok-soft: rgba(39, 196, 122, .12);
   --ax-info: #6aa6ee;          /* en servicio, enlaces; 6,7:1 */

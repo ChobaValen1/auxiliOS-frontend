@@ -124,7 +124,7 @@
   function marcar() {
     var b = global.document && document.getElementById('ayu-bot');
     if (!b) return;
-    b.hidden = !usa();
+    b.hidden = !usa(); mirarPagina();
     b.setAttribute('aria-expanded', String(estado.abierta));
     b.setAttribute('aria-label', estado.abierta ? 'Cerrar la ayuda' : 'Abrir la ayuda');
   }
@@ -159,9 +159,33 @@
     o.observe(c); mirar();
     new MutationObserver(mirar).observe(c, { childList: true }); // Combustible y otras pantallas se crean al entrar
   }
+  /* Lo que el estilo del bot necesita saber de la página va en clases del body. Con body:has(…) el navegador revisaba toda la página ante cualquier cambio. */
+  var BOTON = '.screen.active :is(.ax-scroll-fab:not(.is-role-hidden, .p3-driver-remitos *), .oh-fab, .doc-fab:not([style*="none"])), .dtr-fab';
+  function mirarPagina() {
+    var d = document, b = d.getElementById('ayu-bot'), foco = d.activeElement, remito = d.getElementById('remitos-nuevo');
+    if (!d.body || !d.body.classList) return;
+    var marcas = {
+      'ayu-visible': !!b && !b.hidden,
+      'ayu-en-remito': !!remito && remito.classList.contains('active'),
+      'ayu-con-boton': !!d.querySelector(BOTON),
+      'ayu-boton-abajo': !!d.querySelector('.oh-fab, .ax-scroll-fab'),
+      'ayu-escribiendo': !!foco && /^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)
+    };
+    for (var k in marcas) if (d.body.classList.contains(k) !== marcas[k]) d.body.classList.toggle(k, marcas[k]);
+  }
+  function cuidarPagina() {
+    var c = document.querySelector('.content'), pedido = 0;
+    if (!c || !global.MutationObserver || cuidarPagina.o) return;
+    var luego = function () { if (!pedido) pedido = requestAnimationFrame(function () { pedido = 0; mirarPagina(); }); };
+    var o = cuidarPagina.o = new MutationObserver(luego);
+    o.observe(c, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+    o.observe(document.body, { childList: true }); // el botón de Camión del chofer se dibuja suelto en la página
+    document.addEventListener('focusin', luego); document.addEventListener('focusout', luego);
+    mirarPagina();
+  }
   function revisar() {
     var p = perfil(), id = (p && p.user_id) || null;
-    if (id !== deQuien) { deQuien = id; despedir(); poner({ charla: [], abierta: false, esperando: false, presentar: false }); if (id) { reloj = setTimeout(invitar, 2500); cuidarLugar(); } } else marcar();
+    if (id !== deQuien) { deQuien = id; despedir(); poner({ charla: [], abierta: false, esperando: false, presentar: false }); if (id) { reloj = setTimeout(invitar, 2500); cuidarLugar(); cuidarPagina(); } } else marcar();
   }
 
   var api = {

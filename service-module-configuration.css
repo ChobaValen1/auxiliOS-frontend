@@ -68,3 +68,11 @@
   #screen-config-services .smc-fields.ax-table-stack tr.smc-group{display:block;padding:14px 0 4px;border-bottom:1px solid var(--ax-border)}
   #screen-config-services .smc-fields.ax-table-stack tr.smc-group th{display:block;padding:0 12px;border:0}
 }
+/* Interruptor de la carga automática. */
+.sv-auto-boton { position: relative; flex: 0 0 40px; width: 40px; height: 24px; padding: 0; border: 1px solid var(--ax-border-strong); border-radius: 12px; background: var(--ax-surface-3); cursor: pointer; }
+.sv-auto-boton i { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--ax-text-2); transition: transform .15s ease; }
+.sv-auto-boton[aria-checked="true"] { border-color: var(--ax-accent); background: var(--ax-accent-soft); }
+.sv-auto-boton[aria-checked="true"] i { background: var(--ax-accent); transform: translateX(16px); }
+.sv-auto-boton:disabled { opacity: .5; cursor: default; }
+.sv-auto-boton:focus-visible { outline: none; box-shadow: var(--ax-focus); }
+@media (prefers-reduced-motion: reduce) { .sv-auto-boton i { transition: none; } }

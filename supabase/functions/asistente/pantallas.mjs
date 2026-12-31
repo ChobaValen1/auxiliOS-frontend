@@ -69,18 +69,19 @@ En Combustible es una lista llamada Período, y para fechas sueltas está Elegir
 Si no aparece nada, casi siempre quedó un filtro puesto o un período que no corresponde.`),
   f("p-columnas", OFICINA, "Elegir qué columnas se ven en una tabla", "personalizar columnas ocultar mostrar agregar sacar orden compacta amplia vista tamano letra guardar para mi",
     `Tocá Columnas o Personalizar columnas, arriba de la tabla. Marcá las que querés ver y cambiá el orden.
-En Servicios también podés elegir la vista Compacta o Amplia y cuánto detalle ver del origen y el destino. Guardar para mí deja esa vista sólo en tu usuario.`),
-  f("p-servicios", OFICINA, "Qué hay en la pantalla Servicios", "pestanas todos atencion programados sin asignar asignados arribados activados remitos a revisar mapa lista historial tres puntos demorado tarde actualizar colores",
-    `Son los servicios en curso. Las pestañas los separan: Todos, Atención, Remitos a revisar, Activados, Programados, Sin asignar, Asignados y Arribados.
-- Arriba: buscador, filtros de Prestadora, Chofer y Móvil, y Lista o Mapa.
+En Servicios, desde ahí también elegís la vista Compacta o Amplia, cuánto detalle ver del origen y el destino, y Restablecer anchos. Guardar para mí deja esa vista sólo en tu usuario.`),
+  f("p-servicios", OFICINA, "Qué hay en la pantalla Servicios", "pestanas todos demorados en curso entrantes por revisar sin asignar asignados arribados via lupa mapa lista historial tres puntos demorado tarde actualizar colores",
+    `Son los servicios en curso y los pedidos que llegan de los portales. Las pestañas los separan: Todos, Demorados, En curso, Entrantes y Por revisar.
+- Arriba: la lupa para buscar, los filtros de Prestadora, Chofer, Móvil y Vía, y Lista o Mapa.
 - El reloj abre el Historial, con los finalizados y anulados.
-- Tocando el estado en la fila lo cambiás o reasignás.
-- Los tres puntos tienen Ver servicio, Editar, Ver recorrido y Anular.
-- «20 min tarde» quiere decir que ya pasó la hora prometida. «Arribó hace 10 min», que el chofer ya está en el lugar.
-- Arriba puede aparecer Servicios creados por el chofer, para asociarlos o crearlos.`),
-  f("p-atencion", OFICINA, "Qué son las pestañas Atención y Programados", "urgente demorado atrasado mas tarde futuro que significa pestana",
-    `- Atención junta los que necesitan que alguien haga algo: sin chofer o móvil, con la hora ya pasada o con un remito para revisar.
-- Programados son los que tienen fecha y hora para más adelante.
+- Tocando la fila ves el servicio completo. Tocando el estado lo cambiás o reasignás.
+- Los tres puntos tienen Editar, Ver recorrido y Anular.
+- Demora restante es lo que falta para la hora prometida: amarillo si está por vencer o recién venció, rojo si ya venció. «-20 min» quiere decir que venció hace 20 minutos.
+- Si un chofer hizo un remito sin servicio, al lado de las pestañas aparece Remitos sin servicio, para asociarlos o crearlos.`),
+  f("p-atencion", OFICINA, "Qué son las pestañas Demorados, Entrantes y Por revisar", "urgente demorado atrasado vencido pedido portal nuevo atencion que significa pestana",
+    `- Demorados junta los que ya pasaron la hora prometida o están por pasarla.
+- Entrantes son los pedidos que llegaron del portal de la prestadora y todavía no están cargados como servicio.
+- Por revisar son los que esperan que los cierres: con remito firmado, activados o con un documento observado.
 Un servicio puede estar en Todos y también en una de ellas: no está repetido.`),
   f("p-mapa", OFICINA, "Ver los servicios en el mapa o el recorrido de uno", "mapa ubicacion ruta recorrido km distancia donde queda",
     `En Servicios › Servicios, cambiá de Lista a Mapa para ver los que están en curso.

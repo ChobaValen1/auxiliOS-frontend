@@ -104,7 +104,7 @@ test('Historial compacto: título arriba, sin resumen ni conteo, tabla con alto 
 test('Servicios activos comparte el formato: sin línea de conteo y con encabezados fijos', () => {
   const js = read('operator-services.js'), css = read('operaciones-ax-v1.css');
   assert.match(css, /#screen-operaciones \.os-results-line \{ display: none; \}/);
-  assert.match(js, /function fitHistoryWrap\(\)\{[^}]*os-map-mode/);
+  assert.match(js, /function measureHistoryWrap\(\)\{[^}]*os-map-mode/);
 });
 
 test('los filtros de prestadora, chofer y móvil se acotan entre sí (opciones en cascada)', () => {

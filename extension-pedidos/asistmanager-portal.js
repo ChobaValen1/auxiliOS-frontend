@@ -6,9 +6,18 @@
   const P = globalThis.AuxAsistManagerParser, C = globalThis.AuxPedidosComun, PORTAL = 'CARDINAL', CADA = 30000, QUIETO = 8000, INTENTOS = 3;
   let ultima = '', uso = 0, leyendo = false;
   const intentos = {};
+  /* Empresa de cada pedido, vista en su detalle: hace falta cuando la columna «Empresa» está oculta. */
+  let empresas = null;
+  async function saberEmpresas(nuevas) {
+    if (!empresas) empresas = (await chrome.storage.local.get('cardinal:empresas'))['cardinal:empresas'] || {};
+    const hay = Object.entries(nuevas || {}).filter(([n, e]) => empresas[n] !== e);
+    if (hay.length) { empresas = Object.fromEntries(Object.entries({ ...empresas, ...Object.fromEntries(hay) }).slice(-200)); await chrome.storage.local.set({ 'cardinal:empresas': empresas }); }
+  }
 
   async function leer(porReloj) {
-    const filas = P.leerLista(document);
+    await saberEmpresas(P.empresaDetalle(document));
+    if (P.sinEmpresa(document, empresas).length && Date.now() - uso > QUIETO) await completar([]);
+    const filas = P.leerLista(document, empresas);
     if (!filas) {
       if (window.top === window && document.querySelector('input[type=password]')) await C.sinSesion(PORTAL);
       return;
@@ -18,7 +27,7 @@
     // Con el buscador escrito la tabla está incompleta: no sirve para saber cuáles ya no están.
     const filtrada = [...document.querySelectorAll('input')].some(i => /buscar/i.test(i.placeholder || '') && i.value.trim());
     const numeros = filas.map(f => f.numero), firma = numeros.join();
-    if (!filtrada && (porReloj || firma !== ultima)) { ultima = firma; await C.leido(PORTAL, numeros); }
+    if (!filtrada && !P.sinEmpresa(document, empresas).some(n => (intentos[n] || 0) < INTENTOS) && (porReloj || firma !== ultima)) { ultima = firma; await C.leido(PORTAL, numeros); }
     if (Date.now() - uso > QUIETO) await completar(numeros);
   }
 
@@ -37,19 +46,20 @@
     });
   }
   async function completar(numeros, pedido) {
-    if (!numeros.length || ocupada()) return;
+    const deQuien = P.sinEmpresa(document, empresas).filter(n => (intentos[n] || 0) < INTENTOS);
+    if (!numeros.length && !deQuien.length || ocupada()) return;
     const g = await chrome.storage.local.get(numeros.map(n => `pedido:${PORTAL}:${n}`));
-    const faltan = numeros.filter(n => !((g[`pedido:${PORTAL}:${n}`] || {}).datos || {}).completo && (pedido || (intentos[n] || 0) < INTENTOS));
+    const faltan = deQuien.concat(numeros.filter(n => !((g[`pedido:${PORTAL}:${n}`] || {}).datos || {}).completo && (pedido || (intentos[n] || 0) < INTENTOS)));
     if (!faltan.length) return;
     const antes = P.seleccionado(document), leidos = [];
     leyendo = true;
     try {
-      for (const n of faltan) { intentos[n] = (intentos[n] || 0) + 1; if (await seleccionar(n)) leidos.push(P.leerDetalle(document)); }
+      for (const n of faltan) { intentos[n] = (intentos[n] || 0) + 1; if (await seleccionar(n)) { await saberEmpresas(P.empresaDetalle(document)); leidos.push(P.leerDetalle(document)); } }
       if (antes && !await seleccionar(antes)) await seleccionar(antes);
     } finally { leyendo = false; }
     await C.anotar(PORTAL, leidos.filter(Boolean));
   }
-  C.alPedir(PORTAL, async n => { if (P.leerLista(document)) await completar([n], true); });
+  C.alPedir(PORTAL, async n => { await saberEmpresas(); if (P.leerLista(document, empresas)) await completar([n], true); });
 
   C.tarea(() => leer(true));
   if (window.top === window) C.tarea(C.limpiar);

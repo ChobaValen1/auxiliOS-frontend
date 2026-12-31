@@ -101,6 +101,7 @@ function paintChanges(id){const slot=el?.querySelector('[data-hd-changes]');if(s
 
 /* ---------- Ficha ---------- */
 function ficha(m){
+  if(m.cuerpo)return`<div class="hd-body">${m.cuerpo}</div>`;/* Mesa activa: el cuerpo lo arma servicios-detalle-v1.js, sin mapa para no cargarlo en cada fila. */
   const kpis=m.kpis.map(k=>`<div class="hd-kpi"><span>${esc(k.label)}</span><strong${k.id?` data-hd-${k.id}`:''}>${esc(k.value)}</strong>${k.hint||k.id?`<small${k.id?` data-hd-${k.id}-hint`:''}>${esc(k.hint||'')}</small>`:''}</div>`).join('');
   const tl=m.timeline.length?`<ol class="hd-tl">${m.timeline.map(e=>`<li class="${e.tone?'hd-tl-'+esc(e.tone):''}"><time>${esc(e.time)}</time><span>${esc(e.label)}${e.note?`<em>${esc(e.note)}</em>`:''}</span></li>`).join('')}</ol>`:'';
   const route=`<dl class="hd-kvs">${row('Base',esc(m.base))}${row('Origen',esc(m.route.origin))}${row('Destino',esc(m.route.destination))}</dl>`;
@@ -117,21 +118,22 @@ function cambios(){return`<div class="hd-body"><section class="hd-sec"><h3>Histo
 function render(m){
   const chips=[`<span class="hd-chip hd-${esc(m.statusTone)}">${esc(m.statusLabel)}</span>`].concat(m.chips.map(c=>`<span class="hd-chip hd-${esc(c.tone||'soft')}">${esc(c.label)}</span>`)).join('');
   const pos=m.position?`<span class="hd-pos" aria-live="polite">${m.position.index} de ${m.position.total}</span>`:'';
+  const pie=m.acciones?m.acciones.map(a=>`<button type="button" class="hd-act${a.principal?' hd-primary':''}" data-hd="${esc(a.key)}">${esc(a.label)}</button>`).join(''):`<button type="button" class="hd-act" data-hd="copy">Copiar resumen</button>${m.canEdit?'<button type="button" class="hd-act" data-hd="edit">Editar servicio</button>':''}${m.canReopen?`<button type="button" class="hd-act" data-hd="reopen">${esc(m.reopenLabel||'Reabrir')}</button>`:''}<button type="button" class="hd-act hd-primary" data-hd="full">Abrir completo</button>`;
   const tab=(v,l)=>`<button type="button" role="tab" class="hd-tab${view===v?' is-on':''}" aria-selected="${view===v}" data-hd="view-${v}">${l}</button>`;
-  return `<header class="hd-head"><div class="hd-grab" aria-hidden="true"></div><div class="hd-top"><div class="hd-id"><small>${esc(m.provider)}${m.type?` · ${esc(m.type)}`:''}</small><strong class="hd-num">${esc(m.number)}</strong></div><div class="hd-tools">${pos}<button type="button" class="hd-btn" data-hd="prev" aria-label="Servicio anterior"${m.position&&m.position.index>1?'':' disabled'}>‹</button><button type="button" class="hd-btn" data-hd="next" aria-label="Servicio siguiente"${m.position&&m.position.index<m.position.total?'':' disabled'}>›</button><button type="button" class="hd-btn" data-hd="close" aria-label="Cerrar detalle">✕</button></div></div><div class="hd-chips">${chips}</div><div class="hd-tabs" role="tablist" aria-label="Vista del detalle">${tab('ficha','Ficha')}${tab('cambios','Cambios')}</div></header>
-<div class="hd-scroll${swap?' hd-swap':''}">${view==='cambios'?cambios():ficha(m)}</div>
-<footer class="hd-foot"><button type="button" class="hd-act" data-hd="copy">Copiar resumen</button>${m.canEdit?'<button type="button" class="hd-act" data-hd="edit">Editar servicio</button>':''}${m.canReopen?`<button type="button" class="hd-act" data-hd="reopen">${esc(m.reopenLabel||'Reabrir')}</button>`:''}<button type="button" class="hd-act hd-primary" data-hd="full">Abrir completo</button></footer>`;
+  return `<header class="hd-head"><div class="hd-grab" aria-hidden="true"></div><div class="hd-top"><div class="hd-id"><small>${esc(m.provider)}${m.type?` · ${esc(m.type)}`:''}</small><strong class="hd-num">${esc(m.number)}</strong></div><div class="hd-tools">${pos}<button type="button" class="hd-btn" data-hd="prev" aria-label="Servicio anterior"${m.position&&m.position.index>1?'':' disabled'}>‹</button><button type="button" class="hd-btn" data-hd="next" aria-label="Servicio siguiente"${m.position&&m.position.index<m.position.total?'':' disabled'}>›</button><button type="button" class="hd-btn" data-hd="close" aria-label="Cerrar detalle">✕</button></div></div><div class="hd-chips">${chips}</div>${m.sinCambios?'':`<div class="hd-tabs" role="tablist" aria-label="Vista del detalle">${tab('ficha','Ficha')}${tab('cambios','Cambios')}</div>`}</header>
+<div class="hd-scroll${swap?' hd-swap':''}">${view==='cambios'&&!m.sinCambios?cambios():ficha(m)}</div>
+<footer class="hd-foot">${pie}</footer>`;
 }
 const isOpen=()=>!!el&&el.classList.contains('is-open');
 function ensure(){
   if(el)return;
   backdrop=document.createElement('div');backdrop.className='hd-backdrop';backdrop.hidden=true;backdrop.addEventListener('click',close);
   el=document.createElement('aside');el.id='os-history-detail';el.className='hd';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-label','Detalle del servicio');el.tabIndex=-1;
-  el.addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(!b||b.disabled)return;const a=b.dataset.hd;if(a==='close')close();else if(a==='prev')nav(-1);else if(a==='next')nav(1);else if(a==='full'){const id=cur;close();host.openFull(id);}else if(a==='edit'){const id=cur;close();host.edit(id);}else if(a==='reopen'){const id=cur;close();host.reopen?.(id);}else if(a==='copy')copy();else if(a==='expand')host.openRoute?.(cur);else if(a==='retry-billing')loadBilling(cur,true),paintBilling(cur);else if(a==='retry-changes')loadChanges(cur,true),paintChanges(cur);else if(a==='view-ficha'||a==='view-cambios')setView(a.slice(5));});
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(!b||b.disabled)return;const a=b.dataset.hd;if(a==='close')close();else if(a==='prev')nav(-1);else if(a==='next')nav(1);else if(a==='full'){const id=cur;close();host.openFull(id);}else if(a==='edit'){const id=cur;close();host.edit(id);}else if(a==='reopen'){const id=cur;close();host.reopen?.(id);}else if(a==='copy')copy();else if(a==='expand')host.openRoute?.(cur);else if(a==='retry-billing')loadBilling(cur,true),paintBilling(cur);else if(a==='retry-changes')loadChanges(cur,true),paintChanges(cur);else if(a==='view-ficha'||a==='view-cambios')setView(a.slice(5));else host.action?.(a,cur,b);});
   document.addEventListener('keydown',e=>{if(!isOpen())return;const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');if(e.key==='Escape'){e.preventDefault();close();}else if(e.key==='ArrowDown'&&!typing){e.preventDefault();nav(1);}else if(e.key==='ArrowUp'&&!typing){e.preventDefault();nav(-1);}});
   document.body.append(backdrop,el);
 }
-function mark(){document.querySelectorAll('#os-table-body tr.os-row-selected').forEach(r=>r.classList.remove('os-row-selected'));if(cur==null)return;const r=[...document.querySelectorAll('#os-table-body tr[data-service-id]')].find(x=>x.dataset.serviceId===String(cur));if(r)r.classList.add('os-row-selected');}
+function mark(){document.querySelectorAll('#os-table-body tr.os-row-selected').forEach(r=>r.classList.remove('os-row-selected'));if(cur==null)return;const r=[...document.querySelectorAll('#os-table-body tr')].find(x=>x.dataset.serviceId===String(cur)||'pedido:'+x.dataset.inboundId===String(cur));if(r)r.classList.add('os-row-selected');}
 function paint(animate){
   const m=host.model(cur);
   if(!m){close();return;}
@@ -140,8 +142,8 @@ function paint(animate){
   if(MAP.host?.parentNode)MAP.host.remove();
   swap=!!animate;el.innerHTML=render(m);swap=false;el.dataset.id=String(cur);
   if(same){const n=el.querySelector('.hd-scroll');if(n)n.scrollTop=top;}
-  if(view==='cambios'){loadChanges(cur,false);paintChanges(cur);}
-  else{if(m.showBilling){loadBilling(cur,false);paintBilling(cur);}void mountMap(m);}
+  if(view==='cambios'&&!m.sinCambios){loadChanges(cur,false);paintChanges(cur);}
+  else{if(m.showBilling){loadBilling(cur,false);paintBilling(cur);}if(!m.cuerpo)void mountMap(m);}
   mark();
 }
 function setView(v){if(v===view)return;view=v;paint(true);}

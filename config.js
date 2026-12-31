@@ -57,10 +57,13 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
   Date.prototype.toLocaleString = function (locales, options) {
     return isSpanish(locales) ? nativeString.call(this, 'es-AR', normalize(options, 'datetime')) : nativeString.call(this, locales, options);
   };
-  const NativeDTF = Intl.DateTimeFormat;
+  const NativeDTF = Intl.DateTimeFormat, formatters = new Map();
   function AuxDateTimeFormat(locales, options) {
-    if (!isSpanish(locales)) return new NativeDTF(locales, options);
-    return new NativeDTF('es-AR', normalize(options, 'date'));
+    // Armar un formateador es lento y una lista pide cientos iguales: se guarda uno por combinación (no cambian después de creados).
+    const key = JSON.stringify([locales, options]);
+    let f = formatters.get(key);
+    if (!f) formatters.set(key, f = isSpanish(locales) ? new NativeDTF('es-AR', normalize(options, 'date')) : new NativeDTF(locales, options));
+    return f;
   }
   AuxDateTimeFormat.prototype = NativeDTF.prototype;
   AuxDateTimeFormat.supportedLocalesOf = NativeDTF.supportedLocalesOf.bind(NativeDTF);
@@ -83,7 +86,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'servicios-v831-20261231';
+window.AUXILIOS_BUILD_ID = 'servicios-v834-20261231';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -183,10 +186,21 @@ async function loadCriticalAuxiliosModules() {
     loadAuxiliosModule('auxilios-address-parts-v1', '/address-parts-v1.js'),
     loadAuxiliosModule('auxilios-km-rounding-v1', '/km-rounding-v1.js'),
     loadAuxiliosModule('auxilios-intake-match-v1', '/operator-intake-match-v1.js'),
+    // Mesa de Servicios activos: pestañas, tabla de seis columnas y paneles laterales.
+    loadAuxiliosModule('auxilios-servicios-texto-v1', '/servicios-texto-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-columnas-v1', '/servicios-columnas-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-anchos-v1', '/servicios-anchos-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-buscador-v1', '/servicios-buscador-v1.js'),
+    loadAuxiliosModule('auxilios-servicio-horas-v1', '/servicio-horas-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-vista-v1', '/servicios-vista-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-movimiento-v1', '/servicios-movimiento-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-detalle-v1', '/servicios-detalle-v1.js'),
+    loadAuxiliosModule('auxilios-servicios-remitos-v1', '/servicios-remitos-v1.js'),
     // Orden de tablas al tocar el título: lo usan Servicios, Historial y Facturación.
     loadAuxiliosModule('auxilios-table-sort-v1', '/ui/table-sort-v1.js')
   ]);
   loadAuxiliosStyle('auxilios-table-sort-v1-css', '/ui/table-sort-v1.css');
+  loadAuxiliosStyle('auxilios-servicios-vista-v1-css', '/servicios-vista-v1.css');
   await Promise.all([
     loadAuxiliosModule('auxilios-billing-bases', '/billing-bases.js'),
     loadAuxiliosModule('auxilios-operator-services', '/operator-services.js'),
@@ -201,6 +215,8 @@ async function loadCriticalAuxiliosModules() {
 
   // El botón Nuevo servicio no se habilita hasta que el modal definitivo y sus dependencias estén listos.
   await loadAuxiliosModule('auxilios-operator-service-workspace-reactive-v1', '/operator-service-workspace-reactive-v1.js');
+  loadAuxiliosStyle('auxilios-servicio-esqueleto-v1-css', '/servicio-esqueleto-v1.css');
+  await loadAuxiliosModule('auxilios-servicio-esqueleto-v1', '/servicio-esqueleto-v1.js');
   await loadAuxiliosModule('auxilios-operator-wizard', '/operator-service-wizard.js');
   await loadAuxiliosModule('auxilios-toll-route-detection-v1', '/toll-route-detection-v1.js');
   await loadAuxiliosModule('auxilios-finish-time-v1', '/finish-time-v1.js');
@@ -233,6 +249,9 @@ async function loadCriticalAuxiliosModules() {
   await loadAuxiliosModule('auxilios-private-service-v1', '/private-service-v1.js');
   // Pedidos entrantes: lo que la extensión lee en el portal de la prestadora.
   loadAuxiliosStyle('auxilios-pedidos-entrantes-v1-css', '/pedidos-entrantes-v1.css');
+  // Va antes que los pedidos: la primera lectura ya sabe si la carga automática está prendida.
+  await loadAuxiliosModule('auxilios-direcciones-v1', '/direcciones-v1.js');
+  await loadAuxiliosModule('auxilios-carga-automatica-v1', '/carga-automatica-v1.js');
   await loadAuxiliosModule('auxilios-pedidos-entrantes-v1', '/pedidos-entrantes-v1.js');
   // «Instalar extensión»: botón de la barra y del menú del usuario.
   loadAuxiliosStyle('auxilios-extension-instalar-v1-css', '/extension-instalar-v1.css');
@@ -285,7 +304,22 @@ async function loadSecondaryAuxiliosModules() {
   ]);
 }
 
+// Los módulos del arranque se ejecutan en orden, uno detrás de otro. Sin esto también se bajaban de a uno
+// (unos 40 viajes seguidos). Se piden todos juntos apenas se lee este archivo y después se ejecutan en el mismo orden.
+// La lista sale de la propia función para que nunca quede desactualizada.
+function preloadCriticalAuxiliosModules() {
+  for (const [, tipo, id, ruta] of String(loadCriticalAuxiliosModules).matchAll(/loadAuxilios(Module|Style)\('([^']+)', '([^']+)'\)/g)) {
+    if (document.getElementById(id)) continue;
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = tipo === 'Module' ? 'script' : 'style';
+    link.href = versionedAuxiliosAsset(ruta);
+    document.head.appendChild(link);
+  }
+}
+
 setNavigationBooting(true);
+preloadCriticalAuxiliosModules();
 
 window.addEventListener('DOMContentLoaded', async () => {
   try {

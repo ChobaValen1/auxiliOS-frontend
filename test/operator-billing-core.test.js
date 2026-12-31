@@ -172,7 +172,7 @@ test('Facturación incorpora Peajes sin duplicar la carga operativa',()=>{
 });
 
 test('exportador usa SheetJS ya cargado y genera XLSX real',()=>{
-  assert.match(index,/xlsx\.full\.min\.js/);
+  assert.match(index,/librerias-v1\.js/);assert.match(fs.readFileSync('librerias-v1.js','utf8'),/xlsx\.full\.min\.js/);
   assert.match(excelExport,/window\.XLSX/);
   assert.match(excelExport,/utils\.aoa_to_sheet/);
   assert.match(excelExport,/utils\.book_new/);

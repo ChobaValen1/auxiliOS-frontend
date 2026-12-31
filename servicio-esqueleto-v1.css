@@ -1,0 +1,27 @@
+/* Ficha del servicio en bloques vacíos (servicio-esqueleto-v1.js). Tapa la pantalla, como el formulario real. */
+#servicio-esqueleto { position: fixed; inset: 0; z-index: 100000; display: grid; grid-template-rows: 52px minmax(0, 1fr) 56px; background: var(--ax-bg); outline: 0; transition: opacity .16s ease-out; }
+#servicio-esqueleto.se-va { opacity: 0; }
+#servicio-esqueleto > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--ax-border); background: var(--ax-surface); }
+#servicio-esqueleto > header span { display: block; color: var(--ax-text-3); font: 500 12px/1.3 var(--ax-font); }
+#servicio-esqueleto h2 { margin: 0; color: var(--ax-text); font: 600 16px/1.25 var(--ax-font); }
+#servicio-esqueleto button { min-height: 34px; padding: 0 14px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: transparent; color: var(--ax-text); font: 600 13px var(--ax-font); cursor: pointer; }
+#servicio-esqueleto button:hover { background: var(--ax-surface-3); }
+#servicio-esqueleto button:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
+#servicio-esqueleto > footer { display: flex; align-items: center; padding: 0 16px; border-top: 1px solid var(--ax-border); background: var(--ax-surface); color: var(--ax-text-2); font: 500 13px var(--ax-font); }
+#servicio-esqueleto .sk-columnas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: hidden; }
+#servicio-esqueleto .sk-columnas > div { display: grid; align-content: start; gap: 12px; padding: 14px 12px; border-right: 1px solid var(--ax-border); }
+#servicio-esqueleto .sk-columnas > div:last-child { border-right: 0; }
+#servicio-esqueleto .sk-tarjeta { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--ax-border); border-radius: var(--ax-radius-lg); background: var(--ax-surface); }
+#servicio-esqueleto .sk-fila { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+#servicio-esqueleto .sk-campo { display: grid; gap: 7px; }
+/* El brillo cruza toda la pantalla a la vez: el fondo es fijo y cada bloque muestra su parte. */
+#servicio-esqueleto .sk-b { display: block; border-radius: 6px; background: linear-gradient(100deg, var(--ax-surface-3) 38%, var(--ax-border-strong) 50%, var(--ax-surface-3) 62%) fixed; background-size: 220% 100%; animation: sk-brillo .8s linear infinite; }
+#servicio-esqueleto .sk-rotulo { width: 45%; height: 9px; }
+#servicio-esqueleto .sk-titulo { width: 38%; height: 12px; }
+#servicio-esqueleto .sk-caja { height: 34px; border-radius: 8px; }
+@keyframes sk-brillo { from { background-position: 160% 0; } to { background-position: -60% 0; } }
+@media (max-width: 900px) {
+  #servicio-esqueleto .sk-columnas { grid-template-columns: minmax(0, 1fr); }
+  #servicio-esqueleto .sk-columnas > div { border-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { #servicio-esqueleto { transition: none; } #servicio-esqueleto .sk-b { animation: none; background: var(--ax-surface-3); } }

@@ -50,7 +50,7 @@ test('Facturación: clip, recorrido bajo los km y aviso de servicio enganchado s
 
 test('Tablas: filtro «Enganchados», barra que une A y B y columna «Enganche» en el Excel', () => {
   const ops = read('operator-services.js');
-  assert.match(ops, /S\.status==='chained'\?Boolean\(window\.AuxEngancheClip\?\.isChained\(s\.service_id\)\)/);
+  assert.match(ops, /chained:s=>Boolean\(window\.AuxEngancheClip\?\.isChained\(s\.service_id\)\)/);
   assert.match(ops, /\['chained','Enganchados'\]/);
   assert.match(ops, /AuxEngancheClip\?\.warm\?\.\(S\.services\.map/);
   assert.match(ops, /auxilios:chain-modes-ready/);

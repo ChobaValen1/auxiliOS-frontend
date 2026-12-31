@@ -66,7 +66,7 @@ test('sin horas actuales el plan sigue por km, y uno sólo por horas avisa que f
 
 test('las pantallas de services usan el estado calculado con horas', () => {
   assert.match(supa, /\.\.\.estadoServicePlan\(plan, log, currentKm, currentHours\)/);
-  assert.match(supa, /cargarPlanesDetalleOptimizados\(t\.truck_id, t\.current_km, t\.current_hours \?\? 0\)/);
+  assert.match(supa, /cargarPlanesDetalleOptimizados\(t\.truck_id, t\.current_km, t\.current_hours \?\? 0, previos\)/);
   assert.match(sigma, /const nextDue\s+= textoProximoService\(p\) \|\| '—'/);
   assert.match(sigma, /sin_horas: '— Sin horas actuales'/);
   assert.match(detalle, /p\.manda === 'horas'/);
