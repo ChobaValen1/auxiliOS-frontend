@@ -23,8 +23,8 @@
 
   // Devuelve el File de la foto, o null si se cerró. alTelefono y alGaleria se llaman dentro del toque
   // del chofer, porque el navegador sólo deja abrir el selector de archivos en respuesta a un toque.
-  // forma: 'alto' (ticket) o 'ancho' (tablero). destino: elemento del formulario al que va la foto.
-  function abrir({ titulo = 'Foto del ticket', guia = 'Que se vea el ticket entero y con luz', nombre = 'ticket.jpg', forma = 'alto', destino = null, alTelefono, alGaleria } = {}) {
+  // forma: 'alto' (ticket) o 'ancho' (tablero, patente). pregunta: lo que se controla al revisar la foto. destino: elemento del formulario al que va la foto.
+  function abrir({ titulo = 'Foto del ticket', guia = 'Que se vea el ticket entero y con luz', nombre = 'ticket.jpg', forma = 'alto', pregunta = '¿Se leen los números?', destino = null, alTelefono, alGaleria } = {}) {
     if (abierta) return abierta;
     const doc = global.document;
     abierta = new Promise(resolve => {
@@ -96,7 +96,7 @@
         apagar();
         foto = new File([blob], nombre, { type: 'image/jpeg' });
         url = URL.createObjectURL(foto); img.src = url;
-        poner('revisar', '¿Se leen los números?');
+        poner('revisar', pregunta);
         $('[data-t="usar"]').focus({ preventScroll: true });
       }
 
