@@ -256,6 +256,7 @@
 #os-lifecycle-modal .osl-cierre-modal > header p { color: var(--ax-text-3); font-variant-numeric: tabular-nums; }
 #os-lifecycle-modal .osl-cierre-modal .osl-body { display: grid; gap: var(--ax-sp-5); padding-top: var(--ax-sp-5); padding-bottom: var(--ax-sp-5); }
 #os-lifecycle-modal .osl-cierre-modal .osl-warning { margin-top: 0; }
+#os-lifecycle-modal .osl-cierre-modal .rto-resumen { margin: 0; }
 #os-lifecycle-modal .osl-pie { margin-right: auto; align-self: center; color: var(--ax-text-3); font-size: var(--ax-fs-sm); line-height: 1.35; }
 #os-lifecycle-modal .ax-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #os-lifecycle-modal .osl-cierre { display: grid; gap: var(--ax-sp-3); min-width: 0; }

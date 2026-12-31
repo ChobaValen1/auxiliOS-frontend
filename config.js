@@ -86,7 +86,7 @@ if (AUXILIOS_RUNTIME.edition === 'monogruero' && !/\/solo(\.html)?$/.test(locati
 })();
 
 // Build visible para distinguir previews y evitar confundir ramas antiguas.
-window.AUXILIOS_BUILD_ID = 'servicios-v823-20261231';
+window.AUXILIOS_BUILD_ID = 'servicios-v825-20261231';
 
 const AUXILIOS_ASSET_VERSION = encodeURIComponent(window.AUXILIOS_BUILD_ID);
 function versionedAuxiliosAsset(path) {
@@ -231,6 +231,9 @@ async function loadCriticalAuxiliosModules() {
   loadAuxiliosStyle('auxilios-private-collection-v1-css', '/private-collection-v1.css');
   await loadAuxiliosModule('auxilios-private-collection-v1', '/private-collection-v1.js');
   await loadAuxiliosModule('auxilios-operator-remito-review-v2', '/operator-remito-review-v2.js');
+  // Tercerizado: enviarle el remito por WhatsApp y mostrar quién lo hizo en la revisión.
+  loadAuxiliosStyle('auxilios-remito-tercerizado-operador-v1-css', '/remito-tercerizado-operador-v1.css');
+  await loadAuxiliosModule('auxilios-remito-tercerizado-operador-v1', '/remito-tercerizado-operador-v1.js');
 
   await loadAuxiliosModule('auxilios-operator-billing-export', '/operator-billing-export.js');
   await loadAuxiliosModule('auxilios-operator-invoices', '/operator-invoices.js');

@@ -102,7 +102,7 @@
     R.action=null;
     $('#os-review-title').textContent=R.readOnly?'Remito firmado':'Revisión y cierre';
     $('#os-review-subtitle').textContent=`Remito ${remito.remito_number||remito.remito_id} · Servicio ${service.service_order_number||service.service_number} · ${service.company_name||'Prestadora'}`;
-    $('#os-review-body').innerHTML=`<section class="os-review-summary-panel" data-review-mode="idle" data-has-differences="${differences}"><div class="os-review-format"><span>Formato de cobro de peajes</span><b>${esc(tollCoverageLabel(s.toll_coverage_mode,!!s.service_id))}</b></div><div class="os-review-reconciliation"><b>Resultado al aprobar</b><span>Lo informado reemplaza la línea planificada coincidente. Todo lo demás planificado se conserva para Facturación.</span></div><div class="os-review-summary-grid"><section class="os-review-summary-column" data-review-side="planned"><h3>Planificado por Operaciones</h3>${summarySection('toll',data,'planned')}${summarySection('excess',data,'planned')}</section><section class="os-review-summary-column" data-review-side="reported"><h3>${data.administrative_corrections?'Informado · Corregido':'Informado por el chofer'}</h3>${summarySection('toll',data,'reported')}${summarySection('excess',data,'reported')}</section></div><div id="os-review-errors" class="os-review-errors"></div></section>`;
+    $('#os-review-body').innerHTML=(window.AuxRemitoTercero?.resumen?.(data)||'')+`<section class="os-review-summary-panel" data-review-mode="idle" data-has-differences="${differences}"><div class="os-review-format"><span>Formato de cobro de peajes</span><b>${esc(tollCoverageLabel(s.toll_coverage_mode,!!s.service_id))}</b></div><div class="os-review-reconciliation"><b>Resultado al aprobar</b><span>Lo informado reemplaza la línea planificada coincidente. Todo lo demás planificado se conserva para Facturación.</span></div><div class="os-review-summary-grid"><section class="os-review-summary-column" data-review-side="planned"><h3>Planificado por Operaciones</h3>${summarySection('toll',data,'planned')}${summarySection('excess',data,'planned')}</section><section class="os-review-summary-column" data-review-side="reported"><h3>${data.administrative_corrections?'Informado · Corregido':'Informado por el chofer'}</h3>${summarySection('toll',data,'reported')}${summarySection('excess',data,'reported')}</section></div><div id="os-review-errors" class="os-review-errors"></div></section>`;
     renderFooter(data);
   }
 
@@ -301,10 +301,11 @@ ${cell('Cantidad',p?qtyText(p.qty):dash,qtyText(r.qty),!p||Math.abs(p.qty-r.qty)
      Finalizar y cerrar está en el pie del formulario, junto a Guardar: no hay botones de cierre dentro de esta sección. */
   function renderEmbedded(){
     const host=document.getElementById(E.hostId);if(!host||!E.detail)return;
-    if(embeddedReadOnly()||!canResolve()){host.innerHTML='';syncFinishButton();return;}
+    const externo=window.AuxRemitoTercero?.resumen?.(E.detail)||'';
+    if(embeddedReadOnly()||!canResolve()){host.innerHTML=externo;syncFinishButton();return;}
     const rows=pendingEmbeddedRows();
-    if(!rows.length){host.innerHTML='<section class="os-embedded-review is-clear"><div class="os-embedded-clear"><b>✓ Sin diferencias con lo informado por el chofer</b></div></section>';syncFinishButton();return;}
-    host.innerHTML=`<section class="os-embedded-review"><header><b>Por revisar</b><em>${groupedEmbeddedRows(rows).length}</em><small>Aprobar suma el cargo al servicio. Rechazar lo deja afuera y pide un motivo.</small></header><div class="os-embedded-list">${groupedEmbeddedRows(rows).map(embeddedLine).join('')}</div></section>`;
+    if(!rows.length){host.innerHTML=externo||'<section class="os-embedded-review is-clear"><div class="os-embedded-clear"><b>✓ Sin diferencias con lo informado por el chofer</b></div></section>';syncFinishButton();return;}
+    host.innerHTML=externo+`<section class="os-embedded-review"><header><b>Por revisar</b><em>${groupedEmbeddedRows(rows).length}</em><small>Aprobar suma el cargo al servicio. Rechazar lo deja afuera y pide un motivo.</small></header><div class="os-embedded-list">${groupedEmbeddedRows(rows).map(embeddedLine).join('')}</div></section>`;
     syncFinishButton();
   }
   /* Finalizar y cerrar vive en el pie del formulario; se habilita cuando no quedan diferencias. */
@@ -393,7 +394,7 @@ ${cell('Cantidad',p?qtyText(p.qty):dash,qtyText(r.qty),!p||Math.abs(p.qty-r.qty)
     try{
       E.detail=data;E.serviceId=serviceId;E.rejections=new Map();E.decisions=new Map(Object.entries(report.data?.decisions||{}));
       const pending=embeddedRows(data).filter(({kind,id})=>!isResolved(kind,id)).length;
-      return{pending,payload:pending?null:embeddedPayload()};
+      return{pending,payload:pending?null:embeddedPayload(),external:window.AuxRemitoTercero?.resumen?.(data)||''};
     }finally{Object.assign(E,saved);}
   }
   async function quickFinalize(serviceId,payload,finishAt){
