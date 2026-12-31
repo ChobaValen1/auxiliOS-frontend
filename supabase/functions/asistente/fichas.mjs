@@ -219,6 +219,7 @@ Para asociar, el servicio tiene que estar sin asignar, asignado o arribado, y co
 El segundo chofer necesita la jornada iniciada con su camión.`),
   f("of-no-aparece-chofer", OFICINA, "Al chofer no le aparece el servicio o no puede hacer el remito", "chofer dice no ve no puede empezar formato peajes",
     `- Fijate que esté asignado a esa persona y al camión con el que abrió la jornada.
+- Que entre a Servicios y toque actualizar, con buena señal.
 - Si es para más tarde, lo ve abajo, entre los programados.
 - «Operaciones debe definir el formato de cobro de peajes»: editá el servicio, elegí el formato y guardá.
 - «Iniciá la jornada con el móvil asignado»: que inicie la jornada, o reasigná el servicio al camión que usa.
