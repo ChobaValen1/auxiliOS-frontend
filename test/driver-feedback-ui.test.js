@@ -32,10 +32,10 @@ test('el móvil deja visible sólo la jornada abierta y deriva el resto al histo
 });
 
 test('panel bloquea la pantalla al cargar y Servicios recibe contador asignado',()=>{
-  const css=read('sigma.css'),bridge=read('operator-service-bridge.js'),js=read('sigma.js');
+  const css=read('sigma.css'),bridge=read('operator-service-bridge.js'),js=read('alertas-v1.js');
   assert.match(css,/\.loading-status\{position:fixed!important;inset:0!important/);
   assert.match(bridge,/function updateAssignedBadge/);
   assert.match(bridge,/\['assigned','at_origin'\]\.includes\(s\.status\)/);
   assert.match(bridge,/p3-nav-badge/);
-  assert.match(js,/function alxBellClick\(\)[\s\S]*goTo\('remitos'\)/);
+  assert.match(js,/function campanita\(\)[\s\S]*goTo\('remitos'\)/);
 });

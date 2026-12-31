@@ -2,12 +2,14 @@
 // Para corregir o agregar una respuesta se edita acá y se vuelve a desplegar la función.
 // claves: otras palabras con las que alguien lo preguntaría. No se muestran.
 import { PANTALLAS } from "./pantallas.mjs";
+import { GUIA } from "./guia.mjs";
 
 const TODOS = ["chofer", "operador", "administracion"], CHOFER = ["chofer"], OFICINA = ["operador", "administracion"], OPERADOR = ["operador"], ADMIN = ["administracion"];
 const f = (id, roles, titulo, claves, texto) => ({ id, roles, titulo, claves, texto });
 
 export const FICHAS = [
   ...PANTALLAS,
+  ...GUIA,
   /* ── Chofer ── */
   f("ch-primera-vez", CHOFER, "Es mi primera vez con la app", "primera nuevo empezar usar arrancar sistema aprender por donde empiezo como funciona no entiendo nada ayuda",
     `Un día de trabajo tiene cuatro momentos:
@@ -188,7 +190,7 @@ Un servicio pasa por Sin asignar, Asignado, Arribado y Finalizado.`),
 3. Con diferencias se abre «Revisión y cierre»: decidí cada peaje y excedente y quién lo paga, y tocá Guardar y finalizar.
 4. Sin remito firmado, pedíselo primero al chofer. Si no es posible, usá «Cierre sin remito firmado» y explicá el motivo en Observaciones.
 Si es un particular y no pagó, usá primero Registrar cobro.
-Si rechazás un peaje del chofer que Operaciones también había cargado, revisá la tabla antes de guardar: se pueden borrar los dos.`),
+Si rechazás un peaje del chofer que Operaciones también había cargado, revisá la tabla antes de guardar: se pueden borrar los dos. El motivo del rechazo no queda guardado: escribilo también en Observaciones.`),
   f("of-reabrir-servicio", OFICINA, "Se finalizó o se anuló un servicio por error", "reabrir quitar finalizado quitar anulado deshacer revertir facturado",
     `1. Buscá el servicio en Historial.
 2. Tocá el estado, o los tres puntos, y elegí Quitar finalizado o Quitar anulado.
@@ -222,7 +224,8 @@ El segundo chofer necesita la jornada iniciada con su camión.`),
 - «Iniciá la jornada con el móvil asignado»: que inicie la jornada, o reasigná el servicio al camión que usa.
 Que no lo cargue por su cuenta mientras tanto: así se duplican.`),
   f("of-sonidos", OFICINA, "Sonidos y avisos en la computadora", "notificaciones parlante volumen aviso campana",
-    `Tocá el parlante, arriba a la derecha. Ahí prendés los sonidos, elegís el volumen y activás los avisos con AuxiliOS cerrado. Chrome tiene que estar abierto para que lleguen.`),
+    `Tocá la campana, arriba a la derecha. Al pie del panel prendés los sonidos, elegís el volumen y activás los Avisos con AuxiliOS cerrado. Chrome tiene que estar abierto para que lleguen.
+Si dice que el navegador los tiene bloqueados, tocá el ícono a la izquierda de la dirección, permití las notificaciones y recargá la página.`),
   f("op-primera-vez", OPERADOR, "Es mi primera vez con el sistema", "primera nuevo empezar usar aprender por donde empiezo como funciona no entiendo nada ayuda",
     `Casi todo tu trabajo pasa en Servicios › Servicios:
 1. Cargá los pedidos con Nuevo servicio.
@@ -300,30 +303,34 @@ Ojo: un cambio de tarifa modifica lo que se factura. Revisá la fecha de vigenci
 - «Este camión ya tiene una jornada abierta»: otro chofer no cerró. Confirmá con esa persona y cerrá su jornada.
 - «Ya registraste tu jornada con el camión»: si tiene que seguir, reabrila.
 - «El KM ingresado es menor al último registrado»: hay un kilometraje equivocado en un registro anterior del camión. Mirá la ficha del odómetro alto.
+- Pide confirmar un salto grande de km: que revise el número y, si está bien, toque de nuevo.
+- Pide un motivo por la Grilla: no está bloqueado. Escribe el motivo y toca Abrir jornada igual.
+- Pide foto u horas de motor: la foto es obligatoria, y las horas se piden en los móviles 120 y 122.
 No cambies el kilometraje desde Configuración › Camiones: fija una base nueva para el camión.`),
   f("ad-cerrar-jornada", ADMIN, "Cerrar una jornada que quedó abierta", "chofer olvido cerrar jornada abierta",
     `1. Confirmá con el chofer que terminó y pedile la hora y el kilometraje final, con foto del tablero.
 2. En Personal › Jornadas, abrí la jornada y tocá Cerrar jornada.
 3. Completá el kilometraje final y la hora de fin en 24 horas.
 4. Elegí el motivo y confirmá.
-La rendición de efectivo no se completa sola: hay que pedírsela. No inventes la hora ni los kilómetros.`),
+La rendición de efectivo no se completa sola: hay que pedírsela. No inventes la hora ni los kilómetros: si el chofer no contesta y nadie necesita el camión, dejala abierta hasta hablar.`),
   f("ad-corregir-jornada", ADMIN, "Corregir un kilometraje o un horario de una jornada", "editar jornada dato mal hora km sueldo aprobado",
     `1. En Personal › Jornadas, abrí la jornada y compará el dato con la foto del tablero.
 2. Tocá Editar jornada, corregí solo lo que está mal y elegí el motivo.
 3. Mirá «Vas a cambiar» y tocá Guardar corrección.
 En una jornada abierta, el final se carga con Cerrar jornada.
+Si avisa que son más de 1.500 km o más de 16 horas, volvé a mirar antes de confirmar.
 Si avisa que el sueldo de ese mes ya está aprobado o pagado, no cambia solo: queda marcado para revisar.`),
   f("ad-odometro-alto", ADMIN, "El odómetro quedó más alto que el real", "km de mas numero mal leido foto ia camion frena kilometraje mayor",
     `1. Pedile al chofer una foto actual del tablero.
 2. En Personal › Jornadas, compará las últimas jornadas de ese camión con sus fotos. Mirá también sus cargas en Camiones › Combustible.
 3. Corregí el registro equivocado con Editar jornada, o la carga de combustible. Si el error pasó a la jornada siguiente, corregí las dos, desde la más vieja.
 4. Pedile al chofer que recargue y pruebe. El kilometraje del camión se recalcula solo.
-No le pidas que ponga un número inventado para poder salir.`),
+No le pidas que ponga un número inventado para poder salir. Si tiene que salir ya, que use otro camión libre.`),
   f("ad-reabrir-jornada", ADMIN, "Reabrir una jornada", "chofer cerro por error volver abrir",
     `1. Abrí la jornada y tocá Reabrir jornada.
 2. Elegí el motivo y confirmá.
 3. Avisale al chofer que tiene que cerrarla y rendir de nuevo: el kilometraje final y la hora de fin se borran.
-No deja si el chofer o el camión ya tienen otra jornada abierta, ni si la rendición ya fue revisada.`),
+No deja si el chofer o el camión ya tienen otra jornada abierta, ni si la rendición ya fue revisada. En el primer caso, cerrá antes la otra; en el segundo, usá Editar jornada.`),
   f("ad-jornada-equivocada", ADMIN, "La jornada se abrió con otro chofer o camión", "anular jornada movil equivocado cambiar chofer",
     `El chofer, el camión y la fecha no se cambian desde la app.
 - Si la jornada no tiene servicios, combustible ni gastos: tocá Anular jornada y que el chofer inicie la correcta.
@@ -331,7 +338,8 @@ No deja si el chofer o el camión ya tienen otra jornada abierta, ni si la rendi
 Una jornada anulada se recupera desde el botón Jornadas anuladas.`),
   f("ad-fecha-corrida", ADMIN, "La jornada aparece con la fecha del día siguiente", "fecha mal noche 21 dia siguiente",
     `Es un error conocido: les pasa a las jornadas que se inician después de las 21:00. El chofer puede trabajar igual.
-No la anules. Anotá el chofer, el camión y la hora real de inicio, y pasale el caso a quien mantiene AuxiliOS.`),
+No la anules. Anotá el chofer, el camión y la hora real de inicio, y pasale el caso a quien mantiene AuxiliOS.
+Si al otro día no puede iniciar con el mismo camión porque ya la registró, avisá en el momento. Si es urgente, puede salir con otro camión libre.`),
   f("ad-acceso", ADMIN, "Recuperarle el acceso a alguien", "contrasena clave enlace llave olvido usuario",
     `1. Entrá a Configuración › Usuarios y permisos › Personal / Choferes.
 2. Si figura suspendido, averiguá por qué antes de reactivarlo.

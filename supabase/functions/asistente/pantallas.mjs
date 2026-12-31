@@ -47,12 +47,11 @@ Sólo se puede mirar: si hay que cambiar un turno, hablalo con Operaciones o Adm
 Si dice que el presupuesto ya está pago, no le cobres nada.`),
 
   /* ── Todas las personas de la oficina ── */
-  f("p-menu", OFICINA, "Qué hay en el menú y en la barra de arriba", "donde esta pantallas navegar moverse botones campana parlante sol menu lateral izquierda secciones encontrar",
+  f("p-menu", OFICINA, "Qué hay en el menú y en la barra de arriba", "donde esta pantallas navegar moverse botones campana sol menu lateral izquierda secciones encontrar",
     `El menú está a la izquierda y agrupa las pantallas: tocá un grupo, como Servicios o Camiones, y se abre lo que tiene adentro. Abajo de todo están el Historial y Cerrar sesión.
 Arriba a la derecha:
 - El sol o la luna cambia entre tema claro y oscuro.
-- El parlante maneja los sonidos y avisos.
-- La campana muestra las notificaciones.`),
+- La campana abre las Alertas. Al pie están los sonidos y los avisos.`),
   f("p-tema", OFICINA, "Cambiar entre tema claro y oscuro", "modo noche colores pantalla negra blanca sol luna apariencia",
     `Tocá el sol o la luna, arriba a la derecha. El cambio vale sólo para tu computadora.`),
   f("p-periodo", OFICINA, "Elegir el período o las fechas de una pantalla", "periodo fecha mes rango desde hasta semana ayer hoy anterior filtrar por fecha cambiar mes calendario personalizado",

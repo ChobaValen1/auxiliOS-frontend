@@ -22,8 +22,8 @@ const QUIEN: Record<string, string> = {
 };
 const SE_OCUPA: Record<string, string> = {
   chofer: "su propia jornada, sus servicios y remitos, sus cargas de combustible, su efectivo, su sueldo, sus turnos y documentos, los papeles del camión, su cuenta y los avisos de su teléfono",
-  operador: "cargar, asignar, seguir, finalizar y corregir servicios y remitos, mirar la Grilla, la documentación, el mantenimiento y el Historial, y los avisos y ajustes de su pantalla",
-  administracion: "todo lo que se hace desde la oficina: servicios, remitos, jornadas, Grilla, usuarios, combustible, mantenimiento, sueldos, facturación, configuración y exportar datos",
+  operador: "cargar, asignar, seguir, finalizar y corregir servicios y remitos, mirar la Grilla, la documentación, el mantenimiento y el Historial, ayudar a un chofer que no puede usar la app, y los avisos y ajustes de su pantalla",
+  administracion: "todo lo que se hace desde la oficina: servicios, remitos, jornadas, Grilla, usuarios, combustible, mantenimiento, sueldos, facturación, configuración, exportar datos y ayudar a un chofer que no puede usar la app",
 };
 const PLATA = "sueldos o plata de otras personas, cuánto factura o gana la empresa, precios acordados con prestadoras, ";
 const CONFIDENCIAL: Record<string, string> = { chofer: PLATA, operador: PLATA, administracion: "" };
