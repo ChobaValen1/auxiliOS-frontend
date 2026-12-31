@@ -156,7 +156,7 @@
     S.servicios = lista.map(function (a) {
       var s = a.s, sin = a.kind === 'unassigned', donde = String(s.origin || '').split(',').slice(0, 2).join(',');
       return { id: 'servicio|' + a.id, urgente: true, ico: 'truck', titulo: 'Servicio ' + a.n + (sin ? ' sin asignar' : ' atrasado'),
-        detalle: [s.company_name, sin ? '' : [s.driver_name, s.truck_label && 'móvil ' + String(s.truck_label).replace(/^móvil\s+/i, '')].filter(Boolean).join(', '), donde].filter(Boolean).join(', '),
+        detalle: [s.company_name, sin ? '' : [s.driver_name, s.truck_label && 'móvil ' + String(s.truck_label).replace(/^m[óo]vil\s+/i, '')].filter(Boolean).join(', '), donde].filter(Boolean).join(', '),
         cuando: sin ? mayus(a.text) : a.text.replace(/^Atrasado /, '') + ' tarde', accion: sin ? 'Asignar' : 'Ver servicio', ir: function () { irServicio(s.service_id, sin); } };
     });
     pintar();

@@ -55,7 +55,7 @@
       S.estado = 'prendido'; mostrar('listo');
       reg.showNotification('Listo, te vamos a avisar', { body: chofer() ? 'Así te llega un servicio nuevo aunque AuxiliOS esté cerrado.' : 'Así te avisa AuxiliOS aunque esté cerrado.', icon: '/assets/icons/icon-192.png', tag: 'auxilios-prueba' }).catch(function () {});
       setTimeout(cerrar, 2400);
-    } catch (e) { S.estado = 'apagado'; mostrar('error'); } finally { S.ocupado = false; pintar(); }
+    } catch (e) { S.estado = 'apagado'; if (modal) mostrar('error'); else if (typeof toast === 'function') toast('No se pudieron activar los avisos. Probá de nuevo.', 'error'); } finally { S.ocupado = false; pintar(); }
   }
 
   async function revisar() {
@@ -84,7 +84,7 @@
   /* Al operador se le pregunta una vez, en la computadora y sólo si el navegador todavía deja preguntar. */
   function pideOperador() { return rol() === 'operador' && S.estado === 'apagado' && Notification.permission === 'default' && !dijoNo() && !!global.matchMedia && global.matchMedia('(min-width: 768px)').matches; }
   function ahoraNo() { recordar(false); S.estado = S.estado === 'bloqueado' ? 'bloqueado' : 'apagado'; cerrar(); pintar(); }
-  async function apagar() { recordar(false); S.estado = 'apagado'; pintar(); await salir(); }
+  async function apagar() { S.ocupado = true; recordar(false); S.estado = 'apagado'; pintar(); try { await salir(); } finally { S.ocupado = false; } }
 
   /* Desde el cartel: abre Servicios y, si se puede, ese servicio. Nunca pisa un formulario abierto. */
   function llevar(servicio, vueltas) {
@@ -167,22 +167,27 @@
     instalar: 'Avisos con la app cerrada: falta agregar AuxiliOS a la pantalla de inicio.'
   };
   var TEXTO_OPERADOR = {
-    prendido: ['Avisos con AuxiliOS cerrado: activados en esta computadora. Chrome tiene que estar abierto.', 'apagar', 'Desactivar'],
-    apagado: ['Avisos con AuxiliOS cerrado: sin activar en esta computadora.', 'prender', 'Activar'],
-    bloqueado: ['Avisos con AuxiliOS cerrado: bloqueados. Tocá el ícono que está a la izquierda de la dirección, permití las notificaciones y recargá la página.', '', '']
+    prendido: ['Te llegan a esta computadora mientras Chrome esté abierto.', 'apagar'],
+    apagado: ['Apagados en esta computadora.', 'prender'],
+    bloqueado: ['El navegador los tiene bloqueados. Tocá el ícono a la izquierda de la dirección, permití las notificaciones y recargá la página.', '']
   };
   function panelInterior() {
     if (chofer()) return textoChofer();
     var t = gestion() && TEXTO_OPERADOR[S.estado];
-    return t ? '<p>' + t[0] + '</p>' + (t[1] ? '<button type="button" class="ax-snd-probar" data-push="' + t[1] + '">' + t[2] + '</button>' : '') : '';
+    return t ? '<label class="ax-push-fila"><span><b>Avisos con AuxiliOS cerrado</b><small id="ax-push-detalle">' + t[0] + '</small></span>' +
+      '<input type="checkbox" role="switch" aria-label="Avisos con AuxiliOS cerrado" aria-describedby="ax-push-detalle"' + (S.estado === 'prendido' ? ' checked' : '') + (t[1] ? ' data-push="' + t[1] + '"' : ' disabled') + '></label>' : '';
   }
   function textoChofer() { return TEXTO[S.estado] ? '<p>' + TEXTO[S.estado] + '</p>' : ''; }
   function panelHtml() { return '<div class="ax-push" data-push-panel>' + panelInterior() + '</div>'; }
-  function pintar() { document.querySelectorAll('[data-push-panel]').forEach(function (p) { p.innerHTML = panelInterior(); }); }
+  function pintar() { document.querySelectorAll('[data-push-panel]').forEach(function (p) {
+    var foco = p.contains(document.activeElement); p.innerHTML = panelInterior();
+    if (foco && p.querySelector('[data-push]')) p.querySelector('[data-push]').focus({ preventScroll: true });
+  }); }
 
   function iniciar() {
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('.axp [data-push], [data-push-panel] [data-push]'); if (!b) return;
+      if (S.ocupado && b.getAttribute('role') === 'switch') { e.preventDefault(); return; } // todavía está guardando el cambio anterior
       if (b.dataset.push === 'prender') prender();
       if (b.dataset.push === 'pasar') cerrar();
       if (b.dataset.push === 'ahora-no') ahoraNo();

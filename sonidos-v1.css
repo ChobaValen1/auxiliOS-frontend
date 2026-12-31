@@ -9,4 +9,13 @@
 .ax-snd :disabled { opacity: .5; cursor: default; }
 .ax-snd p { margin: 6px 0 0; color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.45; }
 .ax-push:not(:empty) { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--ax-border); }
-.ax-push .ax-snd-probar { width: 100%; margin-top: 10px; }
+.ax-push-fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; font-family: var(--ax-font); cursor: pointer; }
+.ax-push-fila b { display: block; color: var(--ax-text); font-size: 13px; font-weight: 600; }
+.ax-push-fila small { display: block; margin-top: 2px; color: var(--ax-text-2); font-size: 12px; line-height: 1.4; }
+/* Interruptor: sonido y avisos, en la campanita y en Configuración */
+:is(.alx-son, .ax-push) input[role="switch"] { appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: var(--ax-border-strong); cursor: pointer; transition: background .15s; }
+:is(.alx-son, .ax-push) input[role="switch"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+:is(.alx-son, .ax-push) input[role="switch"]:checked { background: var(--ax-accent); }
+:is(.alx-son, .ax-push) input[role="switch"]:checked::after { transform: translateX(16px); }
+:is(.alx-son, .ax-push) input[role="switch"]:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
+.ax-push input[role="switch"]:disabled { opacity: .45; cursor: default; }

@@ -63,15 +63,10 @@
 .alx-son input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--ax-accent); }
 .alx-son input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ax-accent); }
 .alx-son input:disabled { opacity: .45; }
-.alx-son input[role="switch"] { appearance: none; flex: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 999px; background: var(--ax-border-strong); cursor: pointer; transition: background .15s; }
-.alx-son input[role="switch"]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
-.alx-son input[role="switch"]:checked { background: var(--ax-accent); }
-.alx-son input[role="switch"]:checked::after { transform: translateX(16px); }
-.alx-son input:focus-visible { outline: 2px solid var(--ax-accent); outline-offset: 2px; }
-#alx-pie .ax-push:not(:empty) { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; padding: 8px 0 4px; border-top: 1px solid var(--ax-border); }
-#alx-pie .ax-push p { flex: 1; margin: 0; color: var(--ax-text-2); font-size: 12px; line-height: 1.4; }
-#alx-pie .ax-push button { flex: none; min-height: 32px; padding: 0 12px; border: 1px solid var(--ax-border-strong); border-radius: var(--ax-radius); background: none; color: var(--ax-text); font: 600 12.5px var(--ax-font); cursor: pointer; }
-#alx-pie .ax-push button:hover { background: var(--ax-surface-3); }
+.alx-son input[type="range"]:focus-visible { outline: none; }
+.alx-son input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--ax-accent-soft); }
+.alx-son input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px var(--ax-accent-soft); }
+#alx-pie .ax-push:not(:empty) { margin: 4px 0 0; padding: 6px 0 4px; }
 
 @media (max-width: 560px) {
   #alx-panel .alx-panel-box { width: 100vw; border-left: 0; }
@@ -80,7 +75,7 @@
   #alx-tabs button { min-height: 40px; }
   #alx-body { padding: 0 16px 16px; }
   #alx-pie { padding-left: 16px; padding-right: 16px; }
-  .alx-btn, #alx-pie .ax-push button { min-height: 40px; }
+  .alx-btn { min-height: 40px; }
   .alx-icono { width: 44px; height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { #alx-panel .alx-panel-box { animation: none; } .alx-son input, .alx-son input::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #alx-panel .alx-panel-box { animation: none; } :is(.alx-son, .ax-push) input, :is(.alx-son, .ax-push) input::after { transition: none; } }

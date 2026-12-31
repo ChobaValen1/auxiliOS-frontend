@@ -34,3 +34,7 @@ test('si una fuente falla se avisa cuál y las demás siguen',async()=>{
 });
 test('Servicios exporta la alerta que usan el sonido y la campanita',()=>assert.match(leer('operator-services.js'),/Object\.assign\(O,\{[^}]*\bserviceAlert\b/));
 test('hay un solo botón de avisos en la barra',()=>{const h=leer('Index.html');assert.match(h,/id="tb-bell"/);assert.doesNotMatch(h,/tb-sonido/);});
+test('no repite «móvil» cuando la etiqueta ya lo trae',()=>{
+  const {A}=app('operador');A.servicios([{id:'late:warn:1',n:'N1',kind:'late',text:'Atrasado 5 min',s:{service_id:1,company_name:'SOS',driver_name:'Ana',truck_label:'MOVIL 120'}}]);
+  assert.match(A.actuales()[0].detalle,/^SOS, Ana, móvil 120/);
+});
