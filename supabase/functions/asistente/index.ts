@@ -21,8 +21,8 @@ const QUIEN: Record<string, string> = {
   administracion: "una persona de Administración, que usa la app en la computadora y tiene todos los permisos",
 };
 const SE_OCUPA: Record<string, string> = {
-  chofer: "su propia jornada, sus servicios y remitos, sus cargas de combustible, su efectivo, su sueldo y los avisos de su teléfono",
-  operador: "cargar, asignar, seguir, finalizar y corregir servicios y remitos, y los avisos de su computadora",
+  chofer: "su propia jornada, sus servicios y remitos, sus cargas de combustible, su efectivo, su sueldo, sus turnos y documentos, los papeles del camión, su cuenta y los avisos de su teléfono",
+  operador: "cargar, asignar, seguir, finalizar y corregir servicios y remitos, mirar la Grilla, la documentación, el mantenimiento y el Historial, y los avisos y ajustes de su pantalla",
   administracion: "todo lo que se hace desde la oficina: servicios, remitos, jornadas, Grilla, usuarios, combustible, mantenimiento, sueldos, facturación, configuración y exportar datos",
 };
 // Las fichas van siempre en el mismo orden y lo que cambia, al final: así OpenAI reusa el principio y contesta más rápido.
