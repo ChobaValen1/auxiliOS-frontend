@@ -327,20 +327,20 @@ test('alertas abre un panel lateral, no una vista', () => {
   assert.match(index, /role="dialog" aria-modal="true"/);
   assert.match(index, /onclick="if\(event\.target===this\)alxCerrarPanel\(\)"/);
   // El cuerpo de las alertas se mudó entero adentro.
-  ['alx-pendientes', 'alx-chips', 'alx-body'].forEach(id =>
+  ['alx-cabeza', 'alx-tabs', 'alx-body', 'alx-pie'].forEach(id =>
     assert.ok(index.includes(`id="${id}"`), `falta ${id} en el panel`));
-  const sigma = fs.readFileSync('sigma.js', 'utf8').replace(/\r\n/g,'\n');
-  assert.match(sigma, /function alxAbrirPanel/);
-  assert.match(sigma, /function alxCerrarPanel/);
+  const sigma = fs.readFileSync('sigma.js', 'utf8').concat(fs.readFileSync('alertas-v1.js', 'utf8')).replace(/\r\n/g,'\n');
+  assert.match(sigma, /alxAbrirPanel = abrir/);
+  assert.match(sigma, /alxCerrarPanel = cerrar/);
   // Escape cierra, como cualquier modal.
-  assert.match(sigma, /ev\.key === 'Escape' && alxPanelAbierto\(\)/);
+  assert.match(sigma, /ev\.key === 'Escape'\) return cerrar\(\)/);
   // Y la campanita abre el panel en vez de navegar al dashboard.
   assert.doesNotMatch(sigma, /_dashVistaActual = 'alertas'/);
 });
 
 test('el refresco de alertas mira el panel, no la vista que ya no existe', () => {
-  const sigma = fs.readFileSync('sigma.js', 'utf8').replace(/\r\n/g,'\n');
-  assert.match(sigma, /if \(alxPanelAbierto\(\)\) _alxRender\(\);/);
+  const sigma = fs.readFileSync('sigma.js', 'utf8').concat(fs.readFileSync('alertas-v1.js', 'utf8')).replace(/\r\n/g,'\n');
+  assert.match(sigma, /if \(!abierto\(\)\) return;/);
   assert.doesNotMatch(sigma, /dash-view-alertas/);
   assert.doesNotMatch(sigma, /dash-ctx-bar/);
 });

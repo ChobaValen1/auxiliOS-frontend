@@ -81,17 +81,17 @@
     return primera(id).then(function (si) { return si ? tocar(evento, v.volumen) : false; });
   }
 
-  /* ── Operador: servicios que necesitan atención ── */
+  /* ── Operador: servicios que necesitan atención. Con el sonido apagado se miran igual, para la campanita ── */
   var vistas = null, mirando = false;
   function alertas(lista, alerta) {
     return (Array.isArray(lista) ? lista : []).map(function (s) {
       var a = alerta(s, true);
-      return a && (a.kind === 'unassigned' || a.kind === 'late') ? { id: [a.kind, a.level, s.service_id].join(':'), n: s.service_order_number || s.service_number || '', kind: a.kind, text: a.text } : null;
+      return a && (a.kind === 'unassigned' || a.kind === 'late') ? { id: [a.kind, a.level, s.service_id].join(':'), n: s.service_order_number || s.service_number || '', kind: a.kind, text: a.text, s: s } : null;
     }).filter(Boolean);
   }
   function describir(a) { return 'Servicio ' + a.n + (a.kind === 'unassigned' ? ' sin asignar: ' : ': ') + a.text.charAt(0).toLowerCase() + a.text.slice(1); }
   async function mirar() {
-    if (mirando || !leer().activo || !/^(operador|administracion)$/.test(rol()) || typeof _db === 'undefined') return;
+    if (mirando || !/^(operador|administracion|supervision)$/.test(rol()) || typeof _db === 'undefined') return;
     var O = global.OperatorServices, alerta = O && O.serviceAlert;
     mirando = true;
     try {
@@ -102,14 +102,15 @@
       if (r.error) return;
       var todas = alertas(r.data, alerta), antes = vistas, nuevas = antes ? todas.filter(function (a) { return !antes.has(a.id); }) : [];
       vistas = new Set(todas.map(function (a) { return a.id; }));
-      if (!nuevas.length) return;
+      if (global.AuxAlertas) global.AuxAlertas.servicios(todas);
+      if (!nuevas.length || !usa() || !leer().activo) return;
       var texto = nuevas.length === 1 ? describir(nuevas[0]) : nuevas.length + ' servicios necesitan atención';
       if (document.visibilityState !== 'hidden') mostrar(texto);
       await sonar('urgente', nuevas[0].id, texto);
     } catch (e) { /* sin red: se vuelve a mirar en un minuto */ } finally { mirando = false; }
   }
 
-  /* ── Control: botón de la barra (computadora) y Configuración (teléfono) ── */
+  /* ── Control: al pie del panel de Alertas (alertas-v1.js) y en Configuración ── */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function panelHtml() {
     if (!usa()) return '';
@@ -121,39 +122,23 @@
       '<p>' + esc(rol() === 'chofer' ? 'Suena cuando te asignan un servicio.' : (global.AuxPedidosEntrantes ? 'Suena cuando entra un pedido y cuando un servicio queda sin asignar o atrasado.' : 'Suena cuando un servicio queda sin asignar o atrasado.')) + '</p>' +
       (P ? P.panelHtml() : '') + '</div>';
   }
+  function filaHtml() {
+    if (!usa()) return '';
+    var v = leer(), P = global.AuxAvisosPush;
+    return '<div class="alx-son" data-snd-panel><span><svg class="ax-icon" aria-hidden="true"><use href="/ui/icons.svg#' + (v.activo ? 'volume-2' : 'volume-x') + '"/></svg>Sonido</span>' +
+      '<input type="range" min="5" max="100" step="5" value="' + v.volumen + '" data-snd="volumen" aria-label="Volumen de los avisos"' + (v.activo ? '' : ' disabled') + '>' +
+      '<input type="checkbox" role="switch" data-snd="activo" aria-label="Sonidos de aviso"' + (v.activo ? ' checked' : '') + '></div>' + (P ? P.panelHtml() : '');
+  }
   function pintar() {
-    var btn = document.getElementById('tb-sonido'), v = leer();
-    if (btn) {
-      btn.hidden = !usa();
-      var use = btn.querySelector('use'); if (use) use.setAttribute('href', '/ui/icons.svg#' + (v.activo ? 'volume-2' : 'volume-x'));
-      btn.setAttribute('title', v.activo ? 'Sonidos de aviso: prendidos' : 'Sonidos de aviso: apagados');
-    }
+    var v = leer();
     document.querySelectorAll('[data-snd-panel]').forEach(function (p) {
       p.querySelector('[data-snd="activo"]').checked = v.activo;
+      var use = p.querySelector('use'); if (use) use.setAttribute('href', '/ui/icons.svg#' + (v.activo ? 'volume-2' : 'volume-x'));
       p.querySelectorAll('[data-snd="volumen"],[data-snd="probar"]').forEach(function (x) { x.disabled = !v.activo; });
     });
   }
-  var menu = null;
-  function cerrar(foco) {
-    if (!menu) return;
-    menu.remove(); menu = null;
-    var b = document.getElementById('tb-sonido'); if (b) { b.setAttribute('aria-expanded', 'false'); if (foco) b.focus(); }
-  }
-  function alternar(btn) {
-    if (menu) return cerrar();
-    var r = btn.getBoundingClientRect();
-    menu = document.createElement('div');
-    menu.className = 'ax-theme-menu ax-snd-menu'; menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Sonidos de aviso');
-    menu.innerHTML = panelHtml();
-    menu.style.top = Math.round(r.bottom + 8) + 'px'; menu.style.right = Math.max(8, Math.round(global.innerWidth - r.right)) + 'px';
-    document.body.appendChild(menu); btn.setAttribute('aria-expanded', 'true');
-    var i = menu.querySelector('input'); if (i) i.focus();
-  }
-
   function iniciar() {
     ['pointerdown', 'keydown', 'touchend'].forEach(function (t) { document.addEventListener(t, despertar, { capture: true, passive: true }); });
-    document.addEventListener('pointerdown', function (e) { if (menu && !menu.contains(e.target) && !e.target.closest('#tb-sonido')) cerrar(); }, true);
-    document.addEventListener('keydown', function (e) { if (menu && e.key === 'Escape') { e.preventDefault(); cerrar(true); } }, true);
     document.addEventListener('change', function (e) {
       var q = e.target.dataset && e.target.dataset.snd;
       if (q === 'activo') { guardar({ activo: e.target.checked }); vistas = null; if (e.target.checked) probar(); }
@@ -172,7 +157,7 @@
   /* Si esta pestaña ya se hace oír, o el usuario apagó los sonidos, el aviso de afuera va mudo. */
   function avisa() { return usa() && (!leer().activo || !!(ctx && ctx.state === 'running')); }
 
-  var api = { avisa: avisa, leer: leer, guardar: guardar, sonar: sonar, mirar: mirar, alertas: alertas, describir: describir, panelHtml: panelHtml, alternar: alternar, NOTAS: NOTAS };
+  var api = { avisa: avisa, leer: leer, guardar: guardar, sonar: sonar, mirar: mirar, alertas: alertas, describir: describir, panelHtml: panelHtml, filaHtml: filaHtml, NOTAS: NOTAS };
   global.AuxSonidos = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();

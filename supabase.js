@@ -2826,8 +2826,8 @@ async function cargarAlertasKmManual() {
   const { data: alertas, error } = await _db.from('alertas_operativas')
     .select('alerta_id, driver_id, fecha, log_id, extremo, diferencia_monto, estado, created_at')
     .eq('tipo', 'km_manual').eq('estado', 'pendiente')
-    .order('created_at', { ascending: false }).limit(50);
-  if (error) { console.error('cargarAlertasKmManual:', error); return []; }
+    .order('created_at', { ascending: false }).limit(1000);
+  if (error) throw error;
   if (!alertas?.length) return [];
 
   const logIds = [...new Set(alertas.map(a => a.log_id).filter(Boolean))];
@@ -2856,16 +2856,21 @@ async function cargarAlertasKmManual() {
   });
 }
 
-// Aprueba o rechaza una alerta km_manual con nota obligatoria.
-async function resolverAlertaKmManual(alertaId, estado, nota) {
-  const { error } = await _db.from('alertas_operativas').update({
-    estado,                       // 'aprobado' | 'rechazado'
-    nota_resolucion: nota,
-    resuelto_por: USUARIO_ACTUAL?.id || null,
-    resuelto_at:  new Date().toISOString(),
-  }).eq('alerta_id', alertaId).eq('estado', 'pendiente');
-  if (error) { console.error('resolverAlertaKmManual:', error); return false; }
-  return true;
+// Aprueba o rechaza alertas km_manual con nota obligatoria. Devuelve las que de verdad
+// cambiaron: sin permiso la base no da error, simplemente no toca ninguna fila.
+async function resolverAlertasKmManual(ids, estado, nota) {
+  const hechas = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await _db.from('alertas_operativas').update({
+      estado,                       // 'aprobado' | 'rechazado'
+      nota_resolucion: nota,
+      resuelto_por: USUARIO_ACTUAL?.id || null,
+      resuelto_at:  new Date().toISOString(),
+    }).in('alerta_id', ids.slice(i, i + 100)).eq('estado', 'pendiente').select('alerta_id');
+    if (error) return { hechas, error };
+    hechas.push(...(data || []).map(a => a.alerta_id));
+  }
+  return { hechas, error: null };
 }
 
 // Referencias posibles para un cumplimiento — remitos del chofer en el período.
