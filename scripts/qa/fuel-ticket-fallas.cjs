@@ -31,6 +31,15 @@ await Promise.all([
   await pg.fill('#cb-precio','2.569');await pg.press('#cb-precio','Enter');assert.equal(await paso(pg),'cb-km');await pg.click('#cb-atras');assert.equal(await paso(pg),'cb-precio');await pg.click('#cb-siguiente');
   await pg.fill('#cb-km','212800');await pg.click('#cb-siguiente');assert.equal(await paso(pg),'resumen');assert.equal(await pg.textContent('#cb-total'),'$163.439,78');
   await pg.click('#cb-app');assert.equal(await paso(pg),'cb-pay');await pg.click('#cb-app-select .app-btn2:nth-child(1)');await pg.waitForFunction(()=>AuxCargaCampos.paso()==='resumen');assert.equal(await pg.textContent('#cb-nombre-app'),'Shell Flota');console.log('ok ypf en ruta sin precio ni km')})(),
+ (async()=>{const pg=await abrir(undefined,'2026-12-31T15:00:00Z');const js=[{log_id:7,truck_id:2,log_date:'2026-12-31',km_inicio:31641,km_final:null,status:'open'},{log_id:6,truck_id:2,log_date:'2026-12-28',km_inicio:30590,km_final:31391,status:'closed'}];
+  await pg.evaluate(js=>{_jornadasAbiertasCache=[js[0]];window.cargarJornadasKm=async()=>js;openFuelModal();return leer({tipo:'edenred_shell',app_pago:'Shell Flota',litros:'57,587',precio_por_litro:'2.719',total:'156.579,05',km:'808.124',fecha:'2026-12-31'})},js);
+  assert.equal(await pg.inputValue('#cb-km'),'');assert.equal(await paso(pg),'cb-km');assert.match(await pg.textContent('#cb-pregunta p'),/no en el ticket. Arrancaste en 31\.641/);await pg.waitForTimeout(3200);await cap(pg,'8-km-de-la-jornada');
+  await pg.fill('#cb-km','808124');await pg.click('#cb-siguiente');await pg.click('#cb-siguiente');assert.equal(await paso(pg),'cb-km','no se puede insistir');await pg.waitForTimeout(500);await cap(pg,'9-km-del-ticket-frenado');
+  await pg.fill('#cb-km','31700');await pg.click('#cb-siguiente');assert.equal(await paso(pg),'resumen');
+  await pg.evaluate(()=>{cerrarCombustible();openFuelModal();return leer({tipo:'edenred_shell',app_pago:'Shell Flota',litros:'43,422',precio_por_litro:'2.819',total:'122.406,62',km:'808.425',fecha:'2026-12-28'})});
+  assert.equal(await paso(pg),'resumen');assert.equal(await pg.inputValue('#cb-km'),'31.391');await pg.waitForTimeout(3200);await cap(pg,'10-ticket-de-otro-dia');
+  await pg.evaluate(()=>{cerrarCombustible();openFuelModal();return leer({tipo:'edenred_shell',app_pago:'Shell Flota',litros:'43,422',precio_por_litro:'2.819',total:'122.406,62'})});
+  assert.equal(await paso(pg),'cb-fecha');await pg.click('[data-dia="2026-12-28"]');await pg.waitForFunction(()=>AuxCargaCampos.paso()==='resumen');assert.equal(await pg.inputValue('#cb-km'),'31.391');console.log('ok km de la jornada')})(),
  (async()=>{const pg=await abrir(29856,'2026-12-18T01:30:00Z');assert.equal((await st(pg)).fecha,'2026-12-17');await cap(pg,'1-formulario');console.log('ok fecha argentina')})(),
  (async()=>{const pg=await abrir(29856);await pg.evaluate(()=>leer({litros:'57,16',precio_por_litro:'2.719',total:'155.418,04',km:'806.936',fecha:_fuelHoy(),estacion:'SHELL'}));
   assert.equal(await pg.inputValue('#cb-km'),'');assert.equal(await paso(pg),'cb-km','pregunta sólo lo que falta');await pg.fill('#cb-km','806936');await pg.click('#cb-siguiente');await pg.waitForTimeout(500);
@@ -49,6 +58,13 @@ await Promise.all([
   await cap(pg,'6-poca-senal');await pg.waitForTimeout(1200);let e=await st(pg);assert.equal(e.open,false);
   let ops=await pg.evaluate(()=>obPendientes());assert.equal(ops.length,1);assert.equal(ops[0].estado,'pendiente','sigue pendiente, no en error');assert.ok(ops[0].intentos>=1);
   await pg.evaluate(async()=>{__caida=false;await obSync()});ops=await pg.evaluate(()=>obPendientes());assert.equal(ops.length,0);assert.equal((await st(pg)).reg,1,'no duplica la carga');console.log('ok cola')})(),
+ // Sin jornada abierta: el ticket viejo se carga igual y va a la jornada de su fecha.
+ (async()=>{const pg=await abrir(31391,'2026-12-31T15:00:00Z');await pg.click('#modal-combustible .modal-close');
+  await pg.evaluate(async()=>{_truckActual=null;_jornadasAbiertasCache=[];PERFIL_USUARIO={roles:{name:'chofer'}};window.cargarUltimoCamion=async()=>({truck_id:2,plate:'HSF392',current_km:31391});
+   window.cargarJornadasKm=async()=>[{log_id:6,truck_id:2,log_date:'2026-12-28',km_inicio:30590,km_final:31391,status:'closed'},{log_id:5,truck_id:2,log_date:'2026-12-26',km_inicio:30124,km_final:30590,status:'closed'}];openFuelModal()});
+  await pg.waitForFunction(()=>st().open);await pg.evaluate(()=>leer({tipo:'edenred_shell',app_pago:'Shell Flota',litros:'57,587',precio_por_litro:'2.719',total:'156.579,05',km:'807.713',fecha:'2026-12-26'}));
+  assert.equal(await pg.inputValue('#cb-km'),'30.590');assert.equal(await paso(pg),'resumen');await cap(pg,'9-ticket-de-otro-dia');await pg.click('#btn-guardar-combustible');await pg.waitForTimeout(300);
+  const r=await pg.evaluate(()=>__reg);assert.equal(r.length,1);assert.equal(r[0].log_id,5);assert.equal(r[0].km_at_load,30590);await cap(pg,'9b-guardada');console.log('ok ticket de otro día sin jornada abierta')})(),
  // Android cierra la página con la cámara abierta: al volver la app arranca de cero y retoma la carga.
  (async()=>{const pg=await abrir(29856);
   const sesion=()=>pg.evaluate(()=>{USUARIO_ACTUAL={id:'u1'};PERFIL_USUARIO={roles:{name:'chofer'}}});

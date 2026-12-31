@@ -18,16 +18,15 @@ Para cada dato devolvé:
 Si el dato no está impreso, está borroso o tapado, "valor" y "renglon" son null.
 
 Primero elegí "tipo":
-- "ypf_ruta": dice "YPF EN RUTA". Es un remito: NO trae precio por litro ni total, van null. Los litros están bajo CANT.
+- "ypf_ruta": dice "YPF EN RUTA" o, si la foto cortó el encabezado, trae un número de REMITO y el producto con su cantidad. Es un remito: NO trae precio por litro ni total, van null aunque haya números escritos a mano. Los litros están bajo CANT., en el renglón del producto. El código del producto, el número de remito y el km no son litros.
 - "edenred_shell": dice "COMPROBANTE DE OPERACION ONLINE" (Edenred, Shell). Las etiquetas están a la izquierda y los valores a la derecha: seguí la inclinación del papel para no correrte de renglón. Bajo TOTAL CARGADO vienen, en este orden, el combustible, Cantidad (litros, con 3 decimales), Precio (con 4 decimales) y Total (con 2 decimales). El renglón que sigue es Saldo y no se usa.
 - "factura": factura A o B, con CUIT del emisor, CAE y total. No trae km.
 - "otro": cualquier otro.
 
 Datos:
-- litros: cantidad cargada. No es el rendimiento.
+- litros: cantidad cargada. No es el rendimiento ni un kilometraje.
 - precio_por_litro: precio unitario. Los números escritos a mano no cuentan.
 - total: importe total pagado. No es el saldo, el subtotal ni un impuesto.
-- km: solo el que dice "Km.:" al lado de la patente o "KILOMETRAJE actual". No es el anterior, ni el rendimiento (KM/LTS), ni el km de una ruta en una dirección.
 - fecha: la de la carga, casi siempre con la hora. "F.vto", "Vto", "Fecha Vto", "F.ini.act" e "Inicio de actividades" NO son la fecha.
 - estacion: el nombre de la estación de servicio. En "ypf_ruta" es la segunda empresa, debajo de YPF S.A. No es la marca de agua PosNet, ni el medio de pago, ni el cliente.
 - patente: la del vehículo.

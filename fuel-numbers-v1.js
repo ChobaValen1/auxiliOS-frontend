@@ -146,6 +146,36 @@
     return {};
   }
 
+  /* La jornada de una carga la decide la fecha del ticket, no la jornada que esté abierta (Valentin, 2026-12-31).
+     lista: jornadas del camión con { log_id, log_date, km_inicio, km_final, status, closed_at }.
+     Vale la de ese día o la del día anterior si siguió después de medianoche; entre las dos, la que cierra con el km.
+     Si no trabajó ese día, la última anterior (cubre: false). Misma regla que fuel_journey_for_ticket_v1 en la base.
+     Banda de km: 50 km de margen (entre una jornada y la siguiente el camión suele moverse hasta 50 km) y, si sigue
+     abierta, hasta 1.500 km desde el inicio (de 661 jornadas, la más larga hizo 1.194 km). */
+  var MARGEN_KM = 50, MAXIMO_ABIERTA_KM = 1500;
+  function diaLocal(iso) { var t = Date.parse(iso || ''); return Number.isFinite(t) ? new Date(t - 3 * 3600000).toISOString().slice(0, 10) : ''; } // Argentina: UTC-3
+  function jornadaDe(lista, fecha, valor) {
+    var js = (lista || []).filter(function (x) { return x && x.status !== 'voided' && Number(x.km_inicio) > 0 && x.log_date && (!fecha || String(x.log_date).slice(0, 10) <= fecha); })
+      .map(function (x) {
+        var dia = String(x.log_date).slice(0, 10), ini = Number(x.km_inicio), fin = Number(x.km_final), cerrada = x.status === 'closed' && fin >= ini;
+        var cubre = !fecha || dia === fecha || x.status === 'open' || diaLocal(x.closed_at) >= fecha;
+        var tope = !cerrada ? ini + MAXIMO_ABIERTA_KM : cubre ? fin : fin + MAXIMO_ABIERTA_KM;
+        var hasta = cerrada && cubre ? fin + MARGEN_KM : tope;
+        var cierra = !cubre || valor == null ? 0 : valor >= ini && valor <= tope ? 2 : valor >= ini - MARGEN_KM && valor <= hasta ? 1 : 0;
+        return { log_id: x.log_id, desde: ini - MARGEN_KM, hasta: hasta, cerrada: cerrada, cubre: cubre, fecha: dia, inicio: ini, ultimo: cerrada ? fin : ini, cierra: cierra };
+      });
+    return js.sort(function (a, b) {
+      return (b.cubre - a.cubre) || (b.cierra - a.cierra) || (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0) || (Number(b.log_id) || 0) - (Number(a.log_id) || 0);
+    })[0] || null;
+  }
+  /* El km de la carga es el odómetro de la jornada. Devuelve { error } o {}. */
+  function revisarKmJornada(valor, jornada) {
+    if (valor == null || !jornada || (valor >= jornada.desde && valor <= jornada.hasta)) return {};
+    var dia = jornada.fecha.split('-').reverse().slice(0, 2).join('/');
+    return { error: 'Pusiste ' + miles(valor) + ' km. En la jornada del ' + dia + ' el tablero ' + (jornada.cerrada ? 'fue de ' + miles(jornada.inicio) + ' a ' + miles(jornada.ultimo) : 'arrancó en ' + miles(jornada.inicio))
+      + ' km, así que tiene que estar entre ' + miles(jornada.desde) + ' y ' + miles(jornada.hasta) + '. Va el mismo odómetro que fotografiás en la jornada, no el del ticket. Si el de la jornada está mal, avisá a Administración.' };
+  }
+
   function miles(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   /* Formato argentino para mostrar y para volver a poner en los campos: 1.234,5 */
   function texto(n, decimales, fijo) {
@@ -156,5 +186,5 @@
     return (neg ? '-' : '') + miles(Number(partes[0])) + (frac ? ',' + frac : '');
   }
 
-  return { decimal: decimal, km: km, conciliar: conciliar, revisarOdometro: revisarOdometro, revisarPrecio: revisarPrecio, texto: texto, miles: miles };
+  return { decimal: decimal, km: km, conciliar: conciliar, revisarOdometro: revisarOdometro, jornadaDe: jornadaDe, revisarKmJornada: revisarKmJornada, revisarPrecio: revisarPrecio, texto: texto, miles: miles };
 });
