@@ -47,7 +47,7 @@
   async function enviar(k) {
     var i = estado.charla.findIndex(function (t) { return t.k === k; }), t = estado.charla[i], quien = deQuien, sale;
     if (!t || estado.esperando) return;
-    var antes = estado.charla.slice(0, i).filter(function (x) { return x.respuesta; }).slice(-3).map(function (x) { return { pregunta: x.pregunta, respuesta: x.respuesta }; });
+    var antes = estado.charla.slice(0, i).filter(function (x) { return x.id; }).slice(-3).map(function (x) { return x.id; });
     poner({ esperando: true }); cambiar(k, { error: null });
     try { sale = await llamar({ pregunta: t.pregunta, anteriores: antes }); } catch (e) { sale = { error: e.message }; }
     if (quien !== deQuien) return; // cambió la sesión mientras contestaba

@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, usePresence, useAnimate, useReducedMotion, type Variants } from "motion/react";
 
 type Bloque = { tipo: "parrafo" | "aviso"; texto: string } | { tipo: "pasos" | "puntos"; desde: number; items: string[] };
-type Turno = { k: number; pregunta: string; id?: number | null; respuesta?: string; fuentes?: string[]; temas?: string[]; encontro?: boolean; sirvio?: boolean; hechos?: string[]; error?: string | null };
+const NEGADAS = ["confidencial", "otro_rol", "otro_tema"]; // no se votan: la respuesta es siempre la misma
+type Turno = { k: number; pregunta: string; id?: number | null; respuesta?: string; fuentes?: string[]; temas?: string[]; encontro?: boolean; motivo?: string; sirvio?: boolean; hechos?: string[]; error?: string | null };
 type Estado = { abierta: boolean; esperando: boolean; charla: Turno[]; ideas: string[]; presentar: boolean; ejemplo: { pregunta: string; pasos: string[] } | null; nombre: string };
 type Api = {
   leer(): Estado; oir(f: () => void): () => void; bloques(t: string): Bloque[]; cerrar(): void; nueva(): void;
@@ -139,7 +140,7 @@ function Conversacion({ t, api, ultimo, escribir }: { t: Turno; api: Api; ultimo
               <motion.p className="ayu-primera" variants={PARTE}>{conBotones(primera)}</motion.p>
               {resto.map((b, i) => <Parte key={i} b={b} n={i} t={t} api={api} />)}
               {!!t.fuentes?.length && <motion.small className="ayu-fuente" variants={PARTE}>De la guía: {t.fuentes.join(", ")}</motion.small>}
-              <Voto t={t} api={api} ultimo={ultimo} escribir={escribir} />
+              {!NEGADAS.includes(t.motivo || "") && <Voto t={t} api={api} ultimo={ultimo} escribir={escribir} />}
               {ultimo && !!t.temas?.length && t.sirvio !== false && (
                 <motion.div className="ayu-temas" variants={PARTE}>
                   <span>También te puede servir</span>
@@ -286,7 +287,7 @@ function Ventana({ e, api }: { e: Estado; api: Api }) {
         <textarea ref={campo} rows={1} maxLength={500} value={texto} placeholder="Escribí tu pregunta" aria-label="Tu pregunta" enterKeyHint="send" onChange={(ev) => setTexto(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) mandar(ev); }} />
         <motion.button className="ayu-enviar" aria-label="Enviar" disabled={!puede} initial={false} animate={{ scale: puede ? 1 : 0.86, opacity: puede ? 1 : 0.45 }} whileTap={{ scale: 0.8, rotate: -12 }} transition={RESORTE}><Icono n="send" /></motion.button>
       </form>
-      <p className="ayu-nota">Responde una IA y puede equivocarse. Las preguntas se guardan para mejorar la ayuda.</p>
+      <p className="ayu-nota">Responde una IA y puede equivocarse. Las preguntas se guardan: no escribas claves ni datos personales.</p>
       </>}
     </dialog>
   );

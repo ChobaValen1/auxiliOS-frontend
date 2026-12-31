@@ -8,6 +8,7 @@ create table if not exists public.ayuda_consultas (
   respuesta text not null,
   fichas text[] not null default '{}',
   encontro boolean not null,
+  motivo text not null default 'respondida', -- por qué se respondió o no: ver limites.mjs
   sin_ia boolean not null default false,
   sirvio boolean,
   created_at timestamptz not null default now()
