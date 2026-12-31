@@ -11,7 +11,7 @@ test('YPF en Ruta: nunca devuelve precio ni total, aunque la IA los ponga',async
   const {verificarTicket:v}=await cargar();
   const r=v({...ypf,precio_por_litro:d('2.569,00','Precio 2.569,00'),total:d('163.465,47','Total 163.465,47')});
   assert.equal(r.precio_por_litro,null);assert.equal(r.total,null);assert.deepEqual(r.descartados,['precio_por_litro','total']);
-  assert.equal(r.litros,'63,620');assert.equal(r.fecha,'2026-12-19');assert.equal(r.km,'2525');
+  assert.equal(r.litros,'63,620');assert.equal(r.fecha,'2026-12-19');assert.equal(r.km,null,'el km del ticket no se usa');
   assert.equal(r.estacion,'YPF · APASCO SA');assert.equal(r.app_pago,'YPF Ruta');assert.equal(r.metodo_pago,null);
 });
 
@@ -26,14 +26,28 @@ test('la fecha no es la del vencimiento del CAI ni la de inicio de actividades',
   assert.equal(v({...ypf,fecha:d('2026-02-31','31/02/2026 10:00')}).fecha,null);
 });
 
-test('el km sale sólo del renglón de km del vehículo',async()=>{
-  const {verificarTicket:v}=await cargar(),km=(valor,renglon)=>v({...base,tipo:'edenred_shell',km:d(valor,renglon)}).km;
-  assert.equal(km('204.901','KILOMETRAJE actual: 204.901'),'204.901');
-  assert.equal(km('6,8','Rendimiento: 6,8 KM /LTS'),null);
-  assert.equal(km('204.394','KILOMETRAJE anterior: 204.394'),null);
-  assert.equal(km('65500','RUTA NACIONAL 205 KM 65500 (ASCENDENTE)'),null);
-  assert.equal(km('2739','Precio: $ 2.739,0000'),null);
-  assert.equal(km('10407','Patente: AH232YY Km.: 210407'),null,'mal copiado: no está así en el renglón');
+test('el km del ticket nunca sale de la función: vale el de la jornada',async()=>{
+  const {verificarTicket:v,ESQUEMA}=await cargar();
+  for(const tipo of ['ypf_ruta','edenred_shell','factura','otro'])assert.equal(v({...base,tipo,km:d('808.124','KILOMETRAJE actual: 808.124')}).km,null,tipo);
+  assert.ok(!ESQUEMA.schema.required.includes('km'));
+});
+
+test('YPF en Ruta: los litros quedan vacíos si el número es de otro dato o no se lee bien',async()=>{
+  const {verificarTicket:v}=await cargar(),l=(valor,renglon,confianza=85)=>v({...ypf,confianza,litros:d(valor,renglon)}).litros;
+  assert.equal(l('63.620','405200 INFINIA DIESEL 63.620'),'63,620');assert.equal(l('57,33','CANT. 57,33'),'57,330');
+  assert.equal(l('2525','Patente: AH232YY Km.: 2525'),null,'el km que tipea el playero');
+  assert.equal(l('405200','405200 INFINIA DIESEL 63.620'),null,'el código del producto');
+  assert.equal(l('6759','REMITO6759-00030390'),null);
+  assert.equal(l('63620','405200 INFINIA DIESEL 63620'),null,'sin coma no se adivina dónde va');
+  assert.equal(l('149.02','Precio 149.02'),null);
+  assert.equal(l('63.620','405200 INFINIA DIESEL 63.620',45),null,'foto poco legible');
+});
+
+test('YPF con el encabezado cortado se reconoce por el número de remito',async()=>{
+  const {verificarTicket:v}=await cargar();
+  const r=v({...ypf,tipo:'otro',precio_por_litro:d('2.589,00'),total:d('170.019,63')});
+  assert.deepEqual([r.tipo,r.litros,r.precio_por_litro,r.total,r.app_pago],['ypf_ruta','63,620',null,null,'YPF Ruta']);
+  assert.equal(v({...base,fecha:d('x','26/12/2026 16:48:23')}).tipo,'otro');
 });
 
 test('sin renglón que lo respalde no hay dato',async()=>{
@@ -99,11 +113,11 @@ test('lecturas reales de gpt-6.1-terra (28/12/2026): los tickets que traen los t
     ['36.761','2.679.0000','98.482.72','756.340','26 12 26 10:46:22','36,761','2.679,00','98.482,72','2026-12-26'],
     ['40,370','2.719,0000','109.766,03',null,null,'40,370','2.719,00','109.766,03',null]]){
     const v=shell(l,p,t,k,f);
-    assert.deepEqual([v.cierra,v.litros,v.precio_por_litro,v.total,v.km,v.fecha],[true,litros,precio,total,k,fecha],l);
+    assert.deepEqual([v.cierra,v.litros,v.precio_por_litro,v.total,v.fecha],[true,litros,precio,total,fecha],l);
   }
   const r='61.5324 x $2519.0000 $155000.12',f=verificarTicket({tipo:'factura',litros:d('61.5324',r),precio_por_litro:d('$2519.0000',r),total:d('$155000.12','TOTAL $155000.12'),km:nada,fecha:d('26/12/2026','FECHA: 26/12/2026 HORA: 16:48:23')});
   assert.deepEqual([f.cierra,f.litros,f.precio_por_litro,f.total,f.fecha],[true,'61,532','2.519,00','155.000,12','2026-12-26']);
-  const y=verificarTicket({tipo:'ypf_ruta',litros:d('57.330','405200 INFINIA DIESEL 57.330'),precio_por_litro:nada,total:nada,km:nada,fecha:nada});
+  const y=verificarTicket({tipo:'ypf_ruta',confianza:85,litros:d('57.330','405200 INFINIA DIESEL 57.330'),precio_por_litro:nada,total:nada,km:nada,fecha:nada});
   assert.deepEqual([y.cierra,y.litros,y.precio_por_litro,y.total],[true,'57,330',null,null]);
   // gpt-6-luna inventó esta lectura en un ticket borroso: la cuenta no da y queda vacía.
   const x=shell('45.551','2852.0000','125.013,05',null,null);

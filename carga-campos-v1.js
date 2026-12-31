@@ -16,7 +16,7 @@
     return lista;
   }
   /* Revisa un solo dato antes de avanzar. guardarCombustible() vuelve a revisar todo. */
-  function revisar(id, texto, N, ultimoKm, hoy) {
+  function revisar(id, texto, N, ultimoKm, hoy, jornada) {
     var t = String(texto || '').trim(), n;
     if (id === 'cb-fecha') return !t ? { msg: 'Elegí la fecha del ticket' } : t > hoy ? { msg: 'La fecha no puede ser posterior a hoy' } : null;
     if (id === 'cb-litros') {
@@ -32,6 +32,7 @@
     if (id === 'cb-km') {
       n = N.km(t);
       if (!t || !n || n <= 0) return { msg: 'Ingresá el kilometraje del tablero' };
+      if (jornada) { var fuera = N.revisarKmJornada(n, jornada); return fuera.error ? { msg: fuera.error } : null; }
       var odo = N.revisarOdometro(n, ultimoKm);
       if (odo.error) return { msg: odo.error };
       if (odo.bloquea) return { msg: odo.aviso + ' Poné el mismo odómetro que usás en la jornada. Si el de la jornada está mal, avisá a Administración.' };
@@ -69,14 +70,14 @@
   }
   function pregunta(paso) {
     var N = root.AuxFuelNumbers, l = root._fuelLectura || {}, litros = valor('cb-litros');
-    var ultimo = Number(_truckActual && _truckActual.current_km) || 0;
+    var jornada = paso === 'cb-km' ? _fuelJornadaRef() : null, ultimo = jornada ? jornada.ultimo : Number(_truckActual && _truckActual.current_km) || 0;
     switch (paso) {
       case 'escanear': return ['Empezá por el ticket', $('cb-scan-hint').textContent];
       case 'leyendo': return ['Leyendo el ticket', 'Tarda unos segundos.'];
       case 'cb-fecha': return ['¿De qué día es el ticket?', valor('cb-fecha') ? 'Tocá el día.' : 'No pudimos leer la fecha. Tocá el día.'];
       case 'cb-litros': return ['¿Cuántos litros cargaste?', 'Fijate en el ticket.'];
       case 'cb-precio': return ['¿Cuánto salió el litro?', (l.tipo === 'ypf_ruta' ? 'Tu ticket no lo trae. ' : '') + (litros ? 'Cargaste ' + litros + ' L.' : '')];
-      case 'cb-km': return ['¿Cuántos km marca el tablero?', (l.kmTicket ? 'El ticket dice ' + N.miles(l.kmTicket) + ' y no coincide con el camión. ' : '') + (ultimo ? 'Último registro: ' + N.miles(ultimo) + ' km.' : '')];
+      case 'cb-km': return ['¿Cuántos km marca el tablero?', 'Miralo en el tablero, no en el ticket. ' + (ultimo ? (jornada && !jornada.cerrada ? 'Arrancaste en ' : 'Último registro: ') + N.miles(ultimo) + ' km.' : '')];
       case 'cb-pay': return ['¿Cómo pagaste?', ''];
       default: return ['', ''];
     }
@@ -114,7 +115,7 @@
     if (i < 0) return;
     var error = actual === 'cb-pay'
       ? (!metodo ? { msg: 'Elegí cómo pagaste' } : metodo === 'app' && !app ? { msg: 'Elegí la app' } : null)
-      : revisar(actual, valor(actual), root.AuxFuelNumbers, _truckActual && _truckActual.current_km, _fuelHoy());
+      : revisar(actual, valor(actual), root.AuxFuelNumbers, _truckActual && _truckActual.current_km, _fuelHoy(), actual === 'cb-km' ? _fuelJornadaRef() : null);
     if (error && !(error.confirmar && _fuelKmConfirmado === error.confirmar)) {
       _modalError('cb-error', error.msg, { fijo: true });
       if (root.AuxCargaMovimiento) root.AuxCargaMovimiento.error(actual);
@@ -122,7 +123,9 @@
       return;
     }
     $('cb-siguiente').textContent = 'Siguiente';
-    ir(pasos[i + 1] || 'resumen', 1);
+    var sigue = i + 1;
+    if (pasos[sigue] === 'cb-km' && _fuelKmAuto && valor('cb-km') === _fuelKmAuto) sigue++; // lo completó la jornada de esa fecha
+    ir(pasos[sigue] || 'resumen', 1);
   }
   function atras() {
     var i = pasos.indexOf(actual);

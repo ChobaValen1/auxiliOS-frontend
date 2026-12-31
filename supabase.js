@@ -3184,11 +3184,26 @@ async function cargarJornadasAbiertas() {
   if (!USUARIO_ACTUAL?.id) return [];
   const { data, error } = await _db
     .from('daily_logs')
-    .select('*, trucks(plate, brand, model, numero_interno)')
+    .select('*, trucks(truck_id, plate, brand, model, numero_interno, current_km)') // current_km: sin él no se controla el km de la carga
     .eq('driver_id', USUARIO_ACTUAL.id)
     .eq('status', 'open')
     .order('created_at_device', { ascending: false });
   if (error) { console.error('Error jornadas abiertas:', error); return []; }
+  return data || [];
+}
+
+// Jornadas del chofer con ese camión: el km de cada carga se controla con la jornada de su fecha.
+async function cargarJornadasKm(truckId) {
+  if (!USUARIO_ACTUAL?.id || !truckId) return [];
+  const { data, error } = await _db
+    .from('daily_logs')
+    .select('log_id, truck_id, log_date, km_inicio, km_final, status')
+    .eq('driver_id', USUARIO_ACTUAL.id)
+    .eq('truck_id', truckId)
+    .neq('status', 'voided')
+    .order('log_date', { ascending: false })
+    .limit(90);
+  if (error) { console.error('cargarJornadasKm:', error); return []; }
   return data || [];
 }
 

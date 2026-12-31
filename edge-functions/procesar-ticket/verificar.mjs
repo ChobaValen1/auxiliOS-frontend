@@ -5,7 +5,7 @@
 
 /* Tipos vistos en los tickets reales:
    ypf_ruta       Remito «YPF EN RUTA». Trae fecha, patente, litros y un km que tipea el playero. NO trae precio ni total.
-   edenred_shell  «COMPROBANTE DE OPERACION ONLINE». Trae todo: litros, precio, total y «KILOMETRAJE actual».
+   edenred_shell  «COMPROBANTE DE OPERACION ONLINE». Trae litros, precio y total.
    factura        Factura A o B. Trae litros, precio y total, sin km. En la A el precio impreso es sin impuestos.
    otro           Cualquier otro comprobante. */
 export const TIPOS = ["ypf_ruta", "edenred_shell", "factura", "otro"];
@@ -23,12 +23,12 @@ export const ESQUEMA = {
   schema: {
     type: "object",
     additionalProperties: false,
-    required: ["tipo", "cliente", "vencimiento", "litros", "precio_por_litro", "total", "km", "estacion", "fecha", "patente", "metodo_pago", "confianza"],
+    required: ["tipo", "cliente", "vencimiento", "litros", "precio_por_litro", "total", "estacion", "fecha", "patente", "metodo_pago", "confianza"],
     properties: {
       tipo: { type: "string", enum: TIPOS },
       cliente: { type: ["string", "null"] },
       vencimiento: { type: ["string", "null"] },
-      litros: dato, precio_por_litro: dato, total: dato, km: dato, estacion: dato, fecha: dato, patente: dato, metodo_pago: dato,
+      litros: dato, precio_por_litro: dato, total: dato, estacion: dato, fecha: dato, patente: dato, metodo_pago: dato,
       confianza: { type: "number" },
     },
   },
@@ -73,18 +73,22 @@ function cuenta(litros, precio, total) {
         }
   return mejor;
 }
-/* Litros sin total que los confirme: el surtidor imprime dos o tres decimales. */
-function litrosSolos(texto) {
-  const v = lecturas(texto, 3).sort((a, b) => a.costo - b.costo).find((x) => entre(x.v, LITROS));
-  return v ? v.v : null;
+/* Litros sin total que los confirme (YPF en Ruta): sólo valen si se leen sin dudas. El surtidor imprime dos o tres
+   decimales; si no están, no se adivina dónde van. Tampoco sirve un número de otro renglón ni un ticket poco legible. */
+const OTRO_DATO = /\bkm\b|kil[oó]m|remito|patente|c\.?u\.?i\.?t|\bc\.?a\.?[ie]\b|v(en)?c?to\b|saldo|rendim|precio|\btotal\b|\$/i;
+function litrosSolos(campo, confianza) {
+  const m = /^(\d{1,4})[.,](\d{2,3})$/.exec(numero(campo) || "");
+  if (!m || OTRO_DATO.test(limpio(campo.renglon)) || !(confianza >= 60)) return null;
+  const v = Number(m[1] + "." + m[2]);
+  return entre(v, LITROS) ? v : null;
 }
 const escrito = (n, dec) => {
   if (n == null) return null;
   const [e, f] = n.toFixed(dec).split(".");
   return e.replace(/\B(?=(\d{3})+$)/g, ".") + "," + f;
 };
-function importes(tipo, l, p, t) {
-  if (tipo === "ypf_ruta") return { litros: escrito(litrosSolos(l), 3), precio_por_litro: null, total: null, cierra: litrosSolos(l) != null };
+function importes(tipo, l, p, t, solos) {
+  if (tipo === "ypf_ruta") return { litros: escrito(solos, 3), precio_por_litro: null, total: null, cierra: solos != null };
   const c = l && p && t ? cuenta(l, p, t) : null;
   if (c) return { litros: escrito(c.litros, 3), precio_por_litro: escrito(c.precio, 2), total: escrito(c.total, 2), cierra: true };
   const nada = { litros: null, precio_por_litro: null, total: null, cierra: false };
@@ -98,16 +102,8 @@ function importes(tipo, l, p, t) {
       }
   }
   // «otro» puede no traer los tres. Si los trae y no cierran, alguno está mal leído y no se sabe cuál.
-  if (tipo === "otro" && l && !(p && t)) return { ...nada, litros: escrito(litrosSolos(l), 3) };
+  if (tipo === "otro" && l && !(p && t)) return { ...nada, litros: escrito(solos, 3) };
   return nada;
-}
-
-function kilometros(campo) {
-  const valor = numero(campo), r = limpio(campo?.renglon);
-  if (!valor || !/\bkm\b|kil[oó]m|od[oó]m/i.test(r)) return null;
-  // El km de la ruta en la dirección, el rendimiento y el kilometraje de la carga anterior no son el odómetro.
-  if (/ruta|autopista|ascend|descend|anterior|rendim|km\s*\/\s*l/i.test(r)) return null;
-  return valor;
 }
 
 /* La fecha sale del renglón impreso, no de lo que diga la IA. Nunca es la de un vencimiento o inicio de actividades. */
@@ -157,24 +153,27 @@ function estacionDe(campo, tipo, cliente) {
 /* Devuelve lo que la app puede cargar y la lista de campos que se dejaron vacíos. */
 export function verificarTicket(leido) {
   const l = leido && typeof leido === "object" ? leido : {};
-  const tipo = TIPOS.includes(l.tipo) ? l.tipo : "otro";
+  let tipo = TIPOS.includes(l.tipo) ? l.tipo : "otro";
+  // Con el encabezado de YPF cortado la IA dice «otro»: el número de remito al lado de la fecha lo delata.
+  if (tipo === "otro" && /remito\s*n?[°º.:]?\s*\d{4}/i.test(limpio(l.fecha?.renglon))) tipo = "ypf_ruta";
   const conFlota = tipo === "ypf_ruta" || tipo === "edenred_shell";
   const metodo = limpio(l.metodo_pago?.valor).toLowerCase();
-  const { cierra, ...plata } = importes(tipo, numero(l.litros), numero(l.precio_por_litro), numero(l.total));
+  const confianza = l.confianza != null && Number.isFinite(Number(l.confianza)) ? Number(l.confianza) : 50;
+  const { cierra, ...plata } = importes(tipo, numero(l.litros), numero(l.precio_por_litro), numero(l.total), litrosSolos(l.litros, confianza));
   const out = {
     tipo,
     ...plata,
-    km: tipo === "factura" ? null : kilometros(l.km),
+    km: null, // vale el odómetro de la jornada: el del ticket lo tipea el playero o es de otro contador
     estacion: estacionDe(l.estacion, tipo, l.cliente),
     fecha: fechaOperacion(l.fecha, l.vencimiento),
     patente: patenteDe(l.patente),
     metodo_pago: !conFlota && METODOS.includes(metodo) && limpio(l.metodo_pago?.renglon) ? metodo : null,
     app_pago: tipo === "ypf_ruta" ? "YPF Ruta" : tipo === "edenred_shell" ? "Shell Flota" : null,
-    confianza: Number.isFinite(Number(l.confianza)) && l.confianza != null ? Number(l.confianza) : 50,
+    confianza,
   };
-  const campos = ["litros", "precio_por_litro", "total", "km", "fecha", "patente"];
+  const campos = ["litros", "precio_por_litro", "total", "fecha", "patente"];
   out.descartados = campos.filter((c) => out[c] == null && limpio(l[c]?.valor));
   out.cierra = cierra;
   return out;
 }
-export const vacio = (v) => ["litros", "precio_por_litro", "total", "km", "fecha", "patente"].every((c) => v[c] == null);
+export const vacio = (v) => ["litros", "precio_por_litro", "total", "fecha", "patente"].every((c) => v[c] == null);

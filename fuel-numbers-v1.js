@@ -146,6 +146,24 @@
     return {};
   }
 
+  /* La jornada que manda para una carga: la última que empezó ese día o antes. lista: jornadas del camión con
+     { log_id, log_date, km_inicio, km_final, status }. Devuelve { desde, hasta, cerrada, fecha, ultimo } o null. */
+  var TOLERANCIA_KM = 10, MAXIMO_ABIERTA_KM = 2000; // cargar justo antes de iniciar; la jornada más larga hizo 1.194 km
+  function jornadaDe(lista, fecha) {
+    var j = (lista || []).filter(function (x) { return x && x.status !== 'voided' && Number(x.km_inicio) > 0 && x.log_date && (!fecha || String(x.log_date).slice(0, 10) <= fecha); })
+      .sort(function (a, b) { return a.log_date === b.log_date ? (Number(b.log_id) || 0) - (Number(a.log_id) || 0) : a.log_date < b.log_date ? 1 : -1; })[0];
+    if (!j) return null;
+    var ini = Number(j.km_inicio), fin = Number(j.km_final), cerrada = j.status === 'closed' && fin >= ini;
+    return { desde: ini - TOLERANCIA_KM, hasta: cerrada ? fin + TOLERANCIA_KM : ini + MAXIMO_ABIERTA_KM, cerrada: cerrada, fecha: String(j.log_date).slice(0, 10), inicio: ini, ultimo: cerrada ? fin : ini };
+  }
+  /* El km de la carga es el odómetro de la jornada. Devuelve { error } o {}. */
+  function revisarKmJornada(valor, jornada) {
+    if (valor == null || !jornada || (valor >= jornada.desde && valor <= jornada.hasta)) return {};
+    var dia = jornada.fecha.split('-').reverse().slice(0, 2).join('/');
+    return { error: 'Pusiste ' + miles(valor) + ' km y en la jornada del ' + dia + ' el tablero ' + (jornada.cerrada ? 'fue de ' + miles(jornada.inicio) + ' a ' + miles(jornada.ultimo) : 'arrancó en ' + miles(jornada.inicio))
+      + ' km. Va el mismo odómetro que fotografiás en la jornada, no el del ticket. Si el de la jornada está mal, avisá a Administración.' };
+  }
+
   function miles(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   /* Formato argentino para mostrar y para volver a poner en los campos: 1.234,5 */
   function texto(n, decimales, fijo) {
@@ -156,5 +174,5 @@
     return (neg ? '-' : '') + miles(Number(partes[0])) + (frac ? ',' + frac : '');
   }
 
-  return { decimal: decimal, km: km, conciliar: conciliar, revisarOdometro: revisarOdometro, revisarPrecio: revisarPrecio, texto: texto, miles: miles };
+  return { decimal: decimal, km: km, conciliar: conciliar, revisarOdometro: revisarOdometro, jornadaDe: jornadaDe, revisarKmJornada: revisarKmJornada, revisarPrecio: revisarPrecio, texto: texto, miles: miles };
 });
