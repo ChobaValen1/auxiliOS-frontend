@@ -3184,11 +3184,41 @@ async function cargarJornadasAbiertas() {
   if (!USUARIO_ACTUAL?.id) return [];
   const { data, error } = await _db
     .from('daily_logs')
-    .select('*, trucks(plate, brand, model, numero_interno)')
+    .select('*, trucks(truck_id, plate, brand, model, numero_interno, current_km)') // current_km: sin él no se controla el km de la carga
     .eq('driver_id', USUARIO_ACTUAL.id)
     .eq('status', 'open')
     .order('created_at_device', { ascending: false });
   if (error) { console.error('Error jornadas abiertas:', error); return []; }
+  return data || [];
+}
+
+// El camión de la última jornada del chofer: para cargar un ticket sin tener una jornada abierta.
+async function cargarUltimoCamion() {
+  if (!USUARIO_ACTUAL?.id) return null;
+  const { data, error } = await _db
+    .from('daily_logs')
+    .select('truck_id, trucks(truck_id, plate, brand, model, numero_interno, current_km)')
+    .eq('driver_id', USUARIO_ACTUAL.id)
+    .neq('status', 'voided')
+    .order('log_date', { ascending: false })
+    .order('log_id', { ascending: false })
+    .limit(1);
+  if (error) { console.error('cargarUltimoCamion:', error); return null; }
+  return data?.[0]?.truck_id ? { truck_id: data[0].truck_id, ...(data[0].trucks || {}) } : null;
+}
+
+// Jornadas del chofer con ese camión: el km de cada carga se controla con la jornada de su fecha.
+async function cargarJornadasKm(truckId) {
+  if (!USUARIO_ACTUAL?.id || !truckId) return [];
+  const { data, error } = await _db
+    .from('daily_logs')
+    .select('log_id, truck_id, log_date, km_inicio, km_final, status, closed_at')
+    .eq('driver_id', USUARIO_ACTUAL.id)
+    .eq('truck_id', truckId)
+    .neq('status', 'voided')
+    .order('log_date', { ascending: false })
+    .limit(90);
+  if (error) { console.error('cargarJornadasKm:', error); return []; }
   return data || [];
 }
 

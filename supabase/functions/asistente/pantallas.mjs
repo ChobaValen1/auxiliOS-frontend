@@ -235,7 +235,7 @@ Los particulares también tienen su pestaña en Facturación › Facturación, d
   f("p-ad-registrar-carga", ADMIN, "Cargar combustible en nombre de un chofer", "registrar carga a mano nafta gasoil ticket agregar falta una carga adjuntar",
     `1. En Camiones › Combustible, tocá Registrar carga.
 2. Elegí el camión.
-3. Subí la foto del ticket y completá los litros, el importe, la fecha, el kilometraje y el medio de pago.
+3. Subí la foto del ticket y completá los litros, el importe, la fecha, el medio de pago y el kilometraje, que es el del tablero y no el del ticket.
 4. Guardá.
 Antes fijate que no esté cargada, para no repetirla.`),
   f("p-ad-mantenimiento", ADMIN, "Qué hay en la pantalla Mantenimiento", "service vencido taller alertas plan arreglos historial camion gastos disponibilidad tarjetas lista",

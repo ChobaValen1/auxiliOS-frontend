@@ -94,20 +94,23 @@ Si dice «A definir por Operaciones», avisales antes de seguir.`),
 - El segundo chofer no hace remito. Tiene que tener la jornada iniciada con su móvil para poder recibir el vehículo, y al final marca la entrega en destino.
 Si se olvidaron de registrar la entrega, avisen a Operaciones.`),
   f("ch-combustible", CHOFER, "Cargar combustible", "nafta gasoil ticket litros cargar surtidor factura foto",
-    `1. Con la jornada iniciada, entrá a Camión › Ver mis cargas de combustible y tocá Cargar combustible.
+    `1. Entrá a Camión › Ver mis cargas de combustible y tocá Cargar combustible. Si no tenés la jornada abierta, el botón de Camión dice Cargar combustible o ver mis cargas.
 2. Sacá la foto del ticket, estirado y con luz. Es obligatoria.
-3. La app completa lo que puede leer y te pregunta lo que falta. Revisá los litros, el importe y el kilometraje.
-4. Confirmá.`),
+3. La app completa lo que puede leer y te pregunta lo que falta. Revisá la fecha, los litros y el precio.
+4. Los km son los del tablero, no los del ticket.
+5. Confirmá.
+La carga va a la jornada de la fecha del ticket. Si esa jornada ya está cerrada, la app completa los km sola.`),
   f("ch-combustible-error", CHOFER, "No me deja guardar la carga de combustible", "ticket error km ultimo registrado fecha posterior jornada valida repetida borrosa no lee",
-    `- «Pusiste… km y el último registrado en la jornada es…»: mirá el tablero y poné el número completo. Si el de la jornada está mal, avisá a Administración.
+    `- «Pusiste… km. En la jornada del… el tablero…»: poné el número completo del tablero, no el del ticket. El mensaje dice entre qué valores tiene que estar. Fijate también que la fecha sea la del ticket. Si el km de la jornada está mal, avisá a Administración.
 - «La fecha no puede ser posterior a hoy»: poné la fecha impresa en el ticket.
-- Dice que no hay una jornada válida: iniciá la jornada con ese camión.
+- «Todavía no tenés jornadas para asociar la carga»: iniciá primero una jornada con ese camión.
+- «Sin señal no podemos buscar tu camión»: probá de nuevo con señal.
 - La foto no se lee: sacá otra con luz y completá los datos a mano.
 - No sabés si se guardó: mirá tu historial de cargas antes de repetirla.`),
   f("ch-camara", CHOFER, "Falla la cámara o se pierde la foto", "camara permiso no abre se cierra reinicia foto galeria lee mal",
     `- Sin permiso: habilitá la cámara en los ajustes del navegador, o elegí la foto de la galería.
 - La app se reinicia al sacar la foto: volvé a entrar. Suele recuperar la foto y los datos; si falta la foto, sacala de nuevo.
-- Lee mal el número: corregilo a mano. Vale lo que dice el tablero o el ticket.`),
+- Lee mal el número: corregilo a mano. Los km son los del tablero; los litros y el importe, los del ticket.`),
   f("ch-sin-senal", CHOFER, "No tengo señal, o dice «Pendiente de sincronizar»", "offline internet conexion pendiente sincronizar no se envia datos",
     `La jornada, el remito y la carga de combustible quedan guardados en el teléfono y se envían cuando vuelve la señal.
 Hasta que se envíen, no los cargues de nuevo, no cierres sesión, no borres los datos del navegador y no desinstales la app.

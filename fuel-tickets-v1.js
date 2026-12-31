@@ -125,7 +125,7 @@
       + '<details class="fuelt-more"><summary><span>Más datos</span><small data-fuelt-more-sum>Fecha ' + esc(fmtDate(jornadaDate)) + ' · falta el km</small></summary>'
       + '<div class="fuelt-more-grid">'
       + '<label class="fuelt-field"><span>Fecha de la carga</span><input class="ax-input" name="fuel_date" type="date" value="' + esc(jornadaDate) + '"></label>'
-      + '<label class="fuelt-field" data-f="km"><span>Kilometraje *</span><span class="fuelt-affix"><input class="ax-input" name="km_at_load" inputmode="numeric" autocomplete="off" placeholder="Del tablero o del ticket"><i>km</i></span><small class="fuelt-msg"></small></label>'
+      + '<label class="fuelt-field" data-f="km"><span>Kilometraje *</span><span class="fuelt-affix"><input class="ax-input" name="km_at_load" inputmode="numeric" autocomplete="off" placeholder="El del tablero, no el del ticket"><i>km</i></span><small class="fuelt-msg"></small></label>'
       + '<label class="fuelt-field fuelt-wide"><span>Estación</span><input class="ax-input" name="gas_station" autocomplete="off" placeholder="Opcional · ej.: YPF Ruta 2 km 45"></label>'
       + '</div></details>'
       + '<div role="alert" class="fuelt-error"></div></div>'
