@@ -6,6 +6,13 @@ const f = (id, roles, titulo, claves, texto) => ({ id, roles, titulo, claves, te
 
 export const FICHAS = [
   /* ── Chofer ── */
+  f("ch-primera-vez", CHOFER, "Es mi primera vez con la app", "primera nuevo empezar usar arrancar sistema aprender por donde empiezo como funciona no entiendo nada ayuda",
+    `Un día de trabajo tiene cuatro momentos:
+1. Elegí tu camión y en Km tocá Iniciar jornada, con la foto del tablero.
+2. En Servicios te aparecen los viajes. Cuando llegás, tocá Llegué al origen y después Completar remito.
+3. Si cargás combustible, registralo en el momento con la foto del ticket.
+4. Al terminar, en Km tocá Cerrar jornada, con la foto del tablero.
+Podés preguntar por cualquiera de esos pasos.`),
   f("ch-iniciar-jornada", CHOFER, "Iniciar la jornada", "arrancar empezar abrir dia turno km odometro foto camion",
     `1. Elegí tu camión. Para cambiarlo: engranaje › Cambiar de camión.
 2. Entrá a Km y tocá Iniciar jornada.
@@ -135,6 +142,31 @@ Si se repite, avisale a Administración qué equipo usás y a qué hora te pasó
 Si no le anda a nadie, avisá a Administración en el momento. Mientras tanto anotá chofer, camión, hora, kilómetros y datos de cada servicio, y guardá las fotos para cargarlos después.`),
 
   /* ── Operador y Administración: servicios ── */
+  f("of-crear-servicio", OFICINA, "Cargar un servicio nuevo de una prestadora", "crear cargar cargo agregar ingresar alta servicio nuevo viaje pedido asistencia sos ike cardinal",
+    `1. En Servicios › Servicios, tocá Nuevo servicio y elegí Prestadora.
+2. Poné el N° de prestación principal, la fecha y la hora.
+3. Elegí la prestadora, la base y el tipo de servicio.
+4. Cargá el origen y el destino, y elegí el formato de cobro de peajes.
+5. Si ya sabés quién va, elegí el chofer y el móvil. Si no, dejalos en Sin asignar.
+6. Tocá Crear servicio.
+Los campos con asterisco son obligatorios. Antes de cargarlo, buscá el número: si el chofer ya lo creó, aparece en Servicios creados por el chofer y se resuelve desde ahí.
+Si paga el cliente y no una prestadora, elegí Particular en el primer paso.`),
+  f("of-crear-particular", OFICINA, "Cargar un servicio particular", "crear nuevo particular cliente presupuesto precio sena pago anticipado sin prestadora",
+    `1. En Servicios › Servicios, tocá Nuevo servicio y elegí Particular.
+2. Cargá el nombre del cliente, el tipo de servicio, el origen y el destino.
+3. Elegí Ahora o Programar.
+4. Poné el precio total. La Calculadora te ayuda a armarlo.
+5. Si pagó algo antes, elegí Seña o Pago total y el medio de pago. Abajo ves cuánto queda para cobrar en el lugar.
+6. El móvil y el chofer son opcionales. Tocá Crear servicio.`),
+  f("of-buscar-servicio", OFICINA, "Buscar un servicio o ver uno viejo", "encontrar donde esta historial finalizado anulado anterior patente numero cliente no lo encuentro ver",
+    `1. En Servicios › Servicios, escribí en el buscador el código, la patente, el cliente, el chofer o la dirección.
+2. También podés filtrar por prestadora, chofer o móvil.
+3. Los finalizados y los anulados no están en esa lista: tocá el reloj de arriba a la derecha, Historial de servicios.
+Para ver todo el detalle, tocá los tres puntos de la fila y Ver servicio.`),
+  f("of-editar-servicio", OFICINA, "Corregir los datos de un servicio", "editar modificar cambiar direccion origen destino patente cliente hora equivocado mal cargado",
+    `1. En Servicios › Servicios, tocá los tres puntos de la fila y Editar.
+2. Corregí el dato y tocá Guardar cambios.
+Para cambiar el chofer, el móvil o el estado, tocá el estado en la fila.`),
   f("of-asignar", OFICINA, "No me deja asignar el chofer o el móvil", "asignar error jornada activa ocupado prestacion duplicada movil chofer",
     `- «El Móvil tiene una jornada activa con otro Chofer»: elegí al chofer que tiene la jornada con ese camión. Si quedó abierta por error, la cierra Administración.
 - «El Chofer tiene una jornada activa con otro Móvil»: elegí el camión con el que está trabajando.
@@ -185,16 +217,76 @@ El segundo chofer necesita la jornada iniciada con su camión.`),
 Que no lo cargue por su cuenta mientras tanto: así se duplican.`),
   f("of-sonidos", OFICINA, "Sonidos y avisos en la computadora", "notificaciones parlante volumen aviso campana",
     `Tocá el parlante, arriba a la derecha. Ahí prendés los sonidos, elegís el volumen y activás los avisos con AuxiliOS cerrado. Chrome tiene que estar abierto para que lleguen.`),
-  f("op-pedir-admin", OPERADOR, "Qué tenés que pedirle a Administración", "jornada corregir cerrar reabrir usuario contrasena combustible sueldo factura tarifa grilla permiso no puedo",
+  f("op-primera-vez", OPERADOR, "Es mi primera vez con el sistema", "primera nuevo empezar usar aprender por donde empiezo como funciona no entiendo nada ayuda",
+    `Casi todo tu trabajo pasa en Servicios › Servicios:
+1. Cargá los pedidos con Nuevo servicio.
+2. Asigná el chofer y el móvil tocando el estado en la fila.
+3. Seguí el servicio: pasa por Sin asignar, Asignado, Arribado y Finalizado.
+4. Cuando el chofer manda el remito firmado, revisalo y finalizá el servicio.
+En Inicio, el cuadro Para resolver te muestra lo que está esperando. Empezá por ahí cada día.
+Podés preguntar por cualquiera de esos pasos.`),
+  f("op-pedir-admin", OPERADOR, "Qué tenés que pedirle a Administración", "jornada corregir cerrar reabrir usuario contrasena combustible sueldo factura tarifa grilla permiso no puedo exportar excel planilla",
     `Con tu usuario no se puede:
 - corregir, cerrar, reabrir ni anular jornadas;
 - crear usuarios ni recuperar contraseñas;
 - corregir cargas de combustible;
 - ver o cambiar sueldos, facturación y tarifas;
-- cambiar la Grilla (la podés mirar).
+- cambiar la Grilla (la podés mirar);
+- exportar planillas a Excel.
 Pedíselo a Administración con el chofer, el camión, la fecha y una captura o la foto del tablero.`),
 
   /* ── Administración ── */
+  f("ad-primera-vez", ADMIN, "Es mi primera vez con el sistema", "primera nuevo empezar usar aprender por donde empiezo como funciona no entiendo nada ayuda",
+    `El menú de la izquierda ordena todo:
+- Resumen: lo que está pendiente hoy. Empezá por el cuadro Pendientes actuales: cada renglón te lleva a resolverlo.
+- Servicios: cargar, asignar y finalizar servicios, y ver los remitos.
+- Personal: Jornadas, Sueldos y Grilla.
+- Camiones: Mantenimiento, Combustible y Documentación.
+- Facturación: lo que se le cobra a cada prestadora.
+- Configuración: usuarios, camiones, prestadoras y tarifas.
+Podés preguntar cómo se hace cualquiera de esas cosas.`),
+  f("ad-exportar", ADMIN, "Qué se puede exportar a Excel", "descargar bajar excel csv planilla exportar listado informe reporte pdf datos",
+    `- Combustible: Camiones › Combustible, Exportar Excel.
+- Jornadas: Personal › Jornadas, Exportar. Elegís las columnas y si querés Excel o CSV.
+- Sueldos: Personal › Sueldos, Excel del mes o Planilla PDF.
+- Servicios, peajes y excedentes: Facturación › Facturación, Excel.
+- Facturas: Facturación › Facturas, Exportar.
+- Arreglos: Camiones › Mantenimiento, pestaña Arreglos, Exportar a Excel.
+- Remitos: Servicios › Remitos, tildá los que quieras y tocá Exportar o Descargar PDF.
+En todos sale lo que tenés filtrado en la pantalla: elegí antes el período.`),
+  f("ad-exportar-combustible", ADMIN, "Exportar las cargas de combustible", "descargar bajar excel planilla exportar cargas nafta gasoil listado informe",
+    `1. Entrá a Camiones › Combustible.
+2. Elegí el período. Si querés, filtrá también por camión, chofer o medio de pago.
+3. Elegí la pestaña: Todas trae todas las cargas del período, sin las anuladas.
+4. Tocá Exportar Excel.
+Se descarga lo que está filtrado, con todas las páginas.`),
+  f("ad-exportar-servicios", ADMIN, "Exportar los servicios a Excel", "descargar bajar excel planilla facturacion peajes prestadora listado informe viajes",
+    `La pantalla Servicios no exporta. Se hace desde Facturación:
+1. Entrá a Facturación › Facturación y elegí la prestadora y el período.
+2. Tocá Excel y elegí: Servicios visibles, o Todo lo filtrado, que suma peajes y excedentes.
+3. Elegí las columnas y su orden, y exportá.`),
+  f("ad-grilla", ADMIN, "Cargar la Grilla de turnos", "grilla turnos francos semana mes asignar chofer camion horario copiar completar",
+    `1. Entrá a Personal › Grilla y tocá Cargar grilla.
+2. Elegí Carga rápida.
+3. Elegí el chofer, el móvil y los días que trabaja. También podés marcar Franco o Taller.
+4. Tocá Guardar.
+Copiar semana repite esta semana en la siguiente. Generar mes siguiente copia el patrón del mes al próximo.`),
+  f("ad-mantenimiento", ADMIN, "Cargar un arreglo de un camión", "mantenimiento taller service reparacion arreglo costo repuesto mecanico",
+    `1. Entrá a Camiones › Mantenimiento y tocá Cargar arreglo.
+2. Elegí el camión, la fecha y el kilometraje.
+3. Indicá qué se hizo.
+4. Completá el estado, el taller y el costo.
+5. Revisá y tocá Guardar arreglo.`),
+  f("ad-configuracion", ADMIN, "Dónde se configura cada cosa", "configurar cambiar tarifa precio prestadora peaje base camion alta tipo de servicio firma empresa campos obligatorios tercerizado",
+    `Está todo en Configuración, abajo en el menú:
+- Camiones: alta, edición y baja de vehículos.
+- Personal / Choferes: alta y gestión de usuarios.
+- Prestadoras: datos, servicios habilitados y parámetros de facturación.
+- Tarifas: valores y desde cuándo rigen, por prestadora.
+- Peajes, Bases geográficas, Tipos de servicio y Tercerizados.
+- Servicios: qué campos son obligatorios al cargar un servicio.
+- Datos de empresa y firma: lo que sale impreso en los remitos.
+Ojo: un cambio de tarifa modifica lo que se factura. Revisá la fecha de vigencia antes de guardar.`),
   f("ad-jornada-inicio", ADMIN, "Un chofer no puede iniciar la jornada", "km menor ultimo registrado ya tiene jornada abierta camion error mensaje",
     `Pedile una captura del mensaje.
 - «Ya tenés una jornada activa»: que la cierre, o cerrala vos.

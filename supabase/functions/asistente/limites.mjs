@@ -50,7 +50,7 @@ export const negativa = (motivo, rol) => ({
   otro_rol: { chofer: "Eso no es parte de tu trabajo en la app, así que no te lo puedo explicar. Si lo necesitás, hablalo con Operaciones o Administración.", operador: "Eso no se hace con tu usuario, así que no te lo puedo explicar. Pedíselo a Administración.", administracion: "Eso no se hace desde Administración, así que no te lo puedo explicar por acá." }[rol],
   otro_tema: "Sólo respondo dudas sobre cómo usar AuxiliOS en tu trabajo.",
   pide_dato: "Para ayudarte no necesito claves ni datos personales. Contame qué querés hacer o qué mensaje te aparece.",
-})[motivo] ?? `No tengo una respuesta segura para eso. Preguntale a ${AVISAR[rol]}.`;
+})[motivo] ?? `Eso todavía no lo sé responder. Probá contármelo con otras palabras o preguntale a ${AVISAR[rol]}.`;
 
 /** Última palabra sobre lo que contestó la IA. `propias`: los id de las fichas que recibió, todas del rol. */
 export function controlar(salida, propias, rol) {
