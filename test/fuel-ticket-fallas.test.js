@@ -4,7 +4,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const N=require('../fuel-numbers-v1.js');
 const s=fs.readFileSync('sigma.js','utf8');
 function fn(n){const p=s.indexOf('function '+n+'(');return (s.slice(p-6,p)==='async '?'async ':'')+s.slice(p,s.indexOf('\n}',p)+2)}
-const HELPERS=['_setFuelBusy','_fuelTicketArchivo','_fuelHoy','_conLimite','_fuelEsErrorDeRed','_fuelErrorTransitorio'];
+const HELPERS=['_setFuelBusy','_fuelTicketArchivo','_fuelHoy','_conLimite','_fuelEsErrorDeRed','_fuelErrorTransitorio','_fuelJornadaRef','_fuelKmDeJornada'];
 
 function armar(extra={},funcion='guardarCombustible'){
   const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,{value:'',style:{},setAttribute(){}});return nodes.get(id)};
@@ -15,7 +15,7 @@ function armar(extra={},funcion='guardarCombustible'){
     selectedPayMethod:'efectivo',selectedApp:'',_resolverLogIdLocal:async x=>x,_logIdEsTemporal:()=>false,
     registrarCombustible:async d=>{v.enviados.push(d);return {ok:true,data:{fuel_id:9}}},AuxFuelTickets:{attach:async()=>'x'},obAdd:async o=>{v.cola.push(o)},
     operationFeedback(){},closeModal(){v.cerrado++},cargarScreenCamion(){},calcCombTotal(){},selectPayBtn(){},SUPABASE_URL:'http://x',obtenerAccessToken:async()=>'t',...extra});
-  vm.runInContext("let _fuelBusy='',_fuelCreatedAtDevice='2026-12-23T10:00:00.000Z',_fuelKmConfirmado=null,_fuelScanId=0,_fuelFechaElegida=false;const FUEL_LECTURA_MS=40;"+HELPERS.concat(funcion).map(fn).join('\n'),c);
+  vm.runInContext("let _fuelBusy='',_fuelCreatedAtDevice='2026-12-23T10:00:00.000Z',_fuelKmConfirmado=null,_fuelScanId=0,_fuelFechaElegida=false,_fuelJornadasKm=[],_fuelKmAuto='';const FUEL_LECTURA_MS=40;"+HELPERS.concat(funcion).map(fn).join('\n'),c);
   const llenar=(o={})=>{for(const [k,x] of Object.entries({litros:'57,16',precio:'2.719',km:'29.900',fecha:c._fuelHoy(),...o}))get('cb-'+k).value=x};
   return {c,get,v,llenar,busy:()=>vm.runInContext('_fuelBusy',c)};
 }
@@ -99,11 +99,26 @@ test('un km imposible leído del ticket no se carga en el campo',async()=>{
   assert.match(r.get('cb-scan-status').textContent,/Falta completar .*km del tablero/);
 });
 
+const HSF=[{log_id:7,truck_id:2,log_date:'2026-12-31',km_inicio:31641,km_final:null,status:'open'},{log_id:6,truck_id:2,log_date:'2026-12-28',km_inicio:30590,km_final:31391,status:'closed'}];
+test('sin km de referencia en el camión, el del ticket tampoco entra (cargas #738 a #742)',async()=>{
+  const r=lector(respuesta({tipo:'edenred_shell',litros:'50',precio_por_litro:'2.700',total:'135.000',km:'808.124',fecha:'2026-12-31'}),{_truckActual:{truck_id:2},_jornadasAbiertasCache:[HSF[0]]});
+  await r.c.leerTicketCombustible({files:[foto()],value:'x'});assert.equal(r.get('cb-km').value,'');
+  const g=armar({_truckActual:{truck_id:2},_jornadasAbiertasCache:[HSF[0]]});g.c._fuelHoy=()=>'2026-12-31';g.llenar({km:'808.124',fecha:'2026-12-31'});
+  await g.c.guardarCombustible();await g.c.guardarCombustible();assert.equal(g.v.enviados.length,0);assert.match(g.v.msg,/no el del ticket/);
+  g.get('cb-km').value='31.700';await g.c.guardarCombustible();assert.equal(g.v.enviados[0].km_at_load,31700);
+});
+test('ticket de un día cerrado: toma el km final de esa jornada y no pisa lo que escribió el chofer',()=>{
+  const {c,get}=armar({_truckActual:{truck_id:2},_jornadasAbiertasCache:[HSF[0]]});vm.runInContext('_fuelJornadasKm='+JSON.stringify(HSF),c);
+  get('cb-fecha').value='2026-12-28';c._fuelKmDeJornada();assert.equal(get('cb-km').value,'31.391');
+  get('cb-fecha').value='2026-12-31';c._fuelKmDeJornada();assert.equal(get('cb-km').value,'','hoy lo mira en el tablero');
+  get('cb-km').value='31.650';get('cb-fecha').value='2026-12-28';c._fuelKmDeJornada();assert.equal(get('cb-km').value,'31.650');
+});
+
 test('lo que el ticket no trae queda vacío y se pide por su nombre',async()=>{
   const r=lector(respuesta({tipo:'ypf_ruta',litros:'63.620',km:'25666'}),{_truckActual:{truck_id:6,current_km:212377}});
   await r.c.leerTicketCombustible({files:[foto()],value:'x'});
   assert.equal(r.get('cb-litros').value,'63,62');assert.equal(r.get('cb-precio').value,'');assert.equal(r.get('cb-km').value,'');
-  assert.match(r.get('cb-scan-status').textContent,/25\.666 km y no coincide.*no trae el precio.*Falta completar el precio por litro y el km del tablero/);
+  assert.match(r.get('cb-scan-status').textContent,/no trae el precio.*Falta completar el precio por litro y el km del tablero/);
 });
 
 test('un segundo ticket borra lo que completó el primero, no lo que escribió el chofer',async()=>{
