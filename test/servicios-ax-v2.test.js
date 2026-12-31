@@ -235,9 +235,9 @@ test('Teléfono del cliente: obligatorio sólo para el chofer', () => {
 test('Hora de fin: por defecto la estimada, editable al finalizar; el arribo ya se marca al firmar', () => {
   const ft = read('finish-time-v1.js'), lc = read('operator-service-lifecycle.js'), rev = read('operator-remito-review-v2.js');
   assert.match(ft, /finalize_operator_service_at_v1/);
-  assert.match(ft, /type="datetime-local"/);
+  assert.match(ft, /data-fin-hora inputmode="numeric"/);
   assert.match(ft, /data-default-value/);   // no deja elegir una hora futura
-  assert.match(ft, /no puede ser futura/);
+  assert.match(ft, /Todavía no es esa hora/);
   // Estado > Finalizar (con y sin remito firmado) lleva el campo y lo guarda después de finalizar.
   assert.equal((lc.match(/AuxiliosFinishTime\?\.field\?\.\(\{service:id\}\)/g) || []).length, 2);
   assert.match(lc, /AuxiliosFinishTime\.finalize\(state\.serviceId,finishAt,'transition'/);

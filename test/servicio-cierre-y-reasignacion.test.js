@@ -13,10 +13,10 @@ const sql = read('migrations/20260921020000_reasignar_chofer_en_arribado_v1.sql'
 test('el cierre muestra qué se está cerrando, no sólo el número', () => {
   const fn = lifecycle.split('function resumenCierre(s)')[1].split('async function openFinalize')[0];
   for (const campo of ['Prestadora', 'Base', 'Tipo', 'Cliente', 'Vehículo', 'Origen', 'Destino', 'Chofer', 'Móvil', 'Kilómetros']) {
-    assert.match(fn, new RegExp(`'${campo}'`), `el resumen no muestra ${campo}`);
+    assert.match(fn, new RegExp(campo === 'Kilómetros' ? ' km`' : `['>]${campo}['<]`), `el resumen no muestra ${campo}`);
   }
   assert.match(lifecycle, /resumenCierre\(s\)/);
-  assert.match(css, /\.osl-resumen\{/);
+  assert.match(read('estado-servicio-ax-v1.css'), /\.osl-cierre-datos \{/);
 });
 
 test('finalizar sin arribo da el campo, no sólo el reto', () => {

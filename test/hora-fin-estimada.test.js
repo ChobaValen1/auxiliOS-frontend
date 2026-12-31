@@ -39,3 +39,15 @@ test('sugerir pide los tramos, busca el arribo siguiente del mismo chofer e igno
   assert.equal((await montar(servicios, rpc, { isChained: () => true }).sugerir('a')).tope, false);
   assert.equal(await montar(servicios, async () => ({ data: null, error: { message: 'x' } })).sugerir('a'), null);
 });
+test('la hora de fin no puede ser futura ni anterior al arribo; el mismo minuto sirve', () => {
+  const { problema } = montar(), en = h => Date.parse(T(h)), arribo = en('12:00') + 40000;
+  assert.equal(problema(en('12:45'), arribo, ahora), ''); assert.equal(problema(en('12:00'), arribo, ahora), '');
+  assert.match(problema(en('11:59'), arribo, ahora), /anterior al arribo/); assert.match(problema(en('18:30'), arribo, ahora), /Todavía no es/);
+  assert.match(problema(NaN, arribo, ahora), /Escribí la hora/); assert.equal(problema(en('11:00'), NaN, ahora), '');
+});
+test('el campo muestra el arribo y lo que duró; pide el día sólo si el arribo no fue hoy', () => {
+  const hace = m => new Date(Date.now() - m * 60000).toISOString(), a = montar([{ service_id: 'viejo', arrived_at: hace(60 * 26) }, { service_id: 'sin' }]);
+  const viejo = a.field({ arribo: 'viejo' }), sin = a.field({ arribo: 'sin' });
+  assert.match(viejo, /Arribo \d\d\/\d\d/); assert.match(viejo, /data-fin-dia/); assert.match(viejo, />26 h</);
+  assert.doesNotMatch(sin, /Arribo|data-fin-dia/); assert.match(sin, /type="hidden" id="osl-finish-at"/);
+});
