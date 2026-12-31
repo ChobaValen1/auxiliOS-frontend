@@ -1,8 +1,8 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v830-servicios';
+const CACHE_NAME='auxilios-v832-servicios';
 // Tiene que ser igual a AUXILIOS_BUILD_ID (config.js): es la versión con la que la app pide sus archivos.
-const BUILD_ID='servicios-v830-20261231';
+const BUILD_ID='servicios-v832-20261231';
 const REVISAR_CADA_MS=10*60*1000;
 const conVersion=ruta=>/\.(js|css)$/.test(ruta)?ruta+'?v='+BUILD_ID:ruta;
 const PRECACHE_ASSETS=[
@@ -41,7 +41,7 @@ const PRECACHE_ASSETS=[
   '/remito-mobile-flow-v3.css','/remito-mobile-flow-v3.js','/driver-fit-v1.css','/remito-delivery-feedback.js','/remito-delivery-feedback.css',
   '/driver-km-v1.js','/driver-km-v1.css',
   '/operator-remito-review-v2.css','/operator-remito-review-v2.js','/remito-tercerizado-operador-v1.css','/remito-tercerizado-operador-v1.js',
-  '/supabase.js','/offline.js','/alertas-v1.js','/alertas-v1.css','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/manifest.json',
+  '/supabase.js','/offline.js','/alertas-v1.js','/alertas-v1.css','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/asistente-v1.js','/asistente-v1.css','/assets/ayuda/bot-cuerpo.webp','/assets/ayuda/bot-ojos.webp','/assets/ayuda/bot-brazo.webp','/assets/ayuda/bajar.svg','/ui/motion/asistente-v1.js','/manifest.json',
   '/assets/icons/icon-192.png','/assets/icons/icon-512.png'
 ];
 
