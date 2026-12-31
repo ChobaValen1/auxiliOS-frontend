@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0c0e12">
+<title>Remito del servicio · AuxiliOS</title>
+<meta property="og:title" content="Remito del servicio">
+<meta property="og:description" content="Completalo en 3 pasos: datos, foto de la patente y firma.">
+<link rel="icon" href="/assets/logo-auxilios-main.png">
+<script src="/ui/theme-v1.js?v=remito-terc-v2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/ui/tokens.css?v=remito-terc-v2">
+<link rel="stylesheet" href="/ui/theme-light-v1.css?v=remito-terc-v2">
+<link rel="stylesheet" href="/ticket-camera-v1.css?v=remito-terc-v2">
+<link rel="stylesheet" href="/remito-tercerizado-v1.css?v=remito-terc-v2">
+</head>
+<body>
+<main id="rt" class="rt" data-paso="cargando">
+  <section class="rt-aviso" id="rt-aviso"><span class="rt-espera" aria-hidden="true"></span><h1>Abriendo el remito…</h1></section>
+</main>
+<!-- Selectores del teléfono, por si la cámara integrada no abre. -->
+<input type="file" id="rt-telefono" accept="image/*" capture="environment" hidden>
+<input type="file" id="rt-galeria" accept="image/*" hidden>
+<script src="/runtime-config.js"></script>
+<script src="/ticket-camera-v1.js?v=remito-terc-v2"></script>
+<script src="/remito-tercerizado-v1.js?v=remito-terc-v2"></script>
+</body>
+</html>
