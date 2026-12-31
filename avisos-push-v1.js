@@ -4,7 +4,7 @@
    Al chofer le avisa el servicio asignado. Es obligatorio: hasta activarlo, ve un modal que no se cierra. El permiso sólo lo puede dar él, así que si el teléfono
    no puede recibir avisos o falla la red, el modal deja pasar y vuelve a aparecer la próxima vez.
    Al operador le avisa un servicio sin asignar o atrasado y un pedido nuevo. Es opcional: puede decir «Ahora no» y activarlo después
-   desde el parlante de arriba. Administración lo activa desde ahí, sin modal. Se recuerda por usuario en cada navegador. */
+   desde la campanita de arriba. Administración lo activa desde ahí, sin modal. Se recuerda por usuario en cada navegador. */
 (function (global) {
   'use strict';
   var S = { clave: null, estado: 'sin-servicio', ocupado: false }, modal = null, paso = '';
@@ -124,7 +124,7 @@
     pedir: function () { return ['Enterate aunque AuxiliOS esté cerrado', '<p>Te avisamos en esta computadora cuando ' + (global.AuxPedidosEntrantes ? 'entra un pedido o ' : '') + 'un servicio queda sin asignar o se atrasa.</p>', 'prender', 'Activar avisos']; },
     esperando: function () { return ['Ahora tocá «Permitir»', '<p>El navegador te está preguntando, arriba, si AuxiliOS puede avisarte.</p>', '', 'Esperando tu permiso']; },
     falta: function () { return ['Falta el permiso', '<p>Tocá el botón y después elegí <b>Permitir</b> en la pregunta del navegador.</p>', 'prender', 'Activar avisos']; },
-    error: function () { return ['No se pudieron activar', '<p>Puede ser la conexión. Probá de nuevo o activalos después desde el parlante de arriba.</p>', 'prender', 'Probar de nuevo']; },
+    error: function () { return ['No se pudieron activar', '<p>Puede ser la conexión. Probá de nuevo o activalos después desde la campanita de arriba.</p>', 'prender', 'Probar de nuevo']; },
     listo: function () { return ['Avisos activados', '<p>Dejá Chrome abierto, aunque sea minimizado.</p>', '', '']; }
   };
   function mostrar(p) {

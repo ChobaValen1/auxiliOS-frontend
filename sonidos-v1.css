@@ -1,7 +1,5 @@
 /* Sonidos de aviso y aviso con la app cerrada (sonidos-v1.js, avisos-push-v1.js). */
-#tb-sonido[hidden] { display: none !important; }
 .ax-snd { display: flex; flex-direction: column; gap: 4px; font-family: var(--ax-font); color: var(--ax-text); }
-.ax-theme-menu.ax-snd-menu { width: 280px; padding: 12px; }
 .ax-snd-fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; font-size: var(--ax-fs-md); font-weight: var(--ax-fw-medium); cursor: pointer; }
 .ax-snd-fila input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ax-accent); }
 .ax-snd-fila input[type="range"] { flex: 1; min-width: 0; max-width: 160px; margin: 0; accent-color: var(--ax-accent); }
@@ -12,4 +10,3 @@
 .ax-snd p { margin: 6px 0 0; color: var(--ax-text-2); font-size: var(--ax-fs-sm); line-height: 1.45; }
 .ax-push:not(:empty) { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--ax-border); }
 .ax-push .ax-snd-probar { width: 100%; margin-top: 10px; }
-@media (max-width: 767px) { #tb-sonido { display: none !important; } }
