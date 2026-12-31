@@ -1,6 +1,6 @@
 // Mantiene el prefijo canónico y renueva todos los recursos después de integrar
 // el flujo de remitos con los hotfixes productivos.
-const CACHE_NAME='auxilios-v807-sesion';
+const CACHE_NAME='auxilios-v824-remito-tercerizado';
 const PRECACHE_ASSETS=[
   '/driver-service-history-v1.js','/driver-service-history-v1.css',
   '/operator-services-map-v1.js','/operator-services-map-v1.css','/service-route-map.js','/service-route-map.css',
@@ -36,7 +36,7 @@ const PRECACHE_ASSETS=[
   '/remito-addons-v2.css','/remito-addons-v2.js','/private-collection-v1.css','/private-collection-v1.js',
   '/remito-mobile-flow-v3.css','/remito-mobile-flow-v3.js','/driver-fit-v1.css','/remito-delivery-feedback.js','/remito-delivery-feedback.css',
   '/driver-km-v1.js','/driver-km-v1.css',
-  '/operator-remito-review-v2.css','/operator-remito-review-v2.js',
+  '/operator-remito-review-v2.css','/operator-remito-review-v2.js','/remito-tercerizado-operador-v1.css','/remito-tercerizado-operador-v1.js',
   '/supabase.js','/offline.js','/sonidos-v1.js','/sonidos-v1.css','/avisos-push-v1.js','/avisos-push-v1.css','/manifest.json',
   '/assets/icons/icon-192.png','/assets/icons/icon-512.png'
 ];
@@ -63,8 +63,9 @@ self.addEventListener('fetch',event=>{
     url.hostname.includes('railway.app')||
     url.pathname.startsWith('/api/')||
     url.pathname.startsWith('/uploads/')||
-    // Página pública del remito (link de WhatsApp): no es la app, no se cachea como Index.html.
-    url.pathname.startsWith('/r/')||url.pathname==='/remito.html'
+    // Páginas públicas del remito (links de WhatsApp al cliente y al tercerizado): no son la app, no se cachean como Index.html.
+    url.pathname.startsWith('/r/')||url.pathname==='/remito.html'||
+    url.pathname.startsWith('/t/')||url.pathname.startsWith('/remito-tercerizado')
   ) return;
 
   // La aplicación/HTML siempre intenta red primero. Así un nuevo preview no queda

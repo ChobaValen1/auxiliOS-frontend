@@ -204,7 +204,7 @@ function render(){
   const [cls,label]=estado(r);
   const orden=s?.service_order_number||r.nro_servicio||'';
   $('rmp-title').textContent=orden?`Servicio ${orden}`:`Remito ${r.nro_remito||''}`;
-  $('rmp-sub').innerHTML=`<span class="rmx-state ${cls}">${label}</span><span>Remito ${esc(r.nro_remito||'—')}</span>${s?.service_number?`<span>${esc(s.service_number)}</span>`:''}<span>${esc(r.users?.full_name||'—')}</span>`;
+  $('rmp-sub').innerHTML=`<span class="rmx-state ${cls}">${label}</span><span>Remito ${esc(r.nro_remito||'—')}</span>${s?.service_number?`<span>${esc(s.service_number)}</span>`:''}<span>${esc(r.users?.full_name||(r.document_source==='external_provider'?'Tercerizado':'—'))}</span>`;
   const hist=Array.isArray(r.historial_ediciones)?r.historial_ediciones.length:0;
   // Pestañas: Detalle | Encuesta | Cambios. La de Encuesta marca en rojo si hay una alerta sin revisar.
   const sv=P.encuesta?.respuesta,alertaEncuesta=sv&&!sv.revisado_at&&(sv.rating_general<=2||sv.cobro_confirmado===false);
@@ -335,7 +335,7 @@ function renderCambios(r){
     return`<li class="rmp-tl-item"><div class="rmp-tl-head"><b>${esc(h.user_nombre||'—')}</b><span>${esc(fecha(h.fecha))}</span></div>${h.motivo?`<div class="rmp-tl-reason">“${esc(h.motivo)}”</div>`:''}<ul>${cs}</ul></li>`;
   }).join('');
   const hito=(t,f)=>`<li class="rmp-tl-item is-base"><div class="rmp-tl-head"><b>${t}</b><span>${esc(fecha(f))}</span></div></li>`;
-  const base=(r.firmado_at?hito('Firmado por el cliente',r.firmado_at):'')+hito(`Cargado por ${esc(r.users?.full_name||'—')}`,r.created_at_device);
+  const base=(r.firmado_at?hito('Firmado por el cliente',r.firmado_at):'')+hito(`Cargado por ${esc(r.users?.full_name||(r.document_source==='external_provider'?'Tercerizado':'—'))}`,r.created_at_device);
   return`${hist.length?'':'<p class="rmp-empty rmp-pad">Sin correcciones desde que se cargó.</p>'}<ol class="rmp-timeline">${items}${base}</ol>`;
 }
 
