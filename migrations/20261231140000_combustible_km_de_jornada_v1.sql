@@ -7,7 +7,7 @@
 begin;
 
 -- La jornada que manda: la última del chofer con ese camión que empezó ese día o antes. Misma regla que
--- jornadaDe() en fuel-numbers-v1.js: 10 km de tolerancia y hasta 2.000 km si sigue abierta.
+-- jornadaDe() en fuel-numbers-v1.js: 50 km de margen y hasta 1.500 km desde el inicio si sigue abierta.
 create or replace function app_private.fuel_km_en_jornada_v1(p_truck_id integer, p_driver uuid, p_fecha date, p_km integer)
 returns boolean
 language sql
@@ -16,8 +16,8 @@ security definer
 set search_path to 'public', 'app_private', 'pg_temp'
 as $function$
   select coalesce((
-    select p_km between d.km_inicio - 10
-                    and case when d.status = 'closed' and d.km_final >= d.km_inicio then d.km_final + 10 else d.km_inicio + 2000 end
+    select p_km between d.km_inicio - 50
+                    and case when d.status = 'closed' and d.km_final >= d.km_inicio then d.km_final + 50 else d.km_inicio + 1500 end
     from public.daily_logs d
     where d.truck_id = p_truck_id and d.driver_id = p_driver and d.status <> 'voided'
       and d.km_inicio > 0 and d.log_date <= p_fecha

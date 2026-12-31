@@ -14,9 +14,9 @@ test('la jornada que manda es la de la fecha del ticket',()=>{
 });
 test('el km del ticket que no es el de la jornada no pasa ni insistiendo',()=>{
   const j=N.jornadaDe(HSF,'2026-12-31');
-  for(const km of [808124,1234,987898,31600,34000])assert.match(N.revisarKmJornada(km,j).error,/mismo odómetro que fotografiás/,String(km));
-  for(const km of [31641,31800,31636])assert.deepEqual(N.revisarKmJornada(km,j),{},String(km));
-  const e=revisar('cb-km','808.124',N,31641,'2026-12-31',j);assert.match(e.msg,/arrancó en 31\.641/);assert.equal(e.confirmar,undefined);
+  for(const km of [808124,1234,987898,31590,33142])assert.match(N.revisarKmJornada(km,j).error,/mismo odómetro que fotografiás/,String(km));
+  for(const km of [31641,31800,31591,33141])assert.deepEqual(N.revisarKmJornada(km,j),{},String(km));
+  const e=revisar('cb-km','808.124',N,31641,'2026-12-31',j);assert.match(e.msg,/arrancó en 31\.641 km, así que tiene que estar entre 31\.591 y 33\.141/);assert.equal(e.confirmar,undefined);
   assert.equal(revisar('cb-km','31.700',N,31641,'2026-12-31',j),null);
 });
 test('la jornada abierta trae el km del camión y el ticket ya no completa el km',()=>{
@@ -46,8 +46,9 @@ test('servidor: guarda la carga sin km si no es el de la jornada, y las cargas n
   let n=0;const cargar=async(fecha,km)=>{await db.query('select create_driver_fuel_record_v1($1::jsonb)',[JSON.stringify({truck_id:2,log_id:1532,fuel_date:fecha,liters:50,price_per_liter:2700,km_at_load:km,payment_method:'efectivo',created_at_device:`2026-12-31T10:00:${String(n++).padStart(2,'0')}Z`})]);return (await db.query('select km_at_load k from fuel_records order by fuel_id desc limit 1')).rows[0].k};
   assert.equal(await cargar('2026-12-31',808124),null);assert.equal(await cargar('2026-12-31',31700),31700);
   assert.equal(await cargar('2026-12-28',31391),31391);assert.equal(await cargar('2026-12-28',808425),null);
+  assert.equal(await cargar('2026-12-31',31590),null);assert.equal(await cargar('2026-12-31',31591),31591);assert.equal(await cargar('2026-12-31',33141),33141);assert.equal(await cargar('2026-12-31',33142),null);
   assert.equal(await cargar('2026-12-01',5000),5000,'sin jornada con qué comparar no se descarta');
-  assert.equal(n,5);
+  assert.equal(n,9);
   await db.exec('update fuel_records set km_at_load=987898 where fuel_id=1');
   assert.equal((await db.query('select app_private.recompute_truck_odometer_after_correction(2,null) k')).rows[0].k,31641);
 });
