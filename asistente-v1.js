@@ -7,8 +7,15 @@
     operador: ['Hay un servicio duplicado', 'No me deja asignar el móvil', 'Finalicé un servicio por error', 'El remito está mal'],
     administracion: ['Quedó una jornada abierta', 'El odómetro quedó más alto que el real', 'Un chofer no puede entrar', 'Hay un servicio duplicado']
   };
+  /* Ejemplo de la presentación: sale de la ficha del mismo tema. */
+  var EJEMPLOS = {
+    chofer: { pregunta: 'no me deja arrancar, dice que el km es menor', pasos: ['Mirá el tablero de nuevo y revisá el número.', 'Si está bien, mandale la foto a Administración.', 'Cuando te avisen, recargá la app y probá.'] },
+    operador: { pregunta: 'me quedó un servicio dos veces', pasos: ['Compará los dos y fijate cuál tiene el remito.', 'En el que no tiene remito, tocá el estado y elegí «Anular».', 'Escribí el motivo y confirmá.'] },
+    administracion: { pregunta: 'un chofer se olvidó de cerrar la jornada', pasos: ['Pedile la hora, el kilometraje y la foto del tablero.', 'En «Jornadas», abrí la suya y tocá «Cerrar jornada».', 'Completá los datos, elegí el motivo y confirmá.'] }
+  };
+
   /* Estado de la charla. Cada cambio arma un objeto nuevo: la vista (motion-ui/src/asistente.tsx, React) dibuja a partir de esto. */
-  var estado = { abierta: false, esperando: false, charla: [], ideas: [] }, oyentes = [], deQuien = null, siguiente = 1, cargando = null;
+  var estado = { abierta: false, esperando: false, charla: [], ideas: [], presentar: false, ejemplo: null, nombre: '' }, oyentes = [], deQuien = null, siguiente = 1, cargando = null;
   function poner(cambio) { estado = Object.assign({}, estado, cambio); oyentes.slice().forEach(function (f) { f(); }); marcar(); }
   function cambiar(k, cambio) { poner({ charla: estado.charla.map(function (t) { return t.k === k ? Object.assign({}, t, cambio) : t; }) }); }
 
@@ -59,6 +66,10 @@
     cambiar(k, { sirvio: si });
     llamar({ voto: t.id, sirvio: si }).catch(function () { /* el voto no es importante para quien pregunta */ });
   }
+  function tildar(k, paso) {
+    var t = estado.charla.find(function (x) { return x.k === k; }), h = (t && t.hechos) || [];
+    cambiar(k, { hechos: h.indexOf(paso) >= 0 ? h.filter(function (x) { return x !== paso; }) : h.concat(paso) });
+  }
   function nueva() { if (!estado.esperando) poner({ charla: [] }); }
 
   /* React y Motion pesan: se bajan recién al acercarse al bot, y quedan guardados para usarlos sin señal. */
@@ -72,6 +83,42 @@
       document.head.appendChild(s);
     });
   }
+  /* ── Presentación: una vez por persona en cada equipo ── */
+  var invitacion = null, reloj = null, INVITACIONES = 3;
+  function clave() { return 'auxilios.ayuda.presentacion.v1:' + deQuien; }
+  function veces() { try { var v = global.localStorage.getItem(clave()); return v === 'vista' ? Infinity : +v || 0; } catch (e) { return Infinity; } } // sin almacenamiento no se insiste
+  function anotar(v) { try { global.localStorage.setItem(clave(), v); } catch (e) { /* se vuelve a ofrecer */ } }
+  function nombre() { var n = String((perfil() || {}).full_name || '').trim().split(/\s+/)[0]; return rol() === 'administracion' || /^admin/i.test(n) || !/^[a-záéíóúñü]{2,14}$/i.test(n) ? '' : n.charAt(0).toUpperCase() + n.slice(1).toLowerCase(); }
+  function ocupado() {
+    return document.hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName) || document.getElementById('ayu-bot').getClientRects().length === 0
+      || [].some.call(document.querySelectorAll('dialog[open], [aria-modal="true"], .modal-backdrop.open, #pantalla-login, #pantalla-seleccion-camion'), function (e) { return e.getClientRects().length > 0; });
+  }
+  function despedir() {
+    clearTimeout(reloj);
+    var g = invitacion, b = document.getElementById('ayu-bot'); invitacion = null;
+    if (b) b.classList.remove('ayu-invita');
+    if (g) { g.classList.add('ayu-se-va'); setTimeout(function () { g.remove(); }, 220); }
+  }
+  /* El bot se ofrece solo. Espera a que no haya ventanas abiertas ni nadie escribiendo; si no le hacen caso, prueba en otra entrada. */
+  function invitar() {
+    clearTimeout(reloj);
+    if (!usa() || estado.abierta || invitacion || veces() >= INVITACIONES) return;
+    if (ocupado()) { reloj = setTimeout(invitar, 3000); return; }
+    anotar(veces() + 1); cargar().catch(function () {});
+    var n = nombre(); invitacion = document.createElement('div');
+    invitacion.id = 'ayu-globo'; invitacion.setAttribute('role', 'status');
+    invitacion.innerHTML = '<p><b></b>Soy el bot de ayuda. ¿Te muestro cómo te puedo dar una mano?</p><div><button type="button" data-ayu-si>Mostrame</button><button type="button" data-ayu-no>Ahora no</button></div>';
+    invitacion.querySelector('b').textContent = n ? '¡Hola, ' + n + '!' : '¡Hola!';
+    invitacion.addEventListener('click', function (e) {
+      if (e.target.closest('[data-ayu-si]')) abrir();
+      else if (e.target.closest('[data-ayu-no]')) { anotar('vista'); despedir(); }
+    });
+    var b = document.getElementById('ayu-bot'); b.after(invitacion); b.classList.add('ayu-invita');
+    reloj = setTimeout(despedir, 25000);
+  }
+  function presentar() { poner({ presentar: true }); }
+  function terminar() { anotar('vista'); poner({ presentar: false }); }
+
   function marcar() {
     var b = global.document && document.getElementById('ayu-bot');
     if (!b) return;
@@ -90,19 +137,20 @@
         var raiz = document.body.appendChild(document.createElement('div'));
         raiz.id = 'ayu-raiz'; global.AuxAyudaVista.montar(raiz, api);
       }
-      poner({ abierta: true, ideas: SUGERENCIAS[rol()] });
+      despedir();
+      poner({ abierta: true, ideas: SUGERENCIAS[rol()], ejemplo: EJEMPLOS[rol()], nombre: nombre(), presentar: veces() !== Infinity });
     } catch (e) {
       if (global.toast) global.toast('No se pudo abrir la ayuda. Revisá la conexión y probá de nuevo.', 'error');
     } finally { if (b) b.removeAttribute('aria-busy'); }
   }
-  function cerrar() { poner({ abierta: false }); }
+  function cerrar() { if (estado.presentar) anotar('vista'); poner({ abierta: false }); }
   function revisar() {
     var p = perfil(), id = (p && p.user_id) || null;
-    if (id !== deQuien) { deQuien = id; poner({ charla: [], abierta: false, esperando: false }); } else marcar();
+    if (id !== deQuien) { deQuien = id; despedir(); poner({ charla: [], abierta: false, esperando: false, presentar: false }); if (id) reloj = setTimeout(invitar, 2500); } else marcar();
   }
 
   var api = {
-    abrir: abrir, cerrar: cerrar, preguntar: preguntar, reintentar: enviar, votar: votar, nueva: nueva, bloques: bloques, SUGERENCIAS: SUGERENCIAS,
+    abrir: abrir, cerrar: cerrar, preguntar: preguntar, reintentar: enviar, votar: votar, nueva: nueva, tildar: tildar, presentar: presentar, terminar: terminar, bloques: bloques, SUGERENCIAS: SUGERENCIAS, EJEMPLOS: EJEMPLOS,
     leer: function () { return estado; },
     oir: function (f) { oyentes.push(f); return function () { oyentes = oyentes.filter(function (x) { return x !== f; }); }; }
   };

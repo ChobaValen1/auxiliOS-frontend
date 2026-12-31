@@ -58,6 +58,22 @@ test('la charla: pregunta, contesta con lo anterior, vota, avisa el error y deja
   A.nueva(); assert.equal(A.leer().charla.length, 0); delete globalThis._db;
 });
 
+test('los pasos tildados quedan en la charla y se pueden destildar', async () => {
+  globalThis._db = { functions: { invoke: async () => ({ data: { id: 6, respuesta: '1. Uno\n2. Dos', encontro: true } }) } };
+  A.preguntar('una con pasos'); await new Promise((r) => setTimeout(r, 5));
+  const t = () => A.leer().charla[0], k = t().k;
+  A.tildar(k, '0.0'); A.tildar(k, '0.1'); assert.deepEqual(t().hechos, ['0.0', '0.1']);
+  A.tildar(k, '0.0'); assert.deepEqual(t().hechos, ['0.1']);
+  A.nueva(); delete globalThis._db;
+});
+
+test('la presentación usa ejemplos que la ayuda sabe contestar, y se puede volver a ver', async () => {
+  const { buscar } = await buscador(), ids = { chofer: 'ch-km-menor', operador: 'of-duplicado', administracion: 'ad-cerrar-jornada' };
+  for (const [rol, id] of Object.entries(ids)) { assert.equal(A.EJEMPLOS[rol].pasos.length, 3); assert.equal(buscar(A.EJEMPLOS[rol].pregunta, rol)[0].id, id); }
+  A.presentar(); assert.equal(A.leer().presentar, true);
+  A.terminar(); assert.equal(A.leer().presentar, false);
+});
+
 test('cada tema que se ofrece para seguir encuentra su propia ficha', async () => {
   const { buscar } = await buscador();
   for (const x of await fichas()) for (const rol of x.roles) assert.ok(buscar(x.titulo, rol).slice(0, 3).some((y) => y.id === x.id), rol + ': ' + x.titulo);
