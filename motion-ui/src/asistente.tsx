@@ -253,6 +253,17 @@ function Ventana({ e, api }: { e: Estado; api: Api }) {
     const c = charla.current, t = c?.querySelector<HTMLElement>(".ayu-turno:last-of-type");
     if (c && t) c.scrollTo({ top: t.offsetTop - 8, behavior: quieto() ? "auto" : "smooth" });
   }, [e.charla.length]);
+  // La última respuesta tiene que verse entera: si no entra, primero se compacta y después se achica un poco la letra.
+  useEffect(() => {
+    const c = charla.current, t = c?.querySelector<HTMLElement>(".ayu-turno:last-of-type");
+    if (!c || !t) return;
+    const ajustar = () => {
+      const s = getComputedStyle(c), alto = c.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom);
+      for (const n of ["0", "1", "2", "3"]) { c.dataset.ajuste = n; if (t.offsetHeight <= alto + 1) break; }
+    };
+    const o = new ResizeObserver(ajustar); o.observe(t); o.observe(c);
+    return () => o.disconnect();
+  }, [e.charla.length]);
   useLayoutEffect(() => { const c = campo.current; if (!c) return; c.style.height = "auto"; c.style.height = Math.min(c.scrollHeight, 120) + "px"; }, [texto]);
 
   const terminar = () => { api.terminar(); hoja.current.focus(); if (!enCelular()) requestAnimationFrame(() => escribir()); };
@@ -266,6 +277,7 @@ function Ventana({ e, api }: { e: Estado; api: Api }) {
       <header>
         <h1 id="ayu-titulo">Ayuda</h1>
         {e.presentar && <button type="button" className="ayu-texto" onClick={terminar}>Saltar</button>}
+        {!e.presentar && !e.charla.length && <button type="button" className="ayu-texto ayu-repetir" onClick={() => { api.presentar(); hoja.current.focus(); }}>¿Cómo funciona?</button>}
         <AnimatePresence>{!e.presentar && !!e.charla.length && !e.esperando && <motion.button type="button" className="ayu-texto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { api.nueva(); if (!enCelular()) escribir(); }}>Empezar de nuevo</motion.button>}</AnimatePresence>
         <motion.button type="button" className="ayu-redondo" aria-label="Cerrar la ayuda" whileTap={{ scale: 0.88 }} onClick={api.cerrar}><Icono n="x" /></motion.button>
       </header>
@@ -273,13 +285,16 @@ function Ventana({ e, api }: { e: Estado; api: Api }) {
       <motion.div ref={charla} className="ayu-charla" layoutScroll aria-live="polite" aria-busy={e.esperando}>
         {!e.charla.length ? (
           <motion.div className="ayu-bienvenida" variants={LISTA} initial="fuera" animate="dentro">
-            <Bot animo="saluda" grande />
-            <motion.h2 variants={PARTE}>¿En qué te ayudo?</motion.h2>
-            <motion.p className="ayu-intro" variants={PARTE}>Contame qué querés hacer o qué mensaje te aparece.</motion.p>
+            <div className="ayu-hola">
+              <Bot animo="saluda" grande />
+              <div>
+                <motion.h2 variants={PARTE}>¿En qué te ayudo?</motion.h2>
+                <motion.p className="ayu-intro" variants={PARTE}>Contame qué querés hacer o qué mensaje te aparece.</motion.p>
+              </div>
+            </div>
             <div className="ayu-ideas">
               {e.ideas.map((s) => <motion.button key={s} type="button" variants={PARTE} whileTap={{ scale: 0.98 }} onClick={() => api.preguntar(s)}>{s}<Icono n="chevron-right" /></motion.button>)}
             </div>
-            <motion.button type="button" className="ayu-texto ayu-repetir" variants={PARTE} onClick={() => { api.presentar(); hoja.current.focus(); }}>¿Cómo funciona?</motion.button>
           </motion.div>
         ) : e.charla.map((t, i) => <Conversacion key={t.k} t={t} api={api} ultimo={i === e.charla.length - 1} escribir={escribir} />)}
       </motion.div>
@@ -287,7 +302,7 @@ function Ventana({ e, api }: { e: Estado; api: Api }) {
         <textarea ref={campo} rows={1} maxLength={500} value={texto} placeholder="Escribí tu pregunta" aria-label="Tu pregunta" enterKeyHint="send" onChange={(ev) => setTexto(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing) mandar(ev); }} />
         <motion.button className="ayu-enviar" aria-label="Enviar" disabled={!puede} initial={false} animate={{ scale: puede ? 1 : 0.86, opacity: puede ? 1 : 0.45 }} whileTap={{ scale: 0.8, rotate: -12 }} transition={RESORTE}><Icono n="send" /></motion.button>
       </form>
-      <p className="ayu-nota">Responde una IA y puede equivocarse. Las preguntas se guardan: no escribas claves ni datos personales.</p>
+      <p className={"ayu-nota" + (e.charla.length ? " es-charla" : "")}>Responde una IA y puede equivocarse. Las preguntas se guardan: no escribas claves ni datos personales.</p>
       </>}
     </dialog>
   );

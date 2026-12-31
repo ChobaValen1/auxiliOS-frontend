@@ -144,9 +144,22 @@
     } finally { if (b) b.removeAttribute('aria-busy'); }
   }
   function cerrar() { if (estado.presentar) anotar('vista'); poner({ abierta: false }); }
+  /* El lugar para el bot al final de la página va sólo donde ya había scroll: si la pantalla entraba justa, no se le agrega. */
+  function medirLugar() {
+    var c = document.querySelector('.content'); if (!c) return;
+    c.classList.remove('ayu-largo');
+    if (c.scrollHeight > c.clientHeight + 1) c.classList.add('ayu-largo');
+  }
+  function cuidarLugar() {
+    if (!global.ResizeObserver || cuidarLugar.o) return;
+    var o = cuidarLugar.o = new ResizeObserver(medirLugar), c = document.querySelector('.content'), mirar = function () { [].forEach.call(c.children, function (e) { o.observe(e); }); };
+    if (!c) return;
+    o.observe(c); mirar();
+    new MutationObserver(mirar).observe(c, { childList: true }); // Combustible y otras pantallas se crean al entrar
+  }
   function revisar() {
     var p = perfil(), id = (p && p.user_id) || null;
-    if (id !== deQuien) { deQuien = id; despedir(); poner({ charla: [], abierta: false, esperando: false, presentar: false }); if (id) reloj = setTimeout(invitar, 2500); } else marcar();
+    if (id !== deQuien) { deQuien = id; despedir(); poner({ charla: [], abierta: false, esperando: false, presentar: false }); if (id) { reloj = setTimeout(invitar, 2500); cuidarLugar(); } } else marcar();
   }
 
   var api = {

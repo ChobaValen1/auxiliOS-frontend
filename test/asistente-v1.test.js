@@ -115,6 +115,11 @@ test('cada tema que se ofrece para seguir encuentra su propia ficha', async () =
   for (const x of await fichas()) for (const rol of x.roles) assert.ok(buscar(x.titulo, rol).slice(0, 3).some((y) => y.id === x.id), rol + ': ' + x.titulo);
 });
 
+test('el bot no agrega scroll: el lugar de abajo va sólo en páginas largas', () => {
+  const css = read('asistente-v1.css'), reglas = css.split('\n').filter((l) => l.includes('.content') && l.includes('::after'));
+  assert.ok(reglas.length); for (const l of reglas) assert.doesNotMatch(l.replaceAll('.content.ayu-largo::after', ''), /\.content[^{]*::after/);
+});
+
 test('la app carga la ayuda y la función controla usuario, rol y tope antes de llamar a la IA', () => {
   const index = read('Index.html'), sw = read('sw.js'), fn = read('supabase/functions/asistente/index.ts');
   for (const f of ['asistente-v1.js', 'asistente-v1.css']) { assert.ok(index.includes('/' + f + '?v=')); assert.ok(sw.includes("'/" + f + "'")); }
