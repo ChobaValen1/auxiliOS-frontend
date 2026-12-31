@@ -45,9 +45,16 @@
 
   /* Si se recarga o actualiza la extensión, la copia que ya corría queda huérfana: se apaga en silencio. */
   const viva = () => !!(chrome.runtime && chrome.runtime.id);
+  /* Hasta que el operador acepta el aviso de datos (aviso.html) no se lee ni se toca ningún portal. Lo exige Google. */
+  let permiso = false, sabido = null;
+  if (typeof chrome !== 'undefined' && chrome.storage) {
+    sabido = chrome.storage.local.get('permiso').then(g => { permiso = !!g.permiso; }).catch(() => {});
+    chrome.storage.onChanged.addListener(c => { if (c.permiso) permiso = !!c.permiso.newValue; });
+  }
+  const permitido = () => permiso;
   /* De a una: la lista y el detalle escriben el mismo pedido y no tienen que pisarse. */
   let cola = Promise.resolve();
-  const tarea = fn => { cola = cola.then(() => (viva() ? fn() : null)).catch(() => {}); return cola; };
+  const tarea = fn => { cola = cola.then(async () => { await sabido; return viva() && permiso ? fn() : null; }).catch(() => {}); return cola; };
 
   /* AuxiliOS necesita este pedido ya: el operador tocó «Cargar» y el formulario espera. Se contesta siempre, se haya podido o no. */
   function alPedir(portal, hacer) {
@@ -57,7 +64,7 @@
     });
   }
 
-  const api = { alPedir, unir, firme, anotar, leido, sinSesion, limpiar, viva, tarea };
+  const api = { alPedir, unir, firme, anotar, leido, sinSesion, limpiar, viva, permitido, tarea };
   global.AuxPedidosComun = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

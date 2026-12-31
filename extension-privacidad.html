@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0e12">
+<title>Privacidad · Extensión AuxiliOS Pedidos entrantes</title>
+<link rel="icon" href="/assets/icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/ui/tokens.css">
+<style>
+/* Política de privacidad de la extensión de Chrome «AuxiliOS · Pedidos entrantes». La exige la Chrome Web Store:
+   tiene que coincidir con el aviso de la extensión (extension-pedidos/aviso.html) y con lo que el código hace. */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ax-bg);color:var(--ax-text);font:15px/1.6 var(--ax-font)}
+main{max-width:720px;margin:0 auto;padding:calc(22px + env(safe-area-inset-top,0px)) 18px calc(40px + env(safe-area-inset-bottom,0px))}
+.brand{font:400 26px/1 var(--ax-font-brand);letter-spacing:.04em;margin-bottom:18px}.brand b{color:var(--ax-accent);font-weight:400}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;text-wrap:balance}
+h2{font-size:17px;margin:26px 0 6px}
+p,li{color:var(--ax-text-2)}
+strong{color:var(--ax-text)}
+ul{padding-left:20px}
+a{color:var(--ax-accent)}
+.meta{color:var(--ax-text-3);font-size:13px;margin:0 0 18px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">AUXILI<b>OS</b></div>
+  <h1>Privacidad de la extensión «AuxiliOS · Pedidos entrantes»</h1>
+  <p class="meta">Versión del 28 de diciembre de 2026</p>
+  <p>La extensión copia los pedidos de auxilio mecánico y remolque de los portales donde el operador ya inició sesión y los pasa a la cuenta de AuxiliOS de su empresa, para no volver a tipearlos. Es lo único que hace.</p>
+
+  <h2>1. Quién es responsable</h2>
+  <p>La extensión la publica <strong>Ignacio Valentín Chobanian</strong>, CUIT 20-47733776-8, Teniente Benjamín Matienzo 1245, Monte Grande (B1842), provincia de Buenos Aires, Argentina («AuxiliOS»). De los datos de los pedidos es responsable la empresa de auxilio que usa AuxiliOS; AuxiliOS los guarda y procesa por cuenta de ella.</p>
+
+  <h2>2. Qué datos lee</h2>
+  <ul>
+    <li><strong>Del pedido:</strong> número, fecha y hora, estado, móvil asignado, hora de llegada y hora prometida, diagnóstico, tipo de servicio, kilómetros, importe a cobrar, peajes, referencias y observaciones.</li>
+    <li><strong>Del cliente del pedido:</strong> nombre, teléfono, direcciones de origen y destino, patente, marca, modelo y color del vehículo, y aseguradora y número de póliza cuando el portal los muestra.</li>
+    <li><strong>Del portal:</strong> si la sesión está abierta o cerrada.</li>
+    <li><strong>De tu uso:</strong> la hora en que tocaste por última vez la pantalla de SOS, para no interrumpirte. No registra qué tocaste ni qué escribiste, y no sale de tu navegador.</li>
+  </ul>
+  <p>No lee contraseñas, ni tu historial de navegación, ni otras páginas. Sólo funciona en traficoweb.redsos.com.ar, portal.dosalinfinito.com.ar, 24siete.claimservices.com.ar, empresas.wayla.net y auxilios-arg.vercel.app.</p>
+
+  <h2>3. Cuándo los lee</h2>
+  <p>Sólo después de que aceptás el aviso que se abre al instalarla, y mientras tengas el portal abierto con tu sesión. Para leer un pedido completo, en SOS y en Cardinal (AsistManager) lo selecciona y vuelve al que estaba; en 24siete recarga la lista cuando nadie la usa. No acepta, asigna, cotiza ni cierra pedidos.</p>
+
+  <h2>4. Para qué los usa</h2>
+  <p>Para mostrar el pedido en AuxiliOS y completar el servicio que carga el operador. No los usamos para publicidad, no los vendemos y no los usamos para evaluar la solvencia de nadie.</p>
+
+  <h2>5. Dónde se guardan y por cuánto tiempo</h2>
+  <ul>
+    <li><strong>En tu navegador:</strong> cada pedido, hasta 3 días; se borran la próxima vez que abrís un portal.</li>
+    <li><strong>En AuxiliOS:</strong> en la cuenta de tu empresa, mientras esté activa. Si la empresa pide la baja, se borran dentro de los 30 días, salvo lo que la ley obligue a conservar.</li>
+  </ul>
+  <p>Los datos viajan cifrados (HTTPS) desde AuxiliOS y sólo los ven los usuarios autorizados de tu empresa.</p>
+
+  <h2>6. Con quién se comparten</h2>
+  <p>Sólo con los proveedores que hacen funcionar AuxiliOS: Supabase (base de datos), Vercel (la aplicación) y Google Maps (las direcciones del pedido, para ubicarlas y calcular el recorrido). Pueden tener servidores fuera de la Argentina. También si una autoridad competente lo pide por ley.</p>
+
+  <h2>7. Uso limitado (Limited Use)</h2>
+  <p>El uso y la transferencia de la información que recibe esta extensión cumplen la <a href="https://developer.chrome.com/docs/webstore/program-policies/user-data-faq" rel="noopener">Política de Datos de Usuario de la Chrome Web Store</a>, incluidos los requisitos de uso limitado.</p>
+  <p lang="en">The use of information received from this extension will adhere to the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use" rel="noopener">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
+  <p>Ninguna persona de AuxiliOS lee los datos de los pedidos, salvo que tu empresa lo autorice para darle soporte, por seguridad o por obligación legal.</p>
+
+  <h2>8. Cómo dejar de usarla y tus derechos</h2>
+  <ul>
+    <li>Tocá el ícono de la extensión y elegí «Dejar de leer y borrar lo guardado acá», o quitala de Chrome.</li>
+    <li>Podés pedir ver, corregir o borrar tus datos a la empresa que usa AuxiliOS o a nosotros<span id="mail-line"> por los canales de soporte de AuxiliOS</span>.</li>
+  </ul>
+  <p>El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo establecido en el artículo 14, inciso 3 de la Ley N.º 25.326. La Agencia de Acceso a la Información Pública, órgano de control de esa ley, atiende las denuncias y reclamos por incumplimiento de las normas de protección de datos personales.</p>
+
+  <h2>9. Cambios</h2>
+  <p>Si cambia qué datos lee la extensión o para qué, te lo mostramos en la propia extensión y te volvemos a pedir que aceptes antes de aplicarlo.</p>
+</main>
+<script src="/runtime-config.js"></script>
+<script>
+(function(){var m=(window.AUXILIOS_RUNTIME||{}).supportEmail;if(m){var a=document.createElement('a');a.href='mailto:'+m;a.textContent=m;var s=document.getElementById('mail-line');s.textContent=' a ';s.appendChild(a);}})();
+</script>
+</body>
+</html>
