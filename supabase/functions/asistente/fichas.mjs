@@ -1,10 +1,13 @@
 // AuxiliOS · Lo que sabe el asistente de ayuda. Cada ficha dice para qué roles es: el chofer nunca recibe las de Administración.
 // Para corregir o agregar una respuesta se edita acá y se vuelve a desplegar la función.
 // claves: otras palabras con las que alguien lo preguntaría. No se muestran.
+import { PANTALLAS } from "./pantallas.mjs";
+
 const TODOS = ["chofer", "operador", "administracion"], CHOFER = ["chofer"], OFICINA = ["operador", "administracion"], OPERADOR = ["operador"], ADMIN = ["administracion"];
 const f = (id, roles, titulo, claves, texto) => ({ id, roles, titulo, claves, texto });
 
 export const FICHAS = [
+  ...PANTALLAS,
   /* ── Chofer ── */
   f("ch-primera-vez", CHOFER, "Es mi primera vez con la app", "primera nuevo empezar usar arrancar sistema aprender por donde empiezo como funciona no entiendo nada ayuda",
     `Un día de trabajo tiene cuatro momentos:
@@ -225,7 +228,7 @@ Que no lo cargue por su cuenta mientras tanto: así se duplican.`),
 4. Cuando el chofer manda el remito firmado, revisalo y finalizá el servicio.
 En Inicio, el cuadro Para resolver te muestra lo que está esperando. Empezá por ahí cada día.
 Podés preguntar por cualquiera de esos pasos.`),
-  f("op-pedir-admin", OPERADOR, "Qué tenés que pedirle a Administración", "jornada corregir cerrar reabrir usuario contrasena combustible sueldo factura tarifa grilla permiso no puedo exportar excel planilla",
+  f("op-pedir-admin", OPERADOR, "Qué tenés que pedirle a Administración", "jornada corregir corrijo arreglar cerrar reabrir usuario contrasena combustible sueldo factura tarifa grilla permiso no puedo exportar excel planilla",
     `Con tu usuario no se puede:
 - corregir, cerrar, reabrir ni anular jornadas;
 - crear usuarios ni recuperar contraseñas;
@@ -263,8 +266,9 @@ Se descarga lo que está filtrado, con todas las páginas.`),
   f("ad-exportar-servicios", ADMIN, "Exportar los servicios a Excel", "descargar bajar excel planilla facturacion peajes prestadora listado informe viajes",
     `La pantalla Servicios no exporta. Se hace desde Facturación:
 1. Entrá a Facturación › Facturación y elegí la prestadora y el período.
-2. Tocá Excel y elegí: Servicios visibles, o Todo lo filtrado, que suma peajes y excedentes.
-3. Elegí las columnas y su orden, y exportá.`),
+2. Tildá al menos un servicio: recién ahí aparece el botón Excel.
+3. Tocá Excel y elegí: Selección de servicios, Servicios visibles, o Todo lo filtrado, que suma peajes y excedentes.
+4. Elegí las columnas y su orden, y exportá.`),
   f("ad-grilla", ADMIN, "Cargar la Grilla de turnos", "grilla turnos francos semana mes asignar chofer camion horario copiar completar",
     `1. Entrá a Personal › Grilla y tocá Cargar grilla.
 2. Elegí Carga rápida.

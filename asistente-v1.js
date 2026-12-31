@@ -44,12 +44,14 @@
     try { d = await r.error.context.json(); } catch (e) { /* sin red no hay cuerpo */ }
     throw new Error((d && d.error) || (global.navigator.onLine === false ? 'No hay señal. Probá cuando vuelva la conexión.' : 'No se pudo consultar. Probá de nuevo.'));
   }
+  // Sólo el nombre de la pantalla, para entender «¿cómo filtro acá?». Nada de lo que se ve en ella.
+  function pantalla() { var s = global.document && global.document.querySelector('.screen.active'); return s ? s.id.replace('screen-', '') : null; }
   async function enviar(k) {
     var i = estado.charla.findIndex(function (t) { return t.k === k; }), t = estado.charla[i], quien = deQuien, sale;
     if (!t || estado.esperando) return;
     var antes = estado.charla.slice(0, i).filter(function (x) { return x.id; }).slice(-3).map(function (x) { return x.id; });
     poner({ esperando: true }); cambiar(k, { error: null });
-    try { sale = await llamar({ pregunta: t.pregunta, anteriores: antes }); } catch (e) { sale = { error: e.message }; }
+    try { sale = await llamar({ pregunta: t.pregunta, anteriores: antes, pantalla: pantalla() }); } catch (e) { sale = { error: e.message }; }
     if (quien !== deQuien) return; // cambió la sesión mientras contestaba
     cambiar(k, sale); poner({ esperando: false });
   }
