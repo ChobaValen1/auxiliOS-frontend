@@ -287,6 +287,12 @@ Lo que falte aparece como descuento por rendición. También ves la rendición d
 - Esquemas de pago: cómo cobra cada chofer.
 - Historial: lo ya liquidado, por año, chofer y estado.
 Al abrir una liquidación podés bajar el Recibo PDF.`),
+  f("p-ad-ver-sueldo", ADMIN, "Ver el sueldo o la tarifa de un chofer", "cuanto cobra gana chofer sueldos ver mirar tarifa choferes valor por servicio por km comision diciembre mes recibo",
+    `Está todo en Personal › Sueldos:
+- Cuánto cobra en un mes: en Liquidaciones del mes elegí el mes con las flechas y abrí la del chofer. Ves los servicios, las comisiones, los descuentos y el total, y podés bajar el Recibo PDF.
+- Su tarifa, o sea el sueldo fijo y lo que cobra por servicio y por km: en Esquemas de pago, tocá Editar en el chofer.
+- Los meses anteriores: en Historial, por año y chofer.
+Las tarifas que se les cobran a las prestadoras son otra cosa: están en Configuración › Tarifas.`),
   f("p-ad-esquema", ADMIN, "Definir cómo cobra un chofer", "esquema de pago sueldo fijo por servicio por km cbu alias cambiar varios aumento no se liquida sin esquema",
     `1. En Personal › Sueldos, abrí Esquemas de pago.
 2. Tocá Editar en el chofer.
