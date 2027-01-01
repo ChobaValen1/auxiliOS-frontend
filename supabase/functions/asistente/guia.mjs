@@ -25,6 +25,19 @@ Lo que resuelve Administración:
 - «Este camión ya tiene una jornada abierta»: otro chofer no la cerró. Mientras tanto puede salir con otro camión libre.
 - «Ya registraste tu jornada con el camión»: hay que reabrirla.
 Que no ponga un kilometraje inventado para poder salir.`),
+  f("g-sin-precio-op", ["operador"], "Dice que el servicio o la prestadora no tiene precio configurado", "aparece mensaje error no deja crear guardar servicio tarifa falta precio prestadora habilitado",
+    `Ese tipo de servicio está habilitado para la prestadora, pero no tiene un precio cargado para la fecha.
+1. Revisá que la prestadora, el tipo de servicio y la fecha sean los correctos.
+2. Si están bien, pedile a Administración que cargue el precio. Pasale la prestadora, el tipo de servicio y la fecha.
+3. Cuando te avisen, volvé a abrir el formulario y cargalo.
+Ojo: no elijas otro tipo de servicio ni lo cargues como particular para que te deje seguir. Se facturaría mal.`),
+  f("g-sin-precio-ad", ADMIN, "Dice que el servicio o la prestadora no tiene precio configurado", "aparece mensaje error no deja crear guardar servicio tarifa falta precio prestadora habilitado operador",
+    `El tipo de servicio está habilitado para la prestadora, pero no tiene un precio general cargado para la fecha del servicio.
+1. En Configuración › Prestadoras y tarifas › Tarifas, elegí la prestadora.
+2. Buscá el servicio que dice Sin precio cargado y tocá Cargar precio.
+3. Mirá la fecha de «Vigente desde»: no acepta fechas pasadas.
+4. Volvé a abrir el formulario del servicio.
+Si la prestadora no hace ese servicio, sacalo de sus Servicios habilitados.`),
   f("g-camara-chofer", OFICINA, "A un chofer le falla la cámara o pierde la foto", "camara permiso foto tablero ticket se reinicia lee mal numero ayudar chofer",
     `- Sin permiso: que habilite la cámara en los ajustes del navegador, o elija la foto de la galería.
 - La app se reinicia al sacar la foto: que vuelva a entrar. Suele recuperar la foto y los datos; si falta la foto, que la saque de nuevo.
