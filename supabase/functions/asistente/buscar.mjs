@@ -18,3 +18,6 @@ export function buscar(pregunta, rol, fichas = FICHAS) {
   return propias.map(({ x, t, c, d }) => ({ ...x, puntaje: q.reduce((s, p) => s + peso[p] * ((t.has(p) ? 3 : 0) + (c.has(p) ? 2 : 0) + (d.has(p) ? 1 : 0)), 0) }))
     .sort((a, b) => b.puntaje - a.puntaje);
 }
+
+/** La ficha que se puede mostrar sin la IA: parecida de verdad y bastante más que la segunda. Si no, null. */
+export const sinIA = ([a, b]) => a?.puntaje >= 7 && a.puntaje >= (b?.puntaje ?? 0) * 1.25 ? a : null;

@@ -3,7 +3,7 @@
 // POST { voto: id, sirvio: boolean } → { ok }
 // Sólo explica: no lee ni cambia jornadas, servicios ni ningún otro dato de la operación.
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
-import { buscar, rolDe } from "./buscar.mjs";
+import { buscar, rolDe, sinIA } from "./buscar.mjs";
 import { pantallaDe } from "./pantallas.mjs";
 import { controlar, esConfidencial, MOTIVOS, negativa, tapar } from "./limites.mjs";
 
@@ -13,7 +13,7 @@ const env = (k: string) => Deno.env.get(k) ?? "";
 const texto = (v: unknown, n: number) => typeof v === "string" ? v.trim().slice(0, n) : "";
 
 const MODELO = "gpt-6.1-terra"; // el mismo que lee los tickets
-const POR_DIA = 40, PARECIDO = 7;
+const POR_DIA = 40;
 
 const QUIEN: Record<string, string> = {
   chofer: "un chofer, que usa la app en el celular y suele estar en la calle. Si la solución no depende de esa persona, decile a quién avisar (Operaciones o Administración) y qué mandar",
@@ -133,12 +133,12 @@ Deno.serve(async (req) => {
         { role: "user", content: pregunta },
       ]), fichas.map((x) => x.id), rol);
     } catch (e) {
-      // Si la IA no contesta, va la ficha más parecida tal cual está escrita, siempre del rol y sólo si se parece de verdad.
+      // Si la IA no contesta, va la ficha más parecida sólo si se destaca del resto, y se aclara que puede no ser la que buscaba.
       console.error("asistente:", (e as Error).message);
-      const mejor = buscar(pregunta, rol)[0];
+      const mejor = sinIA(buscar(pregunta, rol));
       sinIa = true;
-      salida = mejor?.puntaje >= PARECIDO
-        ? { respuesta: mejor.texto, fichas: [mejor.id], encontro: true, motivo: "respondida" }
+      salida = mejor
+        ? { respuesta: `Ahora no puedo armar una respuesta a medida. Lo más parecido que tengo es «${mejor.titulo}»:\n${mejor.texto}`, fichas: [mejor.id], encontro: true, motivo: "respondida" }
         : { respuesta: "Ahora no puedo responder. Probá de nuevo en unos minutos o consultá con la oficina.", fichas: [], encontro: false, motivo: "sin_ficha" };
     }
     const fuentes = fichas.filter((x) => salida.fichas.includes(x.id)).slice(0, 3).map((x) => x.titulo);

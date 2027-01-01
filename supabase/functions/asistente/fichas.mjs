@@ -206,7 +206,7 @@ Reemplazar solo se puede con el servicio asignado o arribado. Si está finalizad
 2. Si la app encontró uno parecido, tocá Asociar y revisá que sea el mismo.
 3. Si no existe, tocá Crear servicio.
 4. El tacho es Anular ingreso. Usalo solo si está repetido, fue un error o el cliente canceló. No se puede deshacer.`),
-  f("of-duplicado", OFICINA, "Hay un servicio duplicado", "repetido dos veces mismo servicio anular asociar",
+  f("of-duplicado", OFICINA, "Hay un servicio duplicado", "repetido dos veces mismo servicio anular asociar chofer cargo uno que ya estaba cargado existia",
     `Primero confirmá que sea el mismo: número, patente, origen, destino y hora. Un número terminado en «-1» puede ser otro traslado.
 - El chofer lo cargó repetido y no lo firmó: que toque Anular este ingreso.
 - El chofer firmó en el repetido y el de Operaciones no tiene remito: no lo anules, perderías la firma. Asocialo al servicio existente.
@@ -219,6 +219,7 @@ Para asociar, el servicio tiene que estar sin asignar, asignado o arribado, y co
 El segundo chofer necesita la jornada iniciada con su camión.`),
   f("of-no-aparece-chofer", OFICINA, "Al chofer no le aparece el servicio o no puede hacer el remito", "chofer dice no ve no puede empezar formato peajes",
     `- Fijate que esté asignado a esa persona y al camión con el que abrió la jornada.
+- Que entre a Servicios y toque actualizar, con buena señal.
 - Si es para más tarde, lo ve abajo, entre los programados.
 - «Operaciones debe definir el formato de cobro de peajes»: editá el servicio, elegí el formato y guardá.
 - «Iniciá la jornada con el móvil asignado»: que inicie la jornada, o reasigná el servicio al camión que usa.
